@@ -22,7 +22,7 @@ namespace events {
     };
 
     // Called once from Main. Publishing and stats are task-safe, not ISR-safe.
-    bool init();
+    void init();
     bool publish(const Event &event);
     Stats stats();
 

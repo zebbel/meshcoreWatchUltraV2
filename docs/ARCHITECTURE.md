@@ -4,7 +4,7 @@
 **Repository:** https://github.com/zebbel/meshcoreWatchUltraV2  
 **Reference:** https://github.com/zebbel/meshcoreWatchUltra (read-only reference)  
 **Platform:** LilyGO T-Watch Ultra, ESP32-S3, ESP-IDF v6.1.1  
-**Status:** Foundation verified by user; EventBus step 2.1 source prepared, target validation pending.
+**Status:** Foundation and EventBus startup verified by user; Startup step 2.2 source prepared, target verification pending.
 
 ## Principles
 
@@ -19,7 +19,8 @@ meshcoreWatchUltraV2/
 │   └── CMakeLists.txt
 ├── core/
 │   ├── core/
-│   └── EventBus/
+│   ├── EventBus/
+│   └── Startup/
 ├── hardware/
 │   ├── hardware/
 │   ├── board/
@@ -73,7 +74,7 @@ Allowed dependencies: all layers may depend on core; MeshCore and services may u
 
 ## Entry point
 
-The main file contains only layer initialization and loop calls. Each layer manages its own internal components and tasks. Target shape (illustrative, not implemented):
+The main file contains only layer initialization and loop calls. Each layer manages its own internal components and tasks. Current entry point:
 
 ```cpp
 #include "core.h"
@@ -90,11 +91,11 @@ extern "C" void app_main(){
     watch_ui::init();
 
     while(true){
-        core::loop();
         hardware::loop();
         meshcore::loop();
         services::loop();
         watch_ui::loop();
+        core::loop();
     }
 }
 ```
@@ -132,7 +133,7 @@ Layer order: Core → Hardware → MeshCore → Services → WatchUI → runtime
 
 Hardware initialization order agreed in principle: System, NVS, board, AXP2101, XL9555, Buttons, PCF85063A, SD, SX1262, Bluetooth, MIA_M10Q, BHI260AP, DRV2605, CST9217, CO5300, NFC (when supported). Verify exact dependencies as each driver is integrated. Initialization need not turn a peripheral on.
 
-Dedicated tasks are created by their owning layers and wait at a core-managed startup barrier (proposed FreeRTOS EventGroup). Release only when initialization has completed and critical dependencies are ready. Failed optional components remain disabled and do not enter their normal loops. Subscriptions may be registered during startup; current-state getters must be available so consumers need not rely on early events. Task-owned initialization must not deadlock waiting on the same barrier; establish the precise readiness handshake during implementation.
+Dedicated tasks are created by their owning layers and wait at a core-managed startup barrier (static FreeRTOS EventGroup in `core/Startup`). Release only when initialization has completed and critical dependencies are ready. Failed optional components remain disabled and do not enter their normal loops. Subscriptions may be registered during startup; current-state getters must be available so consumers need not rely on early events. Task-owned initialization must not deadlock waiting on the same barrier; worker-specific readiness handshakes remain to be designed when tasks are introduced. Core releases the persistent ready bit on the first `core::loop()` after all layer init calls return. Until then, layer loops must be safe before release (currently empty; future coordinators must skip normal work while `startup::is_ready()` is false). Critical init failures must not return normally; optional failures disable their feature. See [STARTUP.md](STARTUP.md).
 
 Critical failures: core/EventBus, board, NVS, AXP2101, XL9555. Stop normal startup safely. Optional failures: SD (disable dependent storage functions), radio (disable radio communication), BLE (disable companion), RTC (alternative time sources), GPS, motion, haptics, touch, display or NFC (disable affected capability). A missing display must not stop background operation. Exact failure/recovery behavior will be validated per component.
 
@@ -157,7 +158,7 @@ Examples of pulled data: battery percentage and voltage, charging status, GPS po
 
 For example, the future AXP2101 component may expose `get_battery_state()` returning a coherent snapshot of percentage, voltage, charging and charger presence. The exact fields, freshness and synchronization mechanism will be agreed during hardware integration. WatchUI pulls the snapshot when needed, including on wake, without requiring battery change events.
 
-`BatteryChanged` is to be removed from the provisional event definitions in a subsequent source delivery. Until then it may still be present in the implementation. No EventBus engine changes are required for this policy. Introduce event types only when actual producers and consumers need them.
+`BatteryChanged` has been removed from both event definitions and the central variant by the user; verified in GitHub. No EventBus engine changes are required for this policy. Introduce event types only when actual producers and consumers need them.
 
 ## Shared EventBus
 
@@ -179,4 +180,4 @@ Configure startup CPU scaling early; keep automatic light sleep disabled until w
 
 ## Implementation status — EventBus 2.1
 
-See [EVENTBUS.md](EVENTBUS.md) for the initial implementation contract and verification notes. The existing Main loop order remains unchanged; Core dispatches last and retains its temporary one-tick wait. Startup barrier, owner-task handoff and event-driven wakeup are later steps.
+See [EVENTBUS.md](EVENTBUS.md) for the initial implementation contract and verification notes. The existing Main loop order remains unchanged; Core dispatches last and retains its temporary one-tick wait. The Startup component is prepared in step 2.2; target verification is pending. Owner-task handoff and event-driven wakeup are later steps.

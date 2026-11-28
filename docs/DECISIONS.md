@@ -50,8 +50,15 @@ The later task-ownership decision supersedes the earlier illustrative hardware l
 - Publish and stats are callable from tasks; subscription mutation and dispatch are Main-only. Callback-published events wait for a later pass. Subscription changes and recursive dispatch during callbacks are rejected.
 - Queue-full publication returns false, preserves already accepted FIFO entries, increments rejection diagnostics. Critical producer-specific retry/resynchronization remains mandatory when those drivers are implemented. No ISR publication API yet.
 - Use grouped event payload headers and a central std::variant registration. No large or borrowed payloads; the initial event set is provisional pending component milestones.
-- Retain the temporary one-tick wait until step 2.3. Startup barrier remains step 2.2. See EVENTBUS.md for the concrete API and verification notes.
+- Retain the temporary one-tick wait until step 2.3. Startup barrier source is prepared in step 2.2. See EVENTBUS.md for the concrete API and verification notes.
 
 ## Event policy refinement
 
-Remove the provisional `BatteryChanged` definition and variant entry in a future source delivery. GPS fix events and touch movement remain subject to actual consumer requirements. This document records the design change, not a source modification.
+The user removed `BatteryChanged` from its definition and variant entry; both removals verified in GitHub. GPS fix events and touch movement remain subject to actual consumer requirements.
+
+## Milestone 2.2 implementation choices
+
+- Static FreeRTOS EventGroup with one persistent ready bit; no extra task. Main initializes and releases it; future worker tasks wait without clearing the bit.
+- Release on first Core loop; preserve main.cpp. Other layer loops must skip normal work until readiness if they are no longer empty. Critical initialization failure must prevent normal return to Main.
+- `SystemReady` is a best-effort informational event after release; the persistent bit is the synchronization authority.
+- Worker-specific initialization handshakes and event-driven runtime waiting remain open. Target verification of this source is pending.

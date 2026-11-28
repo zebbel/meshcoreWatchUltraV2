@@ -2,10 +2,12 @@
 
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "esp_log.h"
 
 #include <array>
 #include <atomic>
 #include <type_traits>
+#include <cstdlib>
 
 namespace events {
     namespace {
@@ -50,13 +52,17 @@ namespace events {
         }
     }
 
-    bool init(){
+    void init(){
         // Startup only, before any worker task is released.
-        if(ready.load(std::memory_order_acquire)) return is_owner();
+        if(ready.load(std::memory_order_acquire)) return;
         owner = xTaskGetCurrentTaskHandle();
-        if(owner == nullptr) return false;
+        if(owner == nullptr){
+            ESP_LOGE("core", "EventBus initialization failed");
+            // trigger panic handler
+            std::abort();
+        }
         ready.store(true, std::memory_order_release);
-        return true;
+        ESP_LOGI("core", "EventBus ready (%u events, %u subscriptions)", static_cast<unsigned>(events::queue_capacity), static_cast<unsigned>(events::subscription_capacity));
     }
 
     bool publish(const Event &event){

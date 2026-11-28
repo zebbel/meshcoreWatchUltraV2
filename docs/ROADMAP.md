@@ -1,6 +1,6 @@
 # Development roadmap
 
-**Current milestone:** 2 — Core (next: step 2.2 Startup barrier).  
+**Current milestone:** 2 — Core (step 2.2 Startup barrier — awaiting target verification).  
 **Baseline:** New ESP-IDF project exists in `zebbel/meshcoreWatchUltraV2`, branch `main`. Foundation source verified in GitHub; user confirmed successful target build and watch execution. User supplied a successful ESP-IDF v6.1.1 boot log for V2 with EventBus initialization (64 events, 32 subscriptions) and all five layers. Runtime event delivery on target remains unverified.
 
 Work on one milestone at a time. Agree requirements before implementing that milestone. Keep every completed milestone buildable and test on hardware where appropriate. Update this file with actual results, not expected outcomes.
@@ -36,8 +36,9 @@ The EventBus and startup barrier are milestone 2, not required as fully function
 
 - [x] Step 2.1: typed EventBus source and integration prepared.
 - [x] Step 2.1: build and startup on ESP32-S3 verified by user boot log.
-- [ ] Apply pull-data policy to provisional event definitions (remove BatteryChanged); evaluate remaining events when consumers are implemented.
-- [ ] Step 2.2: startup barrier and readiness handshake.
+- [x] Remove BatteryChanged from definition and variant (user change verified in GitHub). Evaluate remaining events when consumers are implemented.
+- [x] Step 2.2: startup barrier source and Core integration prepared.
+- [ ] Step 2.2: target build and startup verification; worker wait/release behavior to be verified during task integration.
 - [ ] Step 2.3: event-driven waiting and task handoff strategy.
 - [ ] Step 2.4: target concurrency, overflow and startup regression tests.
 
@@ -47,8 +48,9 @@ The EventBus and startup barrier are milestone 2, not required as fully function
 |---|---|---|---|
 | 2026-11-28 | 1 | ESP-IDF build and run on watch | Passed, user confirmed |
 | 2026-11-28 | 2.1 | Host C++17 EventBus tests using FreeRTOS lock/task stubs | Previously reported passed; host test files are no longer part of source delivery |
-
 | 2026-11-28 | 2.1 | Target build, flash and serial startup | Passed; runtime dispatch not demonstrated |
+
+| 2026-11-28 | 2.2 | Startup target build and boot | Pending |
 
 Verification uses target builds, serial logs and real hardware behavior. No automated test files or frameworks are to be included in the repository.
 
