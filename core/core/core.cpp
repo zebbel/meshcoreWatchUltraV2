@@ -1,21 +1,19 @@
 #include "core.h"
 #include "EventBus.h"
 #include "Startup.h"
+#include "Scheduler.h"
 
 #include "esp_log.h"
-#include "freertos/FreeRTOS.h"
-#include "freertos/task.h"
-#include <cstdlib>
 
 namespace core {
     void init(){
         startup::init();
+        scheduler::init();
         events::init();
     }
 
     void loop(){
         // Main reaches this point only after every layer init has returned.
-        // startup is released and other tasks can start
         if(!startup::is_ready()){
             startup::release();
             ESP_LOGI("core", "Startup barrier released");
@@ -28,7 +26,7 @@ namespace core {
         // EventBus handling
         events::loop();
 
-        // Temporary wait until the scheduler milestone defines notification ownership.
-        vTaskDelay(1);
+        // Wait for new work or the earliest requested deadline.
+        scheduler::wait(events::stats().pending != 0);
     }
 }

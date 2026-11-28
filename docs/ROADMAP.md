@@ -1,6 +1,6 @@
 # Development roadmap
 
-**Current milestone:** 2 — Core (step 2.2 Startup barrier — awaiting target verification).  
+**Current milestone:** 2 — Core (step 2.3 Main-task scheduler with dynamic deadlines — source prepared; target verification pending).  
 **Baseline:** New ESP-IDF project exists in `zebbel/meshcoreWatchUltraV2`, branch `main`. Foundation source verified in GitHub; user confirmed successful target build and watch execution. User supplied a successful ESP-IDF v6.1.1 boot log for V2 with EventBus initialization (64 events, 32 subscriptions) and all five layers. Runtime event delivery on target remains unverified.
 
 Work on one milestone at a time. Agree requirements before implementing that milestone. Keep every completed milestone buildable and test on hardware where appropriate. Update this file with actual results, not expected outcomes.
@@ -39,7 +39,8 @@ The EventBus and startup barrier are milestone 2, not required as fully function
 - [x] Remove BatteryChanged from definition and variant (user change verified in GitHub). Evaluate remaining events when consumers are implemented.
 - [x] Step 2.2: startup barrier source and Core integration prepared.
 - [ ] Step 2.2: target build and startup verification; worker wait/release behavior to be verified during task integration.
-- [ ] Step 2.3: event-driven waiting and task handoff strategy.
+- [x] Step 2.3: event-driven Main-task waiting source prepared.
+- [ ] Step 2.3: target build and startup verification; actual cross-task wake and worker handoff verified during component integration.
 - [ ] Step 2.4: target concurrency, overflow and startup regression tests.
 
 ## Test record
@@ -51,9 +52,12 @@ The EventBus and startup barrier are milestone 2, not required as fully function
 | 2026-11-28 | 2.1 | Target build, flash and serial startup | Passed; runtime dispatch not demonstrated |
 
 | 2026-11-28 | 2.2 | Startup target build and boot | Pending |
+| 2026-11-28 | 2.3 | Dynamic-deadline Scheduler target build and boot | Pending |
 
 Verification uses target builds, serial logs and real hardware behavior. No automated test files or frameworks are to be included in the repository.
 
 ## Release gate
 
 No commit, push, merge, pull request or publication by the assistant without explicit authorization. Before an authorized release, agree the version, run relevant regression tests and report limitations. Keep the original repository untouched.
+
+Dynamic deadlines supersede the provisional 50 ms polling fallback. Main blocks indefinitely without pending work or a submitted deadline. Actual device deadlines and wake sources will be verified during hardware integration.

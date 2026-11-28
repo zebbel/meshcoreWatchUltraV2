@@ -11,7 +11,7 @@ The Startup component is independent of EventBus and all application layers. It 
 
 ## Integration
 
-Core initializes Startup before EventBus. Main initializes all layers in the existing order and enters its existing loop. The first call to Core's loop releases the barrier, logs readiness and attempts to publish `SystemReady` once. The existing EventBus and its dispatch budget are unchanged; `SystemReady` is informational, not the gate, and a queue-full failure is logged. A task may start running before this notification is delivered. Never wait for this event instead of the persistent bit.
+Core initializes Startup, Scheduler and then EventBus. Main initializes all layers in the existing order and enters its existing loop. The first call to Core's loop releases the barrier, logs readiness and attempts to publish `SystemReady` once. The existing EventBus and its dispatch budget are unchanged; `SystemReady` is informational, not the gate, and a queue-full failure is logged. A task may start running before this notification is delivered. Never wait for this event instead of the persistent bit.
 
 Because Core runs last in the current main loop, the other layer loops are entered once before release. They are currently empty. When implementing them, guard normal processing with `startup::is_ready()` until the scheduler design explicitly resolves this ordering. Do not block Main on its own barrier.
 
@@ -30,4 +30,4 @@ Worker components declare `PRIV_REQUIRES Startup` if they include the header onl
 
 ## Verification
 
-Source prepared; ESP-IDF target build and watch execution pending. Expected serial log: the existing five layer initialization lines, then `core: Startup barrier released` once. No production test tasks or test files are included. Actual blocking and wakeup of workers cannot be demonstrated until those tasks exist. The temporary one-tick Core delay remains until milestone 2.3.
+Source prepared; ESP-IDF target build and watch execution pending. Expected serial log: the existing five layer initialization lines, then `core: Startup barrier released` once. No production test tasks or test files are included. Actual blocking and wakeup of workers cannot be demonstrated until those tasks exist. Milestone 2.3 replaces the unconditional one-tick Core delay with Scheduler waiting. See SCHEDULER.md.

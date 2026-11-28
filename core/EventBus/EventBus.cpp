@@ -1,4 +1,5 @@
 #include "EventBus.h"
+#include "Scheduler.h"
 
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -57,12 +58,12 @@ namespace events {
         if(ready.load(std::memory_order_acquire)) return;
         owner = xTaskGetCurrentTaskHandle();
         if(owner == nullptr){
-            ESP_LOGE("core", "EventBus initialization failed");
+            ESP_LOGE("EventBus", "EventBus initialization failed");
             // trigger panic handler
             std::abort();
         }
         ready.store(true, std::memory_order_release);
-        ESP_LOGI("core", "EventBus ready (%u events, %u subscriptions)", static_cast<unsigned>(events::queue_capacity), static_cast<unsigned>(events::subscription_capacity));
+        ESP_LOGI("EventBus", "EventBus ready (%u events, %u subscriptions)", static_cast<unsigned>(events::queue_capacity), static_cast<unsigned>(events::subscription_capacity));
     }
 
     bool publish(const Event &event){
@@ -79,6 +80,8 @@ namespace events {
         ++counters.accepted;
         if(counters.pending > counters.high_watermark) counters.high_watermark = counters.pending;
         portEXIT_CRITICAL(&queue_lock);
+        // Signal only after leaving the queue lock.
+        scheduler::wake();
         return true;
     }
 

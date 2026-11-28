@@ -4,6 +4,6 @@ idf_component_register(
     PRIV_REQUIRES
         EventBus
         Startup
+        Scheduler
         log
-        freertos
 )

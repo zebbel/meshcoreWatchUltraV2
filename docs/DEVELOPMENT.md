@@ -70,3 +70,7 @@ At each milestone, test the new functionality and prior completed behavior. Do n
 - DEVELOPMENT.md: workflow, coding, building and testing conventions.
 
 Keep these files current with approved decisions. Mark proposals clearly rather than recording them as implemented. Do not require the user to remember the entire project plan to approve the next component.
+
+## Main-task waiting
+
+Main alone waits in Scheduler after dispatch. Components may request a Main pass with `scheduler::wake()` from task context; this is a coalescing wake signal, not a data channel. Declare `PRIV_REQUIRES Scheduler` for private use. Do not call Scheduler wait from a driver, callback or worker. Keep owner-task commands in their own queues/mailboxes; their concrete wakeup design will be introduced with each worker. Main-owned components with timed work must store absolute deadlines using `scheduler::now_us()` and submit their current deadline with `scheduler::request_deadline()` on every pass. Do not postpone a deadline on unrelated wakes. Disabled components submit nothing. No fixed polling fallback exists; workers wake Main after updating synchronized state and own their own waits. No ISR wake API yet.

@@ -4,7 +4,7 @@
 **Repository:** https://github.com/zebbel/meshcoreWatchUltraV2  
 **Reference:** https://github.com/zebbel/meshcoreWatchUltra (read-only reference)  
 **Platform:** LilyGO T-Watch Ultra, ESP32-S3, ESP-IDF v6.1.1  
-**Status:** Foundation and EventBus startup verified by user; Startup step 2.2 source prepared, target verification pending.
+**Status:** Foundation and EventBus startup verified by user; Startup and Scheduler steps 2.2–2.3 source prepared, target verification pending.
 
 ## Principles
 
@@ -20,7 +20,8 @@ meshcoreWatchUltraV2/
 ├── core/
 │   ├── core/
 │   ├── EventBus/
-│   └── Startup/
+│   ├── Startup/
+│   └── Scheduler/
 ├── hardware/
 │   ├── hardware/
 │   ├── board/
@@ -64,7 +65,7 @@ This is the target organization, not the current repository tree. Create compone
 
 | Layer | Owns | Must not own |
 |---|---|---|
-| Core | Shared infrastructure, EventBus, startup synchronization | Application decisions or device drivers |
+| Core | Shared infrastructure, EventBus, startup synchronization, Main waiting | Application decisions or device drivers |
 | Hardware | Peripheral communication, hardware state, interrupts, hardware-level timing | UI, MeshCore protocol, application policies |
 | MeshCore | Protocol, routing, messages, contacts, companion protocol | UI, physical bus implementation |
 | Services | GPS acquisition policy, time, position sync, notifications, system power management | Screen navigation or rendering |
@@ -100,7 +101,7 @@ extern "C" void app_main(){
 }
 ```
 
-Initialization order is agreed. The exact runtime dispatch and idle-wait placement remain open; the loop must not busy-spin or wait before necessary work has completed. Error handling belongs inside the layers and shared startup mechanism, not in application-specific branches in main.
+Initialization order is agreed. Core dispatches last and owns the idle wait through Scheduler. The existing Main entry point is unchanged; driver-specific deadlines and worker handoff are refined during integration. Error handling belongs inside the layers and shared startup mechanism, not in application-specific branches in main.
 
 ## Hardware
 
@@ -180,4 +181,8 @@ Configure startup CPU scaling early; keep automatic light sleep disabled until w
 
 ## Implementation status — EventBus 2.1
 
-See [EVENTBUS.md](EVENTBUS.md) for the initial implementation contract and verification notes. The existing Main loop order remains unchanged; Core dispatches last and retains its temporary one-tick wait. The Startup component is prepared in step 2.2; target verification is pending. Owner-task handoff and event-driven wakeup are later steps.
+See [EVENTBUS.md](EVENTBUS.md) for the initial implementation contract and verification notes. The existing Main loop order remains unchanged; Core dispatches last and uses Scheduler. Startup and Scheduler target verification are pending. Owner-task handoff remains future component work.
+
+## Main-task scheduler — milestone 2.3
+
+`core/Scheduler` owns a static FreeRTOS binary semaphore. Core initializes it before EventBus. Accepted publications signal it outside the queue lock. The signal is retained until Main consumes it, so a publication between the queue check and wait cannot strand accepted work. Main waits for the earliest absolute monotonic deadline submitted during the current pass, or an explicit wake; without either, it blocks indefinitely. Main-owned components retain their own deadlines and resubmit them on every pass using `scheduler::request_deadline()`. There is no fixed polling fallback. Pending events or already due deadlines retain a one-tick fairness delay. Wake requests are coalesced, not counted; the queue remains the source of truth. No new application task or ISR publication API is introduced. Worker tasks signal Main through `scheduler::wake()` after updating synchronized state; they do not submit Main deadlines. Driver timing, hardware IRQ wakeup, worker mailboxes and light-sleep behavior remain integration work. See [SCHEDULER.md](SCHEDULER.md).

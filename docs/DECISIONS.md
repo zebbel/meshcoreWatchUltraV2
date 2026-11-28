@@ -50,7 +50,7 @@ The later task-ownership decision supersedes the earlier illustrative hardware l
 - Publish and stats are callable from tasks; subscription mutation and dispatch are Main-only. Callback-published events wait for a later pass. Subscription changes and recursive dispatch during callbacks are rejected.
 - Queue-full publication returns false, preserves already accepted FIFO entries, increments rejection diagnostics. Critical producer-specific retry/resynchronization remains mandatory when those drivers are implemented. No ISR publication API yet.
 - Use grouped event payload headers and a central std::variant registration. No large or borrowed payloads; the initial event set is provisional pending component milestones.
-- Retain the temporary one-tick wait until step 2.3. Startup barrier source is prepared in step 2.2. See EVENTBUS.md for the concrete API and verification notes.
+- The original temporary one-tick wait is superseded by step 2.3. Startup barrier source is prepared in step 2.2. See EVENTBUS.md for the concrete API and verification notes.
 
 ## Event policy refinement
 
@@ -61,4 +61,12 @@ The user removed `BatteryChanged` from its definition and variant entry; both re
 - Static FreeRTOS EventGroup with one persistent ready bit; no extra task. Main initializes and releases it; future worker tasks wait without clearing the bit.
 - Release on first Core loop; preserve main.cpp. Other layer loops must skip normal work until readiness if they are no longer empty. Critical initialization failure must prevent normal return to Main.
 - `SystemReady` is a best-effort informational event after release; the persistent bit is the synchronization authority.
-- Worker-specific initialization handshakes and event-driven runtime waiting remain open. Target verification of this source is pending.
+- Worker-specific initialization handshakes remain open; Main waiting is introduced in step 2.3. Target verification of this source is pending.
+
+## Milestone 2.3 implementation choices (target verification pending)
+
+- Static binary semaphore in Scheduler, initialized before EventBus. No extra task, task-notification index or dynamic allocation.
+- Successful EventBus publication wakes Main after unlocking the queue. Wake requests coalesce; event payloads remain in the FIFO.
+- Main waits for an explicit signal or the earliest component deadline; no fixed polling fallback. If no work or deadline exists, wait indefinitely. Pending events or already due deadlines use a one-tick fairness delay. This supersedes the provisional 50 ms design.
+- Preserve Main ordering and Startup behavior; future nonempty layer loops must guard readiness. No ISR wake API until actual IRQ integration. Main-owned components retain absolute monotonic deadlines and resubmit each pass; Scheduler computes their minimum and consumes it at wait. Owner-task mailboxes, precise device timing and power policy remain open.
+- User moved EventBus initialization failure handling and logging into EventBus (`void init()`); the coordinator no longer reports periodic overflow diagnostics. Retain statistics and explicit publication failure.
