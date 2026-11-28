@@ -60,7 +60,7 @@ Replace `<PORT>` with the actual serial port. Inspect `git status` and `git diff
 
 ## Testing expectations
 
-At each milestone, test the new functionality and prior completed behavior. Do not include automated test files, test directories, mock hardware or FreeRTOS implementations, test scripts, test frameworks or test-specific build dependencies in the firmware repository or source deliveries. Do not embed simulated test events in production code. Internal checks outside the delivered source are permitted. Verify ESP-IDF compilation, serial startup and real device behavior on the watch. A build passing is not evidence that radio, BLE, sleep or display behavior works on hardware. Record optional component failure tests, task/queue behavior, and functional sleep/wake behavior as those features become available. Preserve existing reference behavior where relevant, but do not assume the reference firmware is itself regression-free.
+At each milestone, test the new functionality and prior completed behavior. Do not include permanent automated test files, test directories, mock hardware or FreeRTOS implementations, test scripts or test frameworks. A separate, temporary manual hardware verification source is permitted for every hardware component; remove it before committing production firmware. Do not embed simulated test events in production code. Internal checks outside the delivered source are permitted. Verify ESP-IDF compilation, serial startup and real device behavior on the watch. A build passing is not evidence that radio, BLE, sleep or display behavior works on hardware. Record optional component failure tests, task/queue behavior, and functional sleep/wake behavior as those features become available. Preserve existing reference behavior where relevant, but do not assume the reference firmware is itself regression-free.
 
 ## Documentation ownership
 
@@ -88,3 +88,11 @@ Use `hardware::nvs` for small persistent settings. Consumers own their namespace
 ## Shared hardware buses
 
 Include `Board.h` with `PRIV_REQUIRES board` for private driver use. Register I2C devices using `hardware::board::i2c_bus()` and their own addresses; use `hardware::board::spi_host()` for SPI2. Do not initialize the shared buses again. For compound SPI operations use `spi_lock()` before native bus acquisition, and release both on all paths. The gate is nonrecursive and task-context only. Driver-specific interrupt and sleep wake setup is deferred until the relevant hardware is integrated.
+
+## Published event documentation
+
+Every publishing component documents its events in its public header: fully qualified type and definition header, trigger, payload, context, retry/coalescing limitations. Do not duplicate event definitions. Components without publications need no event section. No ISR publishes EventBus events; ISR-safe Scheduler wake only, with non-IRAM GPIO service.
+
+## Temporary hardware verification
+
+Each new hardware component delivery includes a separate optional `hardware/hardware/HardwareVerification.cpp` using only public APIs and real EventBus subscriptions. The coordinator invokes `hardware::verification::loop()` at one guarded location after normal hardware processing. CMake includes the file and its verification dependencies only if present at configure time. Copy the file to enable verification; delete it and run `idf.py reconfigure` to disable. Never commit the temporary file. No extra tasks, simulated events, blocking delays or permanent polling. For periodic output use a temporary Scheduler deadline; read cached snapshots without forcing measurements. Observe events in Main, check subscription failures and distinguish invalid readings from valid zero values. Do not change power rails or persistent settings without an explicitly agreed safe procedure. Record actual observed results in ROADMAP.md, not the temporary source. Later hardware deliveries replace this single file with the relevant component verification. Components with no meaningful runtime data may use startup logs and safe status checks.

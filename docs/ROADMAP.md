@@ -1,6 +1,6 @@
 # Development roadmap
 
-**Current milestone:** 3.3 — Board (source prepared; target verification pending).
+**Current milestone:** 3.4 — AXP2101 (source prepared; target verification pending).
 **Baseline:** New ESP-IDF project exists in `zebbel/meshcoreWatchUltraV2`, branch `main`. Foundation source verified in GitHub; user confirmed successful target build and watch execution. User supplied a successful ESP-IDF v6.1.1 boot log for V2 with EventBus initialization (64 events, 32 subscriptions) and all five layers. Runtime event delivery on target remains unverified.
 
 Work on one milestone at a time. Agree requirements before implementing that milestone. Keep every completed milestone buildable and test on hardware where appropriate. Update this file with actual results, not expected outcomes.
@@ -89,3 +89,13 @@ Verification uses target builds, serial logs and real hardware behavior. No auto
 No commit, push, merge, pull request or publication by the assistant without explicit authorization. Before an authorized release, agree the version, run relevant regression tests and report limitations. Keep the original repository untouched.
 
 Dynamic deadlines supersede the provisional 50 ms polling fallback. Main blocks indefinitely without pending work or a submitted deadline. Actual device deadlines and wake sources will be verified during hardware integration.
+
+## Hardware milestone 3.4 — AXP2101
+
+- [x] Board source uploaded (`e83fe8a`); target boot not yet confirmed.
+- [x] AXP2101 complete source prepared: rail control, cached battery, deadlines, GPIO IRQ and natural sleep wake.
+- [x] Public event documentation and Scheduler ISR wake support prepared.
+- [ ] Target build and boot; verify Board and PMU.
+- [ ] Functional rail, battery, IRQ and disconnected sleep/wake verification during integration.
+
+Next: XL9555 after review.

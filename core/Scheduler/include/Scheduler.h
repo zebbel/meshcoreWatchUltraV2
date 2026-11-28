@@ -12,6 +12,8 @@ namespace scheduler {
     void request_deadline(int64_t deadline_us);
     // Task-safe wake request; coalesces repeated requests. Not ISR-safe.
     void wake();
+    // ISR-only, non-IRAM GPIO service; initialize before enabling IRQs.
+    void wake_from_isr();
     // Main-only, after layer work and EventBus dispatch.
     void wait(bool work_pending);
 }

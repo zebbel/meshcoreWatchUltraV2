@@ -12,4 +12,5 @@ namespace events {
     struct WristTilt {};
     struct ChargerConnected {};
     struct ChargerDisconnected {};
+    struct PowerKeyShortPressed {};
 }

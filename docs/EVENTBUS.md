@@ -52,3 +52,7 @@ idf.py -p <PORT> flash monitor
 ```
 
 Expected startup log: `EventBus: EventBus ready (64 events, 32 subscriptions)` followed by the four existing foundation initialization messages. Production firmware does not publish simulated hardware events or run host tests. Target build and boot passed according to the user-provided serial log; actual target fan-out, ordering, overflow and concurrent runtime delivery are not yet verified. Startup source is prepared in step 2.2, with target verification pending. Step 2.3 adds a Scheduler wake after each accepted publication, outside the queue lock. A rejected publication does not add a wake. FIFO, subscription and dispatch semantics are unchanged. Target verification is pending.
+
+## Milestone 3.4 update
+
+Scheduler now exposes `wake_from_isr()` for non-IRAM ISR context after initialization, with a binary semaphore give and conditional yield. EventBus publication remains task-only. AXP2101 uses this for GPIO7. See AXP2101.md for pending target verification and event semantics.

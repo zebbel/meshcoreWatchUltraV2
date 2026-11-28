@@ -14,6 +14,7 @@ namespace events {
         TouchPressed, TouchMoved, TouchReleased,
         WristTilt,
         ChargerConnected, ChargerDisconnected,
+        PowerKeyShortPressed,
         MessageReceived,
         GpsFixAcquired, GpsFixLost,
         SystemReady

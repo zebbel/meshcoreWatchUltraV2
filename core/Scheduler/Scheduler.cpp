@@ -63,6 +63,14 @@ namespace scheduler {
         xSemaphoreGive(handle);
     }
 
+    void wake_from_isr(){
+        const auto handle = signal.load(std::memory_order_acquire);
+        if(handle == nullptr) return;
+        BaseType_t higher_priority_task_woken = pdFALSE;
+        xSemaphoreGiveFromISR(handle, &higher_priority_task_woken);
+        if(higher_priority_task_woken == pdTRUE) portYIELD_FROM_ISR();
+    }
+
     void wait(bool work_pending){
         const auto handle = owner_signal();
         const int64_t deadline = next_deadline;

@@ -35,3 +35,7 @@ Driver-specific polling, debounce, interrupt wakeup, worker mailboxes and power 
 ## Verification
 
 Source and archive review only; ESP-IDF v6.1.1 target build and watch execution pending. The current layer loops are empty, so after startup and any retained wake token, Main should block indefinitely. Expect EventBus initialization, four foundation lines and `core: Startup barrier released` once. Real deadline timing, cross-task wake and sustained backlog require target verification with actual components. No simulated events, test tasks or test files included.
+
+## Milestone 3.4 update
+
+Scheduler now exposes `wake_from_isr()` for non-IRAM ISR context after initialization, with a binary semaphore give and conditional yield. EventBus publication remains task-only. AXP2101 uses this for GPIO7. See AXP2101.md for pending target verification and event semantics.

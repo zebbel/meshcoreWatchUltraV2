@@ -85,3 +85,13 @@ The user removed `BatteryChanged` from its definition and variant entry; both re
 - Retain the proven shared SPI gate for compound SD and manual CS operations, using a static nonrecursive mutex. ESP-IDF handles individual bus transactions. Drivers must acquire the shared gate before native SPI bus locks and release in reverse order.
 - Defer GPIO ISR service and natural wake source setup to peripheral integration. No synthetic wake or polling.
 - User selected a single factory partition without OTA; 64 KiB NVS and 128 KiB coredump. PSRAM 8 MiB quad at 80 MHz verified by boot log.
+
+## Milestone 3.4 implementation choices
+
+- One complete AXP2101 delivery, not separate driver-function milestones. Preserve original rail voltages and charger settings; initial peripheral rails off. Retain the LilyGO gauge model and version marker.
+- Public headers document published event types and delivery semantics. Raw short-key event is distinct from physical button edges.
+- Provisional measurement intervals 60 s battery / 10 s VBUS, 100 ms error/event retry. Main owns IRQ processing, static mutex serializes PMU transactions, GPIO7 low-level sleep wake, ISR-safe Scheduler signal. Target validation pending.
+
+## Temporary hardware verification exception to D019
+
+Agreed: every new hardware component has an optional, separately delivered manual verification source for actual watch hardware. One guarded coordinator call, conditional build inclusion, no test framework or permanent test source. Delete the file and reconfigure before committing production firmware. D019 continues to prohibit permanent automated test infrastructure.
