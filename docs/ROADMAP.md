@@ -1,6 +1,6 @@
 # Development roadmap
 
-**Current milestone:** 3.1 — Hardware/System power foundation (source prepared; target verification pending). Core target verification remains open.  
+**Current milestone:** 3.2 — Hardware/NVS (source prepared; target verification pending). Core runtime delivery and worker synchronization verification remain open.  
 **Baseline:** New ESP-IDF project exists in `zebbel/meshcoreWatchUltraV2`, branch `main`. Foundation source verified in GitHub; user confirmed successful target build and watch execution. User supplied a successful ESP-IDF v6.1.1 boot log for V2 with EventBus initialization (64 events, 32 subscriptions) and all five layers. Runtime event delivery on target remains unverified.
 
 Work on one milestone at a time. Agree requirements before implementing that milestone. Keep every completed milestone buildable and test on hardware where appropriate. Update this file with actual results, not expected outcomes.
@@ -38,19 +38,27 @@ The EventBus and startup barrier are milestone 2, not required as fully function
 - [x] Step 2.1: build and startup on ESP32-S3 verified by user boot log.
 - [x] Remove BatteryChanged from definition and variant (user change verified in GitHub). Evaluate remaining events when consumers are implemented.
 - [x] Step 2.2: startup barrier source and Core integration prepared.
-- [ ] Step 2.2: target build and startup verification; worker wait/release behavior to be verified during task integration.
+- [x] Step 2.2: target build and startup release verified in user boot log; worker wait/release remains pending.
 - [x] Step 2.3: event-driven Main-task waiting source prepared.
-- [ ] Step 2.3: target build and startup verification; actual cross-task wake and worker handoff verified during component integration.
+- [x] Step 2.3: target build and startup reached; actual deadline waits, cross-task wake and worker handoff remain pending.
 - [ ] Step 2.4: target concurrency, overflow and startup regression tests.
 
 ## Hardware milestone 3.1 — System
 
 - [x] Dynamic Scheduler uploaded to GitHub (`f9b1735`).
 - [x] System source prepared: DFS 80–160 MHz and automatic light sleep, USB host protection.
-- [ ] Enable required options in active sdkconfig and verify build/connected boot.
+- [x] Required options enabled; user boot log confirms successful power management configuration and startup. GitHub baseline `771ccfd` includes sleep log suppression; its resulting output is not yet verified.
 - [ ] Verify natural wake behavior as peripherals are introduced.
 
-Next hardware component: NVS, after System build/boot review. No artificial wake or power measurement requirements.
+No artificial wake or power measurement requirements.
+
+## Hardware milestone 3.2 — NVS
+
+- [x] NVS adapter source and hardware integration prepared.
+- [ ] Target build and NVS initialization verified.
+- [ ] Persistent reads/writes verified when real settings consumers are implemented.
+
+Next hardware component: board, after NVS build/boot review.
 
 ## Test record
 
@@ -60,8 +68,10 @@ Next hardware component: NVS, after System build/boot review. No artificial wake
 | 2026-11-28 | 2.1 | Host C++17 EventBus tests using FreeRTOS lock/task stubs | Previously reported passed; host test files are no longer part of source delivery |
 | 2026-11-28 | 2.1 | Target build, flash and serial startup | Passed; runtime dispatch not demonstrated |
 
-| 2026-11-28 | 2.2 | Startup target build and boot | Pending |
-| 2026-11-28 | 2.3 | Dynamic-deadline Scheduler target build and boot | Pending |
+| 2026-11-28 | 2.2 | Startup target build and boot | Passed; release logged; worker synchronization pending |
+| 2026-11-28 | 2.3 | Dynamic-deadline Scheduler target build and boot | Startup reached; runtime wake/deadline behavior pending |
+| 2026-11-28 | 3.1 | System target build and connected boot | Passed; actual light sleep/wake pending |
+| 2026-11-28 | 3.2 | NVS target build and boot | Pending |
 
 Verification uses target builds, serial logs and real hardware behavior. No automated test files or frameworks are to be included in the repository.
 

@@ -4,7 +4,7 @@
 **Repository:** https://github.com/zebbel/meshcoreWatchUltraV2  
 **Reference:** https://github.com/zebbel/meshcoreWatchUltra (read-only reference)  
 **Platform:** LilyGO T-Watch Ultra, ESP32-S3, ESP-IDF v6.1.1  
-**Status:** Foundation and EventBus startup verified by user; Startup and Scheduler source uploaded; System power management source prepared; target verification pending.
+**Status:** Foundation, EventBus and System startup verified by user; Startup release and Scheduler integration reached on target; NVS 3.2 source prepared, target verification pending.
 
 ## Principles
 
@@ -186,3 +186,7 @@ See [EVENTBUS.md](EVENTBUS.md) for the initial implementation contract and verif
 ## Main-task scheduler — milestone 2.3
 
 `core/Scheduler` owns a static FreeRTOS binary semaphore. Core initializes it before EventBus. Accepted publications signal it outside the queue lock. The signal is retained until Main consumes it, so a publication between the queue check and wait cannot strand accepted work. Main waits for the earliest absolute monotonic deadline submitted during the current pass, or an explicit wake; without either, it blocks indefinitely. Main-owned components retain their own deadlines and resubmit them on every pass using `scheduler::request_deadline()`. There is no fixed polling fallback. Pending events or already due deadlines retain a one-tick fairness delay. Wake requests are coalesced, not counted; the queue remains the source of truth. No new application task or ISR publication API is introduced. Worker tasks signal Main through `scheduler::wake()` after updating synchronized state; they do not submit Main deadlines. Driver timing, hardware IRQ wakeup, worker mailboxes and light-sleep behavior remain integration work. See [SCHEDULER.md](SCHEDULER.md).
+
+## NVS — milestone 3.2
+
+`hardware/NVS` initializes the existing default NVS partition after System. It owns the ESP-IDF NVS adapter, not settings schemas, defaults or application policy. Critical initialization failure aborts; no automatic partition erase. Callers own handles, check errors, commit mutations explicitly and close handles. No polling, deadlines, events, wake sources or permanent sleep locks. See [NVS.md](NVS.md).

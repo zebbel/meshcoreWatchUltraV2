@@ -72,3 +72,9 @@ The user removed `BatteryChanged` from its definition and variant entry; both re
 - Main waits for an explicit signal or the earliest component deadline; no fixed polling fallback. If no work or deadline exists, wait indefinitely. Pending events or already due deadlines use a one-tick fairness delay. This supersedes the provisional 50 ms design.
 - Preserve Main ordering and Startup behavior; future nonempty layer loops must guard readiness. No ISR wake API until actual IRQ integration. Main-owned components retain absolute monotonic deadlines and resubmit each pass; Scheduler computes their minimum and consumes it at wait. Owner-task mailboxes, precise device timing and power policy remain open.
 - User moved EventBus initialization failure handling and logging into EventBus (`void init()`); the coordinator no longer reports periodic overflow diagnostics. Retain statistics and explicit publication failure.
+
+## Milestone 3.2 implementation choices (target verification pending)
+
+- Use the reference Storage adapter API under `hardware::nvs`, with `void init()` and component-local critical failure handling. No automatic erase of NVS on initialization failure; preserve persistent data.
+- Existing partition layout and sdkconfig remain unchanged. Caller owns each handle and explicitly commits changes. Reject opening into a live handle. No implicit application settings or storage migrations.
+- NVS adds no task, loop, timer, EventBus events or permanent power lock. System configuration is unchanged.

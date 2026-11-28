@@ -11,6 +11,7 @@
 
 namespace hardware::system {
     void init(){
+        // CPU throtteling and light sleep
         // Suppress unnecessary ESP-IDF sleep information.
         esp_log_level_set("sleep", ESP_LOG_WARN);
         
