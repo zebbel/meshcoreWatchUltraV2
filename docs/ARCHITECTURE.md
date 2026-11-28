@@ -105,7 +105,7 @@ Initialization order is agreed. Core dispatches last and owns the idle wait thro
 
 ## Hardware
 
-Each physical peripheral has its own ESP-IDF component with source, public headers and CMakeLists.txt. `hardware/hardware` coordinates initialization and polling. Shared buses and pins belong to `board`. NVS replaces the old Storage component name (`NVS.cpp`, `NVS.h`, `hardware::nvs`); SD remains a distinct filesystem and card-power component.
+Each physical peripheral has its own ESP-IDF component with source, public headers and CMakeLists.txt. `hardware/hardware` initializes only essential infrastructure and processes Main-owned work. Optional peripherals are initialized and shut down by their designated consuming component. Shared buses and pins belong to `board`. NVS replaces the old Storage component name (`NVS.cpp`, `NVS.h`, `hardware::nvs`); SD remains a distinct filesystem and card-power component.
 
 | Component | Responsibility | Main-task polling proposal |
 |---|---|---|
@@ -132,7 +132,7 @@ Proposed main hardware loop calls AXP2101, Buttons, BHI260AP, CST9217 and DRV260
 
 Layer order: Core → Hardware → MeshCore → Services → WatchUI → runtime.
 
-The first five hardware initialization calls remain System, NVS, board, AXP2101, XL9555. The agreed development order is now SX1262, SD, PCF85063A, Bluetooth, then MeshCore integration. This is a delivery priority, not a binding final boot order for all peripherals; verify exact dependencies as each driver is integrated. Initialization need not turn a peripheral on. Buttons, GPS, motion, haptics, touch, display, NFC and audio are deferred until headless MeshCore works.
+The only unconditional hardware initialization calls are System, NVS, board, AXP2101, XL9555. The agreed development order is now SX1262, SD, PCF85063A, Bluetooth, then MeshCore integration. This is a delivery priority, not a boot order. All other peripherals are on demand. Buttons, GPS, motion, haptics, touch, display, NFC and audio are deferred until headless MeshCore works.
 
 Dedicated tasks are created by their owning layers and wait at a core-managed startup barrier (static FreeRTOS EventGroup in `core/Startup`). Release only when initialization has completed and critical dependencies are ready. Failed optional components remain disabled and do not enter their normal loops. Subscriptions may be registered during startup; current-state getters must be available so consumers need not rely on early events. Task-owned initialization must not deadlock waiting on the same barrier; worker-specific readiness handshakes remain to be designed when tasks are introduced. Core releases the persistent ready bit on the first `core::loop()` after all layer init calls return. Until then, layer loops must be safe before release (currently empty; future coordinators must skip normal work while `startup::is_ready()` is false). Critical init failures must not return normally; optional failures disable their feature. See [STARTUP.md](STARTUP.md).
 
@@ -208,3 +208,9 @@ The expander exposes only named board functions: haptic enable, display enable, 
 ## Headless MeshCore milestone
 
 The first major deliverable is a working radio/companion device without watch UI. SX1262 uses Board SPI2, AXP2101 radio power and XL9555 antenna selection; SD shares SPI2; PCF85063A uses I2C0; Bluetooth supplies companion connectivity. NVS and SD provide persistence according to the future MeshCore storage design. MeshCore owns protocol state and radio runtime in its unpinned task. Exact radio IRQ handoff, BLE pairing, storage and clock interfaces remain to be agreed. Existing layer ownership and failure policy are preserved. See [ROADMAP.md](ROADMAP.md) for the delivery sequence.
+
+## On-demand peripheral lifecycle (agreed)
+
+The hardware layer provides functionality; the consuming component controls its lifecycle. The driver owns power, bus registration, interrupts, wake sources and hardware cleanup. The consumer calls error-returning init and shutdown, and handles optional failures. Unused peripherals remain inactive; failed initialization rolls back acquired resources, with cleanup errors reported. Reinitialization is supported after successful shutdown. Multiple consumers must agree on one lifecycle owner before sharing a device. Do not introduce a generic resource manager prematurely.
+
+SX1262 belongs to the MeshCore task, including initialization and shutdown. Main owns it only in temporary verification. The driver exposes atomic availability/state and owner-only radio operations; no radio task, EventBus packet copies or radio mutex. DIO1 notifies the owner (or a supplied ISR-safe wake callback for verification); check the asserted level before sleeping and retain the TX deadline. See [SX1262.md](SX1262.md).

@@ -105,3 +105,10 @@ Agreed: every new hardware component has an optional manual verification source,
 - XL9555 exposes only named board functions, not generic pin access or register snapshots. Haptic and display enable are LOW at startup, SD detect is input; other pins unchanged.
 - Static mutex protects compound register operations; readback verifies changed bits. No production loop, events, deadlines or sleep wake source. SD detect compensates for polarity inversion.
 - Temporary verification reads SD detect every two seconds using Scheduler; no output toggling or separate VERIFICATION.md. Target startup and SD presence/removal verified; reinsertion, runtime output switching and concurrent access pending.
+
+## Agreed — Consumer-owned hardware lifecycle
+
+- Central hardware startup is restricted to System, NVS, board, AXP2101 and XL9555. All subsequent optional devices are initialized only by their consumer.
+- Drivers own resource acquisition, power, interrupts, wake sources, rollback and shutdown; consumers own the timing and handle failures. One lifecycle owner for shared devices; no generic resource manager yet.
+- SX1262 initialization and runtime are owned by MeshCore; temporary verification substitutes Main. No LoRa forwarding wrapper, additional task or raw radio EventBus events. Preserve the reference SPI/oscillator settings, with bounded synchronous CAD and asynchronous TX.
+- Implementation choice: init binds the calling task and optionally accepts an ISR-safe wake callback instead of a separate set_wakeup_task API. CAD thresholds are provisional, not validated across profiles.
