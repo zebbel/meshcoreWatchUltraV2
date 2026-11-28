@@ -4,7 +4,7 @@
 **Repository:** https://github.com/zebbel/meshcoreWatchUltraV2  
 **Reference:** https://github.com/zebbel/meshcoreWatchUltra (read-only reference)  
 **Platform:** LilyGO T-Watch Ultra, ESP32-S3, ESP-IDF v6.1.1  
-**Status:** System, NVS, PSRAM, Board and AXP2101 startup verified; XL9555 source prepared, target verification pending.
+**Status:** System, NVS, PSRAM, Board and AXP2101 startup verified; XL9555 startup and SD presence/removal verified; next development priority SX1262.
 
 ## Principles
 
@@ -132,7 +132,7 @@ Proposed main hardware loop calls AXP2101, Buttons, BHI260AP, CST9217 and DRV260
 
 Layer order: Core → Hardware → MeshCore → Services → WatchUI → runtime.
 
-Hardware initialization order agreed in principle: System, NVS, board, AXP2101, XL9555, Buttons, PCF85063A, SD, SX1262, Bluetooth, MIA_M10Q, BHI260AP, DRV2605, CST9217, CO5300, NFC (when supported). Verify exact dependencies as each driver is integrated. Initialization need not turn a peripheral on.
+The first five hardware initialization calls remain System, NVS, board, AXP2101, XL9555. The agreed development order is now SX1262, SD, PCF85063A, Bluetooth, then MeshCore integration. This is a delivery priority, not a binding final boot order for all peripherals; verify exact dependencies as each driver is integrated. Initialization need not turn a peripheral on. Buttons, GPS, motion, haptics, touch, display, NFC and audio are deferred until headless MeshCore works.
 
 Dedicated tasks are created by their owning layers and wait at a core-managed startup barrier (static FreeRTOS EventGroup in `core/Startup`). Release only when initialization has completed and critical dependencies are ready. Failed optional components remain disabled and do not enter their normal loops. Subscriptions may be registered during startup; current-state getters must be available so consumers need not rely on early events. Task-owned initialization must not deadlock waiting on the same barrier; worker-specific readiness handshakes remain to be designed when tasks are introduced. Core releases the persistent ready bit on the first `core::loop()` after all layer init calls return. Until then, layer loops must be safe before release (currently empty; future coordinators must skip normal work while `startup::is_ready()` is false). Critical init failures must not return normally; optional failures disable their feature. See [STARTUP.md](STARTUP.md).
 
@@ -140,7 +140,7 @@ Critical failures: core/EventBus, System power configuration, board, NVS, AXP210
 
 ## Execution and ownership
 
-Exactly four application tasks initially; ESP-IDF internal tasks are separate.
+Four application tasks are the target architecture; ESP-IDF internal tasks are separate. The headless milestone introduces MeshCore alongside Main; GPS and WatchUI tasks are deferred until their respective integration milestones. Do not create placeholder tasks.
 
 | Task | Ownership |
 |---|---|
@@ -204,3 +204,7 @@ See [AXP2101.md](AXP2101.md). AXP2101 owns PMU registers, peripheral rail contro
 ## XL9555 — milestone 3.5
 
 The expander exposes only named board functions: haptic enable, display enable, touch reset, LoRa antenna selection and SD detect. Raw GPIO/register operations are private. Startup disables haptic and display outputs and configures SD detect as input; all other pins are preserved. A static device mutex protects compound operations; no loop, events, task or wake source. SD detection is an on-demand physical read, not a cached getter. See [XL9555.md](XL9555.md).
+
+## Headless MeshCore milestone
+
+The first major deliverable is a working radio/companion device without watch UI. SX1262 uses Board SPI2, AXP2101 radio power and XL9555 antenna selection; SD shares SPI2; PCF85063A uses I2C0; Bluetooth supplies companion connectivity. NVS and SD provide persistence according to the future MeshCore storage design. MeshCore owns protocol state and radio runtime in its unpinned task. Exact radio IRQ handoff, BLE pairing, storage and clock interfaces remain to be agreed. Existing layer ownership and failure policy are preserved. See [ROADMAP.md](ROADMAP.md) for the delivery sequence.

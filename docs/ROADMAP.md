@@ -1,7 +1,22 @@
 # Development roadmap
 
-**Current milestone:** 3.5 — XL9555 (source prepared; target verification pending).
+**Current milestone:** 3.6 — SX1262 (next; requirements discussion pending).
 **Baseline:** New ESP-IDF project exists in `zebbel/meshcoreWatchUltraV2`, branch `main`. Foundation source verified in GitHub; user confirmed successful target build and watch execution. User supplied a successful ESP-IDF v6.1.1 boot log for V2 with EventBus initialization (64 events, 32 subscriptions) and all five layers. Runtime POWER-key event delivery verified on target; broader concurrency tests pending.
+
+## First major goal — headless MeshCore
+
+The user prioritizes operational MeshCore before watch-specific hardware. Complete the radio, storage, time and companion transport dependencies, then integrate MeshCore. The full five-layer architecture remains unchanged. Stage 4 starts as soon as these dependencies are ready; it does not wait for all of Stage 3.
+
+| Order | Milestone | Component | Status |
+|---|---|---|---|
+| 1–5 | 3.1–3.5 | System, NVS, Board, AXP2101, XL9555 | Initial target verification passed; deferred integration checks below |
+| 6 | 3.6 | SX1262 | Next: agree driver design |
+| 7 | 3.7 | SD | Pending |
+| 8 | 3.8 | PCF85063A | Pending |
+| 9 | 3.9 | Bluetooth | Pending |
+| 10 | 4 | MeshCore | Pending |
+
+Headless exit criteria: send and receive MeshCore messages over LoRa, connect and communicate with the smartphone companion app over BLE, and retain identity, contacts and settings across restarts. Verify radio/storage coexistence, RTC/time integration and relevant regression behavior. Preserve automatic sleep configuration; actual disconnected sleep/wake remains a functional integration check. Pairing procedure, storage layout, radio API and task handoff are not yet agreed. No display, touchscreen, Buttons, GPS, motion, haptics, NFC or audio implementation is required before this goal. Resume those deferred components after headless MeshCore is operational; agree their exact order later.
 
 Work on one milestone at a time. Agree requirements before implementing that milestone. Keep every completed milestone buildable and test on hardware where appropriate. Update this file with actual results, not expected outcomes.
 
@@ -9,7 +24,7 @@ Work on one milestone at a time. Agree requirements before implementing that mil
 |---|---|---|---|
 | 1. Foundation | Completed | Minimal project skeleton, layer coordinators, build configuration, docs | Clean ESP32-S3 build; flash/serial confirms all layer init paths; no legacy dependencies |
 | 2. Core | In progress | Typed EventBus, bounded queues, startup barrier, dispatch and idle behavior | Fan-out, ordering, overflow, cross-task publication and startup tests; no busy-spin |
-| 3. Hardware | In progress | Integrate individual drivers with consistent public APIs, hardware events, error handling | Per-peripheral smoke tests; safe power/bus ownership; optional failure isolation |
+| 3. Hardware | In progress | Integrate MeshCore prerequisites first; defer remaining watch hardware until after Stage 4 | Per-peripheral smoke tests; safe power/bus ownership; optional failure isolation |
 | 4. MeshCore | Pending | Dedicated unpinned task, protocol, LoRa, storage, BLE companion | Radio RX/TX, companion communication, persistence and headless operation verified |
 | 5. Background services | Pending | GPS task, time, position sync, notifications | GPS acquisition/retry and RTC/time/position behavior verified; task ownership tests |
 | 6. Power integration | Pending | Refine application power policies, guards and wake sources | Functional sleep/wake and GPS, BLE and radio regression verification; no current measurements |
@@ -77,13 +92,13 @@ Board startup and I2C communication verified during AXP2101 integration.
 | 2026-11-28 | 2.1 | Target build, flash and serial startup | Passed; runtime dispatch not demonstrated |
 
 | 2026-11-28 | 2.2 | Startup target build and boot | Passed; release logged; worker synchronization pending |
-| 2026-11-28 | 2.3 | Dynamic-deadline Scheduler target build and boot | Startup reached; runtime wake/deadline behavior pending |
+| 2026-11-28 | 2.3 | Dynamic-deadline Scheduler and PMU IRQ | Periodic deadlines and POWER event delivery passed; cross-task wake pending |
 | 2026-11-28 | 3.1 | System target build and connected boot | Passed; actual light sleep/wake pending |
 | 2026-11-28 | 3.2 | NVS target build and boot | Passed; persistent read/write pending |
 | 2026-11-28 | 3.2 | Custom partitions and PSRAM | Boot verified; 8 MiB memory test passed |
 | 2026-11-28 | 3.3 | Board target build and boot | Passed |
 | 2026-11-28 | 3.4 | PMU initialization, battery, rail readback, deadlines, POWER event | Passed; charger transitions, rail switching and sleep pending |
-| 2026-11-28 | 3.5 | XL9555 target build and SD detect | Pending |
+| 2026-11-28 | 3.5 | XL9555 target build, startup, SD presence/removal | Passed; reinsertion, runtime output switching and concurrency pending |
 
 Verification uses target builds, serial logs and real hardware behavior. No permanent automated test files or frameworks are to be included in the repository. Temporary manual verification source is removed before commit.
 
@@ -106,8 +121,11 @@ Dynamic deadlines supersede the provisional 50 ms polling fallback. Main blocks 
 
 - [x] Restricted public API and safe startup configuration prepared.
 - [x] Separate temporary read-only SD detect verification prepared.
-- [ ] Target compilation, register readback and startup.
-- [ ] SD insertion/removal detection.
+- [x] Target compilation, startup and configured register readback (successful initialization log).
+- [x] SD initially present; removal detected at 21.181 s after boot (YES to NO).
+- [ ] SD reinsertion confirmation when integrating SD storage.
 - [ ] Output switching verified with respective peripheral drivers.
 
-Next: Buttons after target verification.
+XL9555 source uploaded (`718c42b`); initial target checks passed. Runtime output switching, concurrent access and disconnected sleep remain deferred.
+
+Next: 3.6 — SX1262. No radio implementation or design approval yet.

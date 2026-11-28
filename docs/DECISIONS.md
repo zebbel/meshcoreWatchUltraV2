@@ -90,14 +90,18 @@ The user removed `BatteryChanged` from its definition and variant entry; both re
 
 - One complete AXP2101 delivery, not separate driver-function milestones. Preserve original rail voltages and charger settings; initial peripheral rails off. Retain the LilyGO gauge model and version marker.
 - Public headers document published event types and delivery semantics. Raw short-key event is distinct from physical button edges.
-- Provisional measurement intervals 60 s battery / 10 s VBUS, 100 ms error/event retry. Main owns IRQ processing, static mutex serializes PMU transactions, GPIO7 low-level sleep wake, ISR-safe Scheduler signal. Target validation pending.
+- Provisional measurement intervals 60 s battery / 10 s VBUS, 100 ms error/event retry. Main owns IRQ processing, static mutex serializes PMU transactions, GPIO7 low-level sleep wake, ISR-safe Scheduler signal. Target startup, battery readings, deadlines and POWER event verified; charger transitions, rail switching and disconnected sleep pending.
+
+## D021 — Headless MeshCore first (agreed 2026-11-28)
+
+Prioritize SX1262 → SD → PCF85063A → Bluetooth → MeshCore after the verified foundation and XL9555. Defer Buttons, GPS, motion, haptics, touchscreen, display, NFC and audio until headless MeshCore is operational. This changes development priority, not layer/task ownership or the eventual architecture. Exact interfaces and final startup dependencies remain open.
 
 ## Temporary hardware verification exception to D019
 
-Agreed: every new hardware component has an optional, separately delivered manual verification source for actual watch hardware. One guarded coordinator call, conditional build inclusion, no test framework or permanent test source. Delete the file and reconfigure before committing production firmware. D019 continues to prohibit permanent automated test infrastructure.
+Agreed: every new hardware component has an optional manual verification source, separate from production logic but included in the same component ZIP for actual watch hardware. One guarded coordinator call, conditional build inclusion, no test framework or permanent test source. Delete the file and reconfigure before committing production firmware. D019 continues to prohibit permanent automated test infrastructure.
 
 ## Milestone 3.5 implementation choices
 
 - XL9555 exposes only named board functions, not generic pin access or register snapshots. Haptic and display enable are LOW at startup, SD detect is input; other pins unchanged.
 - Static mutex protects compound register operations; readback verifies changed bits. No production loop, events, deadlines or sleep wake source. SD detect compensates for polarity inversion.
-- Temporary verification reads SD detect every two seconds using Scheduler; no output toggling or separate VERIFICATION.md. Target verification pending.
+- Temporary verification reads SD detect every two seconds using Scheduler; no output toggling or separate VERIFICATION.md. Target startup and SD presence/removal verified; reinsertion, runtime output switching and concurrent access pending.
