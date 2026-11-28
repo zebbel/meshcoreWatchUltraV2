@@ -25,6 +25,8 @@ Status as of initial planning (2026-11-28). Agreed decisions are requirements fo
 | D018 | Agreed | Pull current data through owner-provided thread-safe getters/snapshots; reserve EventBus for discrete occurrences requiring asynchronous notification. Refines D009. | Avoid unnecessary event traffic, duplicate state and subscriptions. |
 | D019 | Agreed | Do not include automated test files, mocks, test scripts or test frameworks in the firmware repository or source deliveries. | Keep production firmware clean; verify builds and behavior on the watch. |
 
+| D020 | Agreed | Enable automatic light sleep and 80–160 MHz DFS from System initialization; USB Serial/JTAG host connection prevents automatic sleep. Integrate natural wake sources and PM locks per peripheral. No artificial wake mechanism, power measurement requirements or separate power service yet. | Battery operation is a foundation requirement; preserve USB development access. |
+
 ## Open design questions
 
 | ID | Resolve during | Question |
@@ -36,7 +38,7 @@ Status as of initial planning (2026-11-28). Agreed decisions are requirements fo
 | O005 | MeshCore | Internal component layout, upstream version, companion integration, storage and thread-safe API/commands. |
 | O006 | Services | Internal layout, GPS task API, acquisition policy, RTC/time/position synchronization. |
 | O007 | Task integration | Task priorities, stacks, main task affinity configuration and wait/notification strategy. |
-| O008 | Power | Wake sources, lock ownership, panel and radio sleep interactions, battery measurements and regressions. |
+| O008 | Power | Wake sources, lock ownership, panel and radio sleep interactions, functional sleep/wake regressions. |
 | O009 | UI | LVGL version/adapter, rendering lifecycle, screen controllers, input delivery, timeouts, brightness and pairing UI. |
 | O010 | Hardware | NFC implementation is deferred; exact component naming beyond agreed NVS and layer names can be refined when integrated. |
 

@@ -1,0 +1,5 @@
+idf_component_register(
+    SRCS "System.cpp"
+    INCLUDE_DIRS "include"
+    PRIV_REQUIRES esp_pm esp_common log esp_driver_usb_serial_jtag
+)

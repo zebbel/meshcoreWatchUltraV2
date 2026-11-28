@@ -1106,6 +1106,14 @@ CONFIG_GDMA_OBJ_DRAM_SAFE=y
 # end of ESP-Driver:GPIO Configurations
 
 #
+# ESP-Driver:USB Serial/JTAG Configuration
+#
+# default:
+CONFIG_USJ_ENABLE_USB_SERIAL_JTAG=y
+CONFIG_USJ_NO_AUTO_LS_ON_CONNECTION=y
+# end of ESP-Driver:USB Serial/JTAG Configuration
+
+#
 # Hardware Settings
 #
 # default:
@@ -1188,6 +1196,8 @@ CONFIG_ESP_SLEEP_WAIT_FLASH_READY_EXTRA_DELAY=2000
 # CONFIG_ESP_SLEEP_DEBUG is not set
 # default:
 CONFIG_ESP_SLEEP_GPIO_ENABLE_INTERNAL_RESISTORS=y
+# default:
+# CONFIG_ESP_SLEEP_EVENT_CALLBACKS is not set
 # default:
 # CONFIG_ESP_SLEEP_SET_FLASH_DPD is not set
 # end of Sleep Config
@@ -1305,17 +1315,41 @@ CONFIG_LIBC_ASSERT_BUFFER_SIZE=200
 #
 # default:
 # CONFIG_PM_SLEEP_FUNC_IN_IRAM is not set
+CONFIG_PM_ENABLE=y
 # default:
-# CONFIG_PM_ENABLE is not set
+# CONFIG_PM_DFS_INIT_AUTO is not set
+# default:
+# CONFIG_PM_PROFILING is not set
+# default:
+# CONFIG_PM_TRACE is not set
 # default:
 # CONFIG_PM_SLP_IRAM_OPT is not set
+# default:
+# CONFIG_PM_RTOS_IDLE_OPT is not set
+# default:
+CONFIG_PM_SLP_DISABLE_GPIO=y
+# default:
+CONFIG_PM_LIGHTSLEEP_RTC_OSC_CAL_INTERVAL=1
 # default:
 CONFIG_PM_POWER_DOWN_CPU_IN_LIGHT_SLEEP=y
 # default:
 CONFIG_PM_RESTORE_CACHE_TAGMEM_AFTER_LIGHT_SLEEP=y
 # default:
 CONFIG_PM_ESP_SLEEP_POWER_DOWN_CPU=y
+# default:
+# CONFIG_PM_LIGHT_SLEEP_CALLBACKS is not set
+# default:
+# CONFIG_PM_LIGHTSLEEP_TICK_OVERFLOW_PROTECTION is not set
 # end of Power Management
+
+#
+# ESP Ringbuf
+#
+# default:
+# CONFIG_RINGBUF_IN_IRAM is not set
+# default:
+# CONFIG_RINGBUF_PLACE_ISR_FUNCTIONS_INTO_FLASH is not set
+# end of ESP Ringbuf
 
 #
 # ESP-ROM
@@ -1583,6 +1617,9 @@ CONFIG_FREERTOS_TASK_NOTIFICATION_ARRAY_ENTRIES=1
 # CONFIG_FREERTOS_USE_LIST_DATA_INTEGRITY_CHECK_BYTES is not set
 # default:
 # CONFIG_FREERTOS_GENERATE_RUN_TIME_STATS is not set
+CONFIG_FREERTOS_USE_TICKLESS_IDLE=y
+# default:
+CONFIG_FREERTOS_IDLE_TIME_BEFORE_SLEEP=3
 # default:
 # CONFIG_FREERTOS_USE_APPLICATION_TASK_TAG is not set
 # end of Kernel

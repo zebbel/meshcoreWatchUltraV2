@@ -4,7 +4,7 @@
 **Repository:** https://github.com/zebbel/meshcoreWatchUltraV2  
 **Reference:** https://github.com/zebbel/meshcoreWatchUltra (read-only reference)  
 **Platform:** LilyGO T-Watch Ultra, ESP32-S3, ESP-IDF v6.1.1  
-**Status:** Foundation and EventBus startup verified by user; Startup and Scheduler steps 2.2–2.3 source prepared, target verification pending.
+**Status:** Foundation and EventBus startup verified by user; Startup and Scheduler source uploaded; System power management source prepared; target verification pending.
 
 ## Principles
 
@@ -136,7 +136,7 @@ Hardware initialization order agreed in principle: System, NVS, board, AXP2101, 
 
 Dedicated tasks are created by their owning layers and wait at a core-managed startup barrier (static FreeRTOS EventGroup in `core/Startup`). Release only when initialization has completed and critical dependencies are ready. Failed optional components remain disabled and do not enter their normal loops. Subscriptions may be registered during startup; current-state getters must be available so consumers need not rely on early events. Task-owned initialization must not deadlock waiting on the same barrier; worker-specific readiness handshakes remain to be designed when tasks are introduced. Core releases the persistent ready bit on the first `core::loop()` after all layer init calls return. Until then, layer loops must be safe before release (currently empty; future coordinators must skip normal work while `startup::is_ready()` is false). Critical init failures must not return normally; optional failures disable their feature. See [STARTUP.md](STARTUP.md).
 
-Critical failures: core/EventBus, board, NVS, AXP2101, XL9555. Stop normal startup safely. Optional failures: SD (disable dependent storage functions), radio (disable radio communication), BLE (disable companion), RTC (alternative time sources), GPS, motion, haptics, touch, display or NFC (disable affected capability). A missing display must not stop background operation. Exact failure/recovery behavior will be validated per component.
+Critical failures: core/EventBus, System power configuration, board, NVS, AXP2101, XL9555. Stop normal startup safely. Optional failures: SD (disable dependent storage functions), radio (disable radio communication), BLE (disable companion), RTC (alternative time sources), GPS, motion, haptics, touch, display or NFC (disable affected capability). A missing display must not stop background operation. Exact failure/recovery behavior will be validated per component.
 
 ## Execution and ownership
 
@@ -177,7 +177,7 @@ Conceptual API: `events::init()`, `events::loop()`, `events::publish(payload)`, 
 
 ## Power and UI
 
-Configure startup CPU scaling early; keep automatic light sleep disabled until wake sources and task synchronization are ready. Keep GPS/BLE/radio and display activity guards consistent with actual resource ownership. Detailed sleep design is a later milestone. The UI controls display inactivity and navigation; hardware controls panel commands. Preserve validated hidden redraw before revealing the panel when UI is implemented. No EEZ Flow engine, native Flow variable bridge or Flow runtime dependency. Designer and generated code stay separate from handwritten C++; do not manually edit generated code.
+System configures 80–160 MHz dynamic CPU frequency scaling and automatic light sleep during hardware initialization, before other hardware components. ESP-IDF tickless idle and USB Serial/JTAG connection protection are required. No manual sleep calls, artificial wake mechanism, fixed polling, or power measurements are required. Each peripheral must establish its natural wake sources and acquire/release necessary PM locks as it is integrated; a normal interrupt alone is not sufficient to wake from light sleep. USB host connection prevents automatic light sleep during development. Actual disconnected sleep/wake remains to be verified with real peripherals. Keep GPS/BLE/radio and display activity guards consistent with actual resource ownership. The PowerManagement service is deferred until application policy is needed. The UI controls display inactivity and navigation; hardware controls panel commands. Preserve validated hidden redraw before revealing the panel when UI is implemented. No EEZ Flow engine, native Flow variable bridge or Flow runtime dependency. Designer and generated code stay separate from handwritten C++; do not manually edit generated code.
 
 ## Implementation status — EventBus 2.1
 

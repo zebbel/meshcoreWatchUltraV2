@@ -1,6 +1,6 @@
 # Development roadmap
 
-**Current milestone:** 2 — Core (step 2.3 Main-task scheduler with dynamic deadlines — source prepared; target verification pending).  
+**Current milestone:** 3.1 — Hardware/System power foundation (source prepared; target verification pending). Core target verification remains open.  
 **Baseline:** New ESP-IDF project exists in `zebbel/meshcoreWatchUltraV2`, branch `main`. Foundation source verified in GitHub; user confirmed successful target build and watch execution. User supplied a successful ESP-IDF v6.1.1 boot log for V2 with EventBus initialization (64 events, 32 subscriptions) and all five layers. Runtime event delivery on target remains unverified.
 
 Work on one milestone at a time. Agree requirements before implementing that milestone. Keep every completed milestone buildable and test on hardware where appropriate. Update this file with actual results, not expected outcomes.
@@ -9,10 +9,10 @@ Work on one milestone at a time. Agree requirements before implementing that mil
 |---|---|---|---|
 | 1. Foundation | Completed | Minimal project skeleton, layer coordinators, build configuration, docs | Clean ESP32-S3 build; flash/serial confirms all layer init paths; no legacy dependencies |
 | 2. Core | In progress | Typed EventBus, bounded queues, startup barrier, dispatch and idle behavior | Fan-out, ordering, overflow, cross-task publication and startup tests; no busy-spin |
-| 3. Hardware | Pending | Integrate individual drivers with consistent public APIs, hardware events, error handling | Per-peripheral smoke tests; safe power/bus ownership; optional failure isolation |
+| 3. Hardware | In progress | Integrate individual drivers with consistent public APIs, hardware events, error handling | Per-peripheral smoke tests; safe power/bus ownership; optional failure isolation |
 | 4. MeshCore | Pending | Dedicated unpinned task, protocol, LoRa, storage, BLE companion | Radio RX/TX, companion communication, persistence and headless operation verified |
 | 5. Background services | Pending | GPS task, time, position sync, notifications | GPS acquisition/retry and RTC/time/position behavior verified; task ownership tests |
-| 6. Power management | Pending | CPU scaling, guards, wake sources, light sleep | Sleep/wake and current measurements; GPS, BLE and radio regression tests |
+| 6. Power integration | Pending | Refine application power policies, guards and wake sources | Functional sleep/wake and GPS, BLE and radio regression verification; no current measurements |
 | 7. UI foundation | Pending | Dedicated UI task, LVGL rendering, generated EEZ screens, touch integration | Display initialization, input, full refresh and safe pause/resume verified; no Flow |
 | 8. Watch UI | Pending | Navigation, clock, battery, GPS/BLE indicators, charging, pairing, settings and inactivity | Screen behavior and wake/pairing scenarios verified; full regression pass |
 
@@ -42,6 +42,15 @@ The EventBus and startup barrier are milestone 2, not required as fully function
 - [x] Step 2.3: event-driven Main-task waiting source prepared.
 - [ ] Step 2.3: target build and startup verification; actual cross-task wake and worker handoff verified during component integration.
 - [ ] Step 2.4: target concurrency, overflow and startup regression tests.
+
+## Hardware milestone 3.1 — System
+
+- [x] Dynamic Scheduler uploaded to GitHub (`f9b1735`).
+- [x] System source prepared: DFS 80–160 MHz and automatic light sleep, USB host protection.
+- [ ] Enable required options in active sdkconfig and verify build/connected boot.
+- [ ] Verify natural wake behavior as peripherals are introduced.
+
+Next hardware component: NVS, after System build/boot review. No artificial wake or power measurement requirements.
 
 ## Test record
 
