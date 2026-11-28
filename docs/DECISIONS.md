@@ -1,0 +1,42 @@
+# Architecture decision log
+
+Status as of initial planning (2026-11-28). Agreed decisions are requirements for future milestones, not claims that code already exists. Update this log when a decision changes; record the reason and superseded decision.
+
+| ID | Status | Decision | Rationale |
+|---|---|---|---|
+| D001 | Agreed | New repository `zebbel/meshcoreWatchUltraV2`, branch `main`; original repository is reference only. | Clean rebuild without breaking the existing firmware. |
+| D002 | Agreed | Five layers: core, hardware, meshcore, services, watch_ui. | Clear responsibilities and independent background operation. |
+| D003 | Agreed | Main calls only top-level init and loop functions. Each layer coordinates its internals. | Simple entry point; no peripheral or application logic in main. |
+| D004 | Agreed | Hardware contains independent components for physical peripherals and central `hardware/hardware` coordinator. | Device ownership and consistent initialization. |
+| D005 | Agreed | Rename Storage to NVS, including source, header, namespace and component references; keep SD separate. | Distinguish internal key/value storage from external files. |
+| D006 | Agreed | Separate hardware communication from application policy; GPS scheduling belongs to services, UI inactivity to watch_ui. | Reusable drivers. |
+| D007 | Agreed | One shared EventBus for every layer and component, with consistent typed publish/subscribe interfaces. | Decoupled notifications and no duplicated event mechanisms. |
+| D008 | Agreed | Thread-safe asynchronous fan-out, fixed-size queues, explicit overflow handling, no runtime heap allocation in normal event processing. | Predictable memory and timing. |
+| D009 | Agreed | Events describe occurrences; commands and state queries use public APIs. | Avoid unnecessary event-based RPC. |
+| D010 | Agreed | Four application tasks: Main, MeshCore, GPS, WatchUI. EventBus dispatch and remaining services run in Main. | Only independent work receives its own task. |
+| D011 | Agreed | No manual CPU affinity for application tasks; FreeRTOS chooses cores. | Flexible SMP scheduling. |
+| D012 | Agreed | Single runtime owner for LVGL, GPS receiver and MeshCore state; synchronize shared buses and cross-task access. | Avoid races and conflicting device access. |
+| D013 | Agreed | Init order Core → Hardware → MeshCore → Services → WatchUI. Startup barrier before dedicated tasks begin normal work. | Predictable dependency readiness. |
+| D014 | Agreed | Critical startup failures stop normal operation; optional failures disable their feature only. | Safe degraded operation, including headless operation. |
+| D015 | Agreed | EEZ Studio is visual design only; no Flow runtime or native Flow bridge. All UI behavior is handwritten C++. | Explicit state and control flow. |
+| D016 | Agreed | Incremental design, implementation and testing, with documentation stored in repository. | Keep project manageable and decisions traceable. |
+| D017 | Agreed | No automatic import of legacy architecture or unrelated patches. | New project starts clean. |
+
+## Open design questions
+
+| ID | Resolve during | Question |
+|---|---|---|
+| O001 | Foundation | Exact CMake component discovery, baseline configuration, init/loop signatures and critical failure mechanism. |
+| O002 | Core | Typed event representation, subscription handles, queue capacity, overflow policy, task handoff and bounded dispatcher work. |
+| O003 | Core | Startup barrier implementation and readiness handshake; exact loop ordering and idle wait. |
+| O004 | Hardware | Public interfaces, ownership and hardware init dependencies verified per driver; PMU/button event decoding; touch buffering. |
+| O005 | MeshCore | Internal component layout, upstream version, companion integration, storage and thread-safe API/commands. |
+| O006 | Services | Internal layout, GPS task API, acquisition policy, RTC/time/position synchronization. |
+| O007 | Task integration | Task priorities, stacks, main task affinity configuration and wait/notification strategy. |
+| O008 | Power | Wake sources, lock ownership, panel and radio sleep interactions, battery measurements and regressions. |
+| O009 | UI | LVGL version/adapter, rendering lifecycle, screen controllers, input delivery, timeouts, brightness and pairing UI. |
+| O010 | Hardware | NFC implementation is deferred; exact component naming beyond agreed NVS and layer names can be refined when integrated. |
+
+## Clarifications
+
+The later task-ownership decision supersedes the earlier illustrative hardware loop that called GPS processing from Main. GPS runtime processing belongs to its own task. The precise main-loop ordering was illustrative; init order is agreed. No CPU affinities or task priority numbers are agreed. Internal MeshCore, services and UI directories shown in ARCHITECTURE.md are planning placeholders until their individual designs are approved.

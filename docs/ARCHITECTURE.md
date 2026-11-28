@@ -1,0 +1,168 @@
+# Firmware architecture
+
+**Project:** meshcoreWatchUltraV2  
+**Repository:** https://github.com/zebbel/meshcoreWatchUltraV2  
+**Reference:** https://github.com/zebbel/meshcoreWatchUltra (read-only reference)  
+**Platform:** LilyGO T-Watch Ultra, ESP32-S3, ESP-IDF v6.1.1  
+**Status:** Agreed foundation; implementation pending.
+
+## Principles
+
+Build a new firmware from an empty ESP-IDF project. Reuse proven algorithms and hardware knowledge deliberately; do not patch or automatically import the old architecture. The background firmware must operate independently of the UI. Each layer owns its internal implementation and exposes a public interface. No circular dependencies. EEZ Studio is a visual LVGL designer only; all UI logic is handwritten C++.
+
+## Target layout
+
+```text
+meshcoreWatchUltraV2/
+├── main/
+│   ├── main.cpp
+│   └── CMakeLists.txt
+├── core/
+│   ├── core/
+│   └── EventBus/
+├── hardware/
+│   ├── hardware/
+│   ├── board/
+│   ├── AXP2101/
+│   ├── BHI260AP/
+│   ├── Bluetooth/
+│   ├── Buttons/
+│   ├── CO5300/
+│   ├── CST9217/
+│   ├── DRV2605/
+│   ├── MIA_M10Q/
+│   ├── NFC/
+│   ├── NVS/
+│   ├── PCF85063A/
+│   ├── SD/
+│   ├── SX1262/
+│   ├── System/
+│   └── XL9555/
+├── meshcore/
+│   ├── meshcore/
+│   └── MeshCorePort/
+├── services/
+│   ├── services/
+│   ├── GPSService/
+│   ├── Notifications/
+│   ├── PositionSync/
+│   ├── PowerManagement/
+│   └── TimeService/
+├── watch_ui/
+│   ├── watch_ui/
+│   ├── designer/
+│   └── generated/
+├── docs/
+├── CMakeLists.txt
+└── sdkconfig.defaults
+```
+
+This is the target organization, not the current repository tree. Create components as needed. NFC is reserved for future support. MeshCore, services and UI internal subdivisions are provisional until their milestones. External libraries belong in `third_party/` or ESP-IDF `managed_components/` when required.
+
+## Layer responsibilities
+
+| Layer | Owns | Must not own |
+|---|---|---|
+| Core | Shared infrastructure, EventBus, startup synchronization | Application decisions or device drivers |
+| Hardware | Peripheral communication, hardware state, interrupts, hardware-level timing | UI, MeshCore protocol, application policies |
+| MeshCore | Protocol, routing, messages, contacts, companion protocol | UI, physical bus implementation |
+| Services | GPS acquisition policy, time, position sync, notifications, system power management | Screen navigation or rendering |
+| Watch UI | LVGL, input interpretation, screens, inactivity, display presentation | Background protocol or GPS scheduling |
+
+Allowed dependencies: all layers may depend on core; MeshCore and services may use hardware public APIs; services may use MeshCore public APIs; UI may use hardware, services and MeshCore public APIs. Lower layers never depend on UI. Cross-layer notifications use the common EventBus.
+
+## Entry point
+
+The main file contains only layer initialization and loop calls. Each layer manages its own internal components and tasks. Target shape (illustrative, not implemented):
+
+```cpp
+#include "core.h"
+#include "hardware.h"
+#include "meshcore.h"
+#include "services.h"
+#include "watch_ui.h"
+
+extern "C" void app_main(){
+    core::init();
+    hardware::init();
+    meshcore::init();
+    services::init();
+    watch_ui::init();
+
+    while(true){
+        core::loop();
+        hardware::loop();
+        meshcore::loop();
+        services::loop();
+        watch_ui::loop();
+    }
+}
+```
+
+Initialization order is agreed. The exact runtime dispatch and idle-wait placement remain open; the loop must not busy-spin or wait before necessary work has completed. Error handling belongs inside the layers and shared startup mechanism, not in application-specific branches in main.
+
+## Hardware
+
+Each physical peripheral has its own ESP-IDF component with source, public headers and CMakeLists.txt. `hardware/hardware` coordinates initialization and polling. Shared buses and pins belong to `board`. NVS replaces the old Storage component name (`NVS.cpp`, `NVS.h`, `hardware::nvs`); SD remains a distinct filesystem and card-power component.
+
+| Component | Responsibility | Main-task polling proposal |
+|---|---|---|
+| System | ESP32 system primitives | No |
+| NVS | Internal flash key/value storage | No |
+| board | Shared buses and pin definitions | No |
+| AXP2101 | PMU, charging, battery and PMU IRQ | Yes |
+| XL9555 | GPIO expander | No |
+| Buttons | BOOT debounce and POWER event abstraction | Yes |
+| PCF85063A | RTC | No |
+| SD | SD filesystem and power control | No |
+| SX1262 | LoRa hardware | MeshCore task owns radio processing |
+| Bluetooth | BLE transport | ESP-IDF tasks; MeshCore consumes companion data |
+| MIA_M10Q | GPS UART and receiver state | GPS task, not main task |
+| BHI260AP | Motion, steps, gestures | Yes |
+| DRV2605 | Haptic playback | Yes |
+| CST9217 | Touch IRQ and samples | Yes |
+| CO5300 | AMOLED commands, DMA and pixel transfers | No |
+| NFC | Future NFC peripheral | TBD |
+
+Proposed main hardware loop calls AXP2101, Buttons, BHI260AP, CST9217 and DRV2605 processing. GPS polling is deliberately excluded because the later agreed task model assigns it to the GPS task. PMU IRQ ownership must be singular; Buttons consumes decoded POWER events rather than independently clearing PMU status. Hardware loops are bounded, event-driven and UI-independent. Application-level GPS scheduling and screen timeout decisions do not belong in hardware.
+
+## Startup
+
+Layer order: Core → Hardware → MeshCore → Services → WatchUI → runtime.
+
+Hardware initialization order agreed in principle: System, NVS, board, AXP2101, XL9555, Buttons, PCF85063A, SD, SX1262, Bluetooth, MIA_M10Q, BHI260AP, DRV2605, CST9217, CO5300, NFC (when supported). Verify exact dependencies as each driver is integrated. Initialization need not turn a peripheral on.
+
+Dedicated tasks are created by their owning layers and wait at a core-managed startup barrier (proposed FreeRTOS EventGroup). Release only when initialization has completed and critical dependencies are ready. Failed optional components remain disabled and do not enter their normal loops. Subscriptions may be registered during startup; current-state getters must be available so consumers need not rely on early events. Task-owned initialization must not deadlock waiting on the same barrier; establish the precise readiness handshake during implementation.
+
+Critical failures: core/EventBus, board, NVS, AXP2101, XL9555. Stop normal startup safely. Optional failures: SD (disable dependent storage functions), radio (disable radio communication), BLE (disable companion), RTC (alternative time sources), GPS, motion, haptics, touch, display or NFC (disable affected capability). A missing display must not stop background operation. Exact failure/recovery behavior will be validated per component.
+
+## Execution and ownership
+
+Exactly four application tasks initially; ESP-IDF internal tasks are separate.
+
+| Task | Ownership |
+|---|---|
+| Main (`app_main`) | Layer loops, hardware polling except task-owned devices, EventBus dispatch, background services, system power coordination |
+| MeshCore | Protocol state, LoRa operations, companion protocol |
+| GPS | Receiver runtime access, UART, acquisition timing and retries |
+| WatchUI | All LVGL operations, rendering, UI state, input interpretation and display policy |
+
+No manual CPU pinning for application tasks. Use unpinned task creation and configure the ESP-IDF main task affinity appropriately where supported. Priorities, stacks and exact scheduling are open. Dedicated tasks block on events/deadlines rather than spin. Layer loops must not duplicate task-owned work. Cross-task commands use thread-safe public interfaces or owner queues; shared SPI and I2C access is synchronized. No LVGL calls from another task or ISR. Hardware ISR work is limited to safe notification/capture.
+
+## Shared EventBus
+
+One bus for every component and layer. Suggested component layout: `core/EventBus/include/EventBus.h`, `Events.h`, and grouped `events/HardwareEvents.h`, `MeshCoreEvents.h`, `ServiceEvents.h`, `UIEvents.h`, `SystemEvents.h`. Event definitions are centrally accessible, strongly typed and free of layer-specific implementation dependencies.
+
+Conceptual API: `events::init()`, `events::loop()`, `events::publish(payload)`, `events::subscribe<Event>(handler)`, `events::unsubscribe(...)`. Exact signatures are pending. Example: `events::publish(ButtonPressed{ButtonId::boot});`.
+
+- Asynchronous, thread-safe delivery; multiple subscribers see the same event.
+- Fixed-size queues, no heap allocation during normal event processing; explicit overflow reporting and recovery.
+- FIFO ordering for accepted events within the defined queue semantics. No silent loss of critical transitions.
+- Main task dispatches events; subscriber work is bounded and nonblocking. Hand off UI/MeshCore/GPS work to the owning task rather than executing it in the dispatcher.
+- High-rate touch moves may be coalesced or buffered, preserving press/release ordering and recovery. Queue sizes and overflow strategy are not finalized.
+- Events report facts that happened, e.g. button press, charger connected, message received, GPS fix acquired. Commands and current-state queries use public APIs. State snapshots must be thread-safe where shared.
+- One publisher/owner per event definition. No raw transient pointers in asynchronous payloads. Large data ownership and lifetime rules to be defined before use.
+
+## Power and UI
+
+Configure startup CPU scaling early; keep automatic light sleep disabled until wake sources and task synchronization are ready. Keep GPS/BLE/radio and display activity guards consistent with actual resource ownership. Detailed sleep design is a later milestone. The UI controls display inactivity and navigation; hardware controls panel commands. Preserve validated hidden redraw before revealing the panel when UI is implemented. No EEZ Flow engine, native Flow variable bridge or Flow runtime dependency. Designer and generated code stay separate from handwritten C++; do not manually edit generated code.

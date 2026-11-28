@@ -1,0 +1,72 @@
+# Development guide
+
+## Repositories and environment
+
+- New project: https://github.com/zebbel/meshcoreWatchUltraV2, branch `main`.
+- Reference only: https://github.com/zebbel/meshcoreWatchUltra.
+- Target: LilyGO T-Watch Ultra, ESP32-S3; ESP-IDF v6.1.1.
+- Develop in a separate local project directory. Never patch the original project for this rebuild.
+- Do not edit ESP-IDF managed dependencies, third-party upstream source or EEZ-generated source as part of routine application development.
+
+## Workflow
+
+1. Read ARCHITECTURE.md, DECISIONS.md and the current milestone in ROADMAP.md.
+2. Discuss only the next component or milestone; agree requirements before implementation.
+3. Implement a small, reviewable change in the new project. Reuse validated code selectively from the reference project where appropriate.
+4. Build and test; document actual outcomes and blockers. Never claim hardware tests without hardware evidence.
+5. Update architecture/decision records if a design decision is approved, and update roadmap progress.
+6. Obtain explicit authorization before committing, pushing, merging, creating a pull request or publishing. Do not modify the original repository.
+
+The user asked for a fresh source build, not local patch scripts. Deliver new components/source as agreed for the current milestone; do not generate migration patches unless explicitly requested later.
+
+## Component conventions
+
+Use ESP-IDF component boundaries. Each layer has a central coordinator with `init()` and `loop()`; internal hardware components have their own public headers and CMakeLists.txt. Components without periodic work do not need a loop. Declare explicit dependencies and keep headers focused. Use public APIs rather than reaching into another component's private state.
+
+C++ conventions (existing project preferences, to be maintained): four spaces, snake_case functions and variables, compact control flow such as `if(condition){`, single-line expressions and calls where readable, useful comments for ownership or non-obvious hardware behavior. Avoid Hungarian notation. Example:
+
+```cpp
+namespace hardware::buttons {
+    void loop(){
+        if(button_pressed()){
+            events::publish(ButtonPressed{ButtonId::boot});
+        }
+    }
+}
+```
+
+Example is illustrative only; actual APIs will be defined during the appropriate milestone.
+
+## Concurrency and events
+
+Respect the four-task ownership model in ARCHITECTURE.md. No extra tasks or manual affinity without an agreed technical reason. Avoid blocking the main dispatcher. Use the same typed EventBus in every layer. Use owner-context command processing when a direct API cannot safely execute in the caller's task. Use synchronized snapshots for cross-task state, mutexes for shared buses and bounded work per iteration. Do not invoke LVGL from hardware callbacks or ISR context. Never enqueue pointers to temporary objects. Check publication and queue failure paths according to the final bus API.
+
+## Build and local testing
+
+Run in the new project's ESP-IDF environment, from the repository root:
+
+```bash
+idf.py --version
+idf.py build
+```
+
+For a newly created project not yet targeting ESP32-S3, run `idf.py set-target esp32s3` first (this regenerates target configuration; do not run it unnecessarily). For authorized testing on a connected watch:
+
+```bash
+idf.py -p <PORT> flash monitor
+```
+
+Replace `<PORT>` with the actual serial port. Inspect `git status` and `git diff` before publishing. Use `idf.py fullclean` only when a clean rebuild is necessary. Record ESP-IDF version, target, revision, commands and results. Do not publish build outputs, local credentials, secrets or device-specific private keys.
+
+## Testing expectations
+
+At each milestone, test the new functionality and prior completed behavior. Use host tests where practical for pure logic and hardware tests for device behavior. A build passing is not evidence that radio, BLE, sleep or display behavior works on hardware. Record optional component failure tests, task/queue behavior, and power measurements as those features become available. Preserve existing reference behavior where relevant, but do not assume the reference firmware is itself regression-free.
+
+## Documentation ownership
+
+- ARCHITECTURE.md: current design and responsibility boundaries.
+- DECISIONS.md: agreed decisions and open questions.
+- ROADMAP.md: milestone status and actual test results.
+- DEVELOPMENT.md: workflow, coding, building and testing conventions.
+
+Keep these files current with approved decisions. Mark proposals clearly rather than recording them as implemented. Do not require the user to remember the entire project plan to approve the next component.
