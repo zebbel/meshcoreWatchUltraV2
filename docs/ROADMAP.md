@@ -1,14 +1,14 @@
 # Development roadmap
 
-**Current milestone:** 1 — Project foundation.  
-**Baseline:** New ESP-IDF project exists in `zebbel/meshcoreWatchUltraV2`, branch `main`. No foundation implementation or build result has been established by this documentation.
+**Current milestone:** 2 — Core (next: step 2.2 Startup barrier).  
+**Baseline:** New ESP-IDF project exists in `zebbel/meshcoreWatchUltraV2`, branch `main`. Foundation source verified in GitHub; user confirmed successful target build and watch execution. User supplied a successful ESP-IDF v6.1.1 boot log for V2 with EventBus initialization (64 events, 32 subscriptions) and all five layers. Runtime event delivery on target remains unverified.
 
 Work on one milestone at a time. Agree requirements before implementing that milestone. Keep every completed milestone buildable and test on hardware where appropriate. Update this file with actual results, not expected outcomes.
 
 | Stage | Status | Scope | Exit criteria |
 |---|---|---|---|
-| 1. Foundation | Next | Minimal project skeleton, layer coordinators, build configuration, docs | Clean ESP32-S3 build; flash/serial confirms all layer init paths; no legacy dependencies |
-| 2. Core | Pending | Typed EventBus, bounded queues, startup barrier, dispatch and idle behavior | Fan-out, ordering, overflow, cross-task publication and startup tests; no busy-spin |
+| 1. Foundation | Completed | Minimal project skeleton, layer coordinators, build configuration, docs | Clean ESP32-S3 build; flash/serial confirms all layer init paths; no legacy dependencies |
+| 2. Core | In progress | Typed EventBus, bounded queues, startup barrier, dispatch and idle behavior | Fan-out, ordering, overflow, cross-task publication and startup tests; no busy-spin |
 | 3. Hardware | Pending | Integrate individual drivers with consistent public APIs, hardware events, error handling | Per-peripheral smoke tests; safe power/bus ownership; optional failure isolation |
 | 4. MeshCore | Pending | Dedicated unpinned task, protocol, LoRa, storage, BLE companion | Radio RX/TX, companion communication, persistence and headless operation verified |
 | 5. Background services | Pending | GPS task, time, position sync, notifications | GPS acquisition/retry and RTC/time/position behavior verified; task ownership tests |
@@ -20,23 +20,37 @@ Work on one milestone at a time. Agree requirements before implementing that mil
 
 - [x] New repository and initial ESP-IDF project created by user; repository tree verified.
 - [x] Foundation architecture agreed in discussion.
-- [ ] Add these four documents to `docs/` in the new repository.
-- [ ] Establish root CMake component discovery for the five layers.
-- [ ] Replace generated empty C entry point with minimal C++ `main.cpp` in the new project.
-- [ ] Create only the layer coordinator components and their public `init()`/`loop()` APIs.
-- [ ] Provide safe minimal runtime idle behavior; no unbounded spinning.
-- [ ] Set necessary ESP32-S3 baseline configuration; avoid premature hardware/library dependencies.
-- [ ] Build with ESP-IDF v6.1.1.
-- [ ] Flash and verify serial startup if authorized by user on local hardware.
-- [ ] Record build and test results; review before progressing.
+- [x] Add these four documents to `docs/` in the new repository.
+- [x] Establish root CMake component discovery for the five layers.
+- [x] Replace generated empty C entry point with minimal C++ `main.cpp` in the new project.
+- [x] Create only the layer coordinator components and their public `init()`/`loop()` APIs.
+- [x] Provide safe minimal runtime idle behavior; no unbounded spinning.
+- [x] Set necessary ESP32-S3 baseline configuration; avoid premature hardware/library dependencies.
+- [x] Build with ESP-IDF v6.1.1.
+- [x] Flash and verify serial startup if authorized by user on local hardware.
+- [x] Record build and test results; review before progressing.
 
 The EventBus and startup barrier are milestone 2, not required as fully functional implementations in milestone 1. Empty directory placeholders are optional; Git tracks files, not empty directories. Do not copy the existing firmware wholesale.
+
+## Milestone 2 checklist
+
+- [x] Step 2.1: typed EventBus source and integration prepared.
+- [x] Step 2.1: build and startup on ESP32-S3 verified by user boot log.
+- [ ] Apply pull-data policy to provisional event definitions (remove BatteryChanged); evaluate remaining events when consumers are implemented.
+- [ ] Step 2.2: startup barrier and readiness handshake.
+- [ ] Step 2.3: event-driven waiting and task handoff strategy.
+- [ ] Step 2.4: target concurrency, overflow and startup regression tests.
 
 ## Test record
 
 | Date | Milestone | Test | Result |
 |---|---|---|---|
-| — | — | No implementation tests recorded yet | Pending |
+| 2026-11-28 | 1 | ESP-IDF build and run on watch | Passed, user confirmed |
+| 2026-11-28 | 2.1 | Host C++17 EventBus tests using FreeRTOS lock/task stubs | Previously reported passed; host test files are no longer part of source delivery |
+
+| 2026-11-28 | 2.1 | Target build, flash and serial startup | Passed; runtime dispatch not demonstrated |
+
+Verification uses target builds, serial logs and real hardware behavior. No automated test files or frameworks are to be included in the repository.
 
 ## Release gate
 

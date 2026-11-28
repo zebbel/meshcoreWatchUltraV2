@@ -1,0 +1,15 @@
+#pragma once
+
+#include <stdint.h>
+
+namespace events {
+    enum class ButtonId : uint8_t { boot, power };
+    struct ButtonPressed { ButtonId button; };
+    struct ButtonReleased { ButtonId button; };
+    struct TouchPressed { uint16_t x, y; };
+    struct TouchMoved { uint16_t x, y; };
+    struct TouchReleased { uint16_t x, y; };
+    struct WristTilt {};
+    struct ChargerConnected {};
+    struct ChargerDisconnected {};
+}

@@ -22,6 +22,9 @@ Status as of initial planning (2026-11-28). Agreed decisions are requirements fo
 | D016 | Agreed | Incremental design, implementation and testing, with documentation stored in repository. | Keep project manageable and decisions traceable. |
 | D017 | Agreed | No automatic import of legacy architecture or unrelated patches. | New project starts clean. |
 
+| D018 | Agreed | Pull current data through owner-provided thread-safe getters/snapshots; reserve EventBus for discrete occurrences requiring asynchronous notification. Refines D009. | Avoid unnecessary event traffic, duplicate state and subscriptions. |
+| D019 | Agreed | Do not include automated test files, mocks, test scripts or test frameworks in the firmware repository or source deliveries. | Keep production firmware clean; verify builds and behavior on the watch. |
+
 ## Open design questions
 
 | ID | Resolve during | Question |
@@ -40,3 +43,15 @@ Status as of initial planning (2026-11-28). Agreed decisions are requirements fo
 ## Clarifications
 
 The later task-ownership decision supersedes the earlier illustrative hardware loop that called GPS processing from Main. GPS runtime processing belongs to its own task. The precise main-loop ordering was illustrative; init order is agreed. No CPU affinities or task priority numbers are agreed. Internal MeshCore, services and UI directories shown in ARCHITECTURE.md are planning placeholders until their individual designs are approved.
+
+## Milestone 2.1 implementation choices (target startup verified; runtime delivery verification pending)
+
+- Use one fixed-capacity typed FIFO with 64 entries and 32 subscription slots. Main dispatches at most 16 accepted events per pass. These are initial tuning values, not permanent resource requirements.
+- Publish and stats are callable from tasks; subscription mutation and dispatch are Main-only. Callback-published events wait for a later pass. Subscription changes and recursive dispatch during callbacks are rejected.
+- Queue-full publication returns false, preserves already accepted FIFO entries, increments rejection diagnostics. Critical producer-specific retry/resynchronization remains mandatory when those drivers are implemented. No ISR publication API yet.
+- Use grouped event payload headers and a central std::variant registration. No large or borrowed payloads; the initial event set is provisional pending component milestones.
+- Retain the temporary one-tick wait until step 2.3. Startup barrier remains step 2.2. See EVENTBUS.md for the concrete API and verification notes.
+
+## Event policy refinement
+
+Remove the provisional `BatteryChanged` definition and variant entry in a future source delivery. GPS fix events and touch movement remain subject to actual consumer requirements. This document records the design change, not a source modification.

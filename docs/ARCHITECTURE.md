@@ -4,7 +4,7 @@
 **Repository:** https://github.com/zebbel/meshcoreWatchUltraV2  
 **Reference:** https://github.com/zebbel/meshcoreWatchUltra (read-only reference)  
 **Platform:** LilyGO T-Watch Ultra, ESP32-S3, ESP-IDF v6.1.1  
-**Status:** Agreed foundation; implementation pending.
+**Status:** Foundation verified by user; EventBus step 2.1 source prepared, target validation pending.
 
 ## Principles
 
@@ -149,20 +149,34 @@ Exactly four application tasks initially; ESP-IDF internal tasks are separate.
 
 No manual CPU pinning for application tasks. Use unpinned task creation and configure the ESP-IDF main task affinity appropriately where supported. Priorities, stacks and exact scheduling are open. Dedicated tasks block on events/deadlines rather than spin. Layer loops must not duplicate task-owned work. Cross-task commands use thread-safe public interfaces or owner queues; shared SPI and I2C access is synchronized. No LVGL calls from another task or ISR. Hardware ISR work is limited to safe notification/capture.
 
+## Data ownership and pull-based state access
+
+**Data is pulled; discrete occurrences requiring asynchronous notification are published.** Each component owns its current state and exposes public, thread-safe getters or coherent snapshots. Consumers choose when to read them. Cached getters must not initiate fresh peripheral bus transactions; the owner determines acquisition cadence, validity and freshness. Return snapshots by value rather than exposing mutable internal storage. Do not duplicate authoritative state across consumers. A UI may cache its last rendered values to avoid unnecessary redraws.
+
+Examples of pulled data: battery percentage and voltage, charging status, GPS position and satellite count, time, heading and Bluetooth connection status. Examples of discrete notifications: button press/release, charger connection/disconnection when a reaction is required, wrist gesture, incoming MeshCore message and pairing request. Touch movement and GPS fix transitions are evaluated when their consumers are implemented. A transition event is justified only by a real notification requirement; it is not a substitute for querying current state. Commands continue to use public APIs and owner-task handoff where needed.
+
+For example, the future AXP2101 component may expose `get_battery_state()` returning a coherent snapshot of percentage, voltage, charging and charger presence. The exact fields, freshness and synchronization mechanism will be agreed during hardware integration. WatchUI pulls the snapshot when needed, including on wake, without requiring battery change events.
+
+`BatteryChanged` is to be removed from the provisional event definitions in a subsequent source delivery. Until then it may still be present in the implementation. No EventBus engine changes are required for this policy. Introduce event types only when actual producers and consumers need them.
+
 ## Shared EventBus
 
 One bus for every component and layer. Suggested component layout: `core/EventBus/include/EventBus.h`, `Events.h`, and grouped `events/HardwareEvents.h`, `MeshCoreEvents.h`, `ServiceEvents.h`, `UIEvents.h`, `SystemEvents.h`. Event definitions are centrally accessible, strongly typed and free of layer-specific implementation dependencies.
 
-Conceptual API: `events::init()`, `events::loop()`, `events::publish(payload)`, `events::subscribe<Event>(handler)`, `events::unsubscribe(...)`. Exact signatures are pending. Example: `events::publish(ButtonPressed{ButtonId::boot});`.
+Conceptual API: `events::init()`, `events::loop()`, `events::publish(payload)`, `events::subscribe<Event>(handler)`, `events::unsubscribe(...)`. See EVENTBUS.md for the implemented API. Example: `events::publish(ButtonPressed{ButtonId::boot});`.
 
 - Asynchronous, thread-safe delivery; multiple subscribers see the same event.
 - Fixed-size queues, no heap allocation during normal event processing; explicit overflow reporting and recovery.
 - FIFO ordering for accepted events within the defined queue semantics. No silent loss of critical transitions.
 - Main task dispatches events; subscriber work is bounded and nonblocking. Hand off UI/MeshCore/GPS work to the owning task rather than executing it in the dispatcher.
-- High-rate touch moves may be coalesced or buffered, preserving press/release ordering and recovery. Queue sizes and overflow strategy are not finalized.
-- Events report facts that happened, e.g. button press, charger connected, message received, GPS fix acquired. Commands and current-state queries use public APIs. State snapshots must be thread-safe where shared.
+- High-rate touch moves may be coalesced or buffered, preserving press/release ordering and recovery. Initial capacity is 64 events, with 32 subscriptions and a maximum of 16 dispatches per pass; producer-specific recovery remains open.
+- Events report discrete occurrences requiring notification. Routine state changes are not broadcast. Commands and current-state queries use public APIs and thread-safe snapshots.
 - One publisher/owner per event definition. No raw transient pointers in asynchronous payloads. Large data ownership and lifetime rules to be defined before use.
 
 ## Power and UI
 
 Configure startup CPU scaling early; keep automatic light sleep disabled until wake sources and task synchronization are ready. Keep GPS/BLE/radio and display activity guards consistent with actual resource ownership. Detailed sleep design is a later milestone. The UI controls display inactivity and navigation; hardware controls panel commands. Preserve validated hidden redraw before revealing the panel when UI is implemented. No EEZ Flow engine, native Flow variable bridge or Flow runtime dependency. Designer and generated code stay separate from handwritten C++; do not manually edit generated code.
+
+## Implementation status — EventBus 2.1
+
+See [EVENTBUS.md](EVENTBUS.md) for the initial implementation contract and verification notes. The existing Main loop order remains unchanged; Core dispatches last and retains its temporary one-tick wait. Startup barrier, owner-task handoff and event-driven wakeup are later steps.

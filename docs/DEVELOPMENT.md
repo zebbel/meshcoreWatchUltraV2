@@ -39,7 +39,7 @@ Example is illustrative only; actual APIs will be defined during the appropriate
 
 ## Concurrency and events
 
-Respect the four-task ownership model in ARCHITECTURE.md. No extra tasks or manual affinity without an agreed technical reason. Avoid blocking the main dispatcher. Use the same typed EventBus in every layer. Use owner-context command processing when a direct API cannot safely execute in the caller's task. Use synchronized snapshots for cross-task state, mutexes for shared buses and bounded work per iteration. Do not invoke LVGL from hardware callbacks or ISR context. Never enqueue pointers to temporary objects. Check publication and queue failure paths according to the final bus API.
+Respect the four-task ownership model in ARCHITECTURE.md. No extra tasks or manual affinity without an agreed technical reason. Avoid blocking the main dispatcher. Use the same typed EventBus in every layer for discrete occurrences that need asynchronous notification. Pull ordinary current state through owner-provided thread-safe cached getters or coherent snapshots. Add event types only for actual notification needs. Use owner-context command processing when a direct API cannot safely execute in the caller's task. Use synchronized snapshots for cross-task state, mutexes for shared buses and bounded work per iteration. Do not invoke LVGL from hardware callbacks or ISR context. Never enqueue pointers to temporary objects. Check publication and queue failure paths according to the final bus API.
 
 ## Build and local testing
 
@@ -60,7 +60,7 @@ Replace `<PORT>` with the actual serial port. Inspect `git status` and `git diff
 
 ## Testing expectations
 
-At each milestone, test the new functionality and prior completed behavior. Use host tests where practical for pure logic and hardware tests for device behavior. A build passing is not evidence that radio, BLE, sleep or display behavior works on hardware. Record optional component failure tests, task/queue behavior, and power measurements as those features become available. Preserve existing reference behavior where relevant, but do not assume the reference firmware is itself regression-free.
+At each milestone, test the new functionality and prior completed behavior. Do not include automated test files, test directories, mock hardware or FreeRTOS implementations, test scripts, test frameworks or test-specific build dependencies in the firmware repository or source deliveries. Do not embed simulated test events in production code. Internal checks outside the delivered source are permitted. Verify ESP-IDF compilation, serial startup and real device behavior on the watch. A build passing is not evidence that radio, BLE, sleep or display behavior works on hardware. Record optional component failure tests, task/queue behavior, and power measurements as those features become available. Preserve existing reference behavior where relevant, but do not assume the reference firmware is itself regression-free.
 
 ## Documentation ownership
 
