@@ -95,3 +95,9 @@ The user removed `BatteryChanged` from its definition and variant entry; both re
 ## Temporary hardware verification exception to D019
 
 Agreed: every new hardware component has an optional, separately delivered manual verification source for actual watch hardware. One guarded coordinator call, conditional build inclusion, no test framework or permanent test source. Delete the file and reconfigure before committing production firmware. D019 continues to prohibit permanent automated test infrastructure.
+
+## Milestone 3.5 implementation choices
+
+- XL9555 exposes only named board functions, not generic pin access or register snapshots. Haptic and display enable are LOW at startup, SD detect is input; other pins unchanged.
+- Static mutex protects compound register operations; readback verifies changed bits. No production loop, events, deadlines or sleep wake source. SD detect compensates for polarity inversion.
+- Temporary verification reads SD detect every two seconds using Scheduler; no output toggling or separate VERIFICATION.md. Target verification pending.

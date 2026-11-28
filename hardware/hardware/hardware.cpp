@@ -3,6 +3,7 @@
 #include "NVS.h"
 #include "Board.h"
 #include "AXP2101.h"
+#include "XL9555.h"
 #include "Startup.h"
 
 #include "esp_log.h"
@@ -17,6 +18,7 @@ namespace hardware {
         nvs::init();
         board::init();
         axp2101::init();
+        xl9555::init();
         ESP_LOGI("hardware", "Foundation initialized");
     }
 

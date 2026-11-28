@@ -1,7 +1,7 @@
 # Development roadmap
 
-**Current milestone:** 3.4 — AXP2101 (source prepared; target verification pending).
-**Baseline:** New ESP-IDF project exists in `zebbel/meshcoreWatchUltraV2`, branch `main`. Foundation source verified in GitHub; user confirmed successful target build and watch execution. User supplied a successful ESP-IDF v6.1.1 boot log for V2 with EventBus initialization (64 events, 32 subscriptions) and all five layers. Runtime event delivery on target remains unverified.
+**Current milestone:** 3.5 — XL9555 (source prepared; target verification pending).
+**Baseline:** New ESP-IDF project exists in `zebbel/meshcoreWatchUltraV2`, branch `main`. Foundation source verified in GitHub; user confirmed successful target build and watch execution. User supplied a successful ESP-IDF v6.1.1 boot log for V2 with EventBus initialization (64 events, 32 subscriptions) and all five layers. Runtime POWER-key event delivery verified on target; broader concurrency tests pending.
 
 Work on one milestone at a time. Agree requirements before implementing that milestone. Keep every completed milestone buildable and test on hardware where appropriate. Update this file with actual results, not expected outcomes.
 
@@ -40,7 +40,7 @@ The EventBus and startup barrier are milestone 2, not required as fully function
 - [x] Step 2.2: startup barrier source and Core integration prepared.
 - [x] Step 2.2: target build and startup release verified in user boot log; worker wait/release remains pending.
 - [x] Step 2.3: event-driven Main-task waiting source prepared.
-- [x] Step 2.3: target build and startup reached; actual deadline waits, cross-task wake and worker handoff remain pending.
+- [x] Step 2.3: target build and startup reached; periodic deadlines and PMU IRQ event delivery verified; cross-task wake and worker handoff remain pending.
 - [ ] Step 2.4: target concurrency, overflow and startup regression tests.
 
 ## Hardware milestone 3.1 — System
@@ -62,10 +62,11 @@ No artificial wake or power measurement requirements.
 ## Hardware milestone 3.3 — Board
 
 - [x] Shared bus and pin infrastructure source prepared.
-- [ ] Target build and Board initialization verified.
-- [ ] Actual bus transactions and sleep behavior verified with peripheral drivers.
+- [x] Target build and Board initialization verified.
+- [x] Actual I2C transactions verified with AXP2101.
+- [ ] SPI transactions and disconnected sleep behavior pending.
 
-Next hardware component: AXP2101.
+Board startup and I2C communication verified during AXP2101 integration.
 
 ## Test record
 
@@ -80,9 +81,11 @@ Next hardware component: AXP2101.
 | 2026-11-28 | 3.1 | System target build and connected boot | Passed; actual light sleep/wake pending |
 | 2026-11-28 | 3.2 | NVS target build and boot | Passed; persistent read/write pending |
 | 2026-11-28 | 3.2 | Custom partitions and PSRAM | Boot verified; 8 MiB memory test passed |
-| 2026-11-28 | 3.3 | Board target build and boot | Pending |
+| 2026-11-28 | 3.3 | Board target build and boot | Passed |
+| 2026-11-28 | 3.4 | PMU initialization, battery, rail readback, deadlines, POWER event | Passed; charger transitions, rail switching and sleep pending |
+| 2026-11-28 | 3.5 | XL9555 target build and SD detect | Pending |
 
-Verification uses target builds, serial logs and real hardware behavior. No automated test files or frameworks are to be included in the repository.
+Verification uses target builds, serial logs and real hardware behavior. No permanent automated test files or frameworks are to be included in the repository. Temporary manual verification source is removed before commit.
 
 ## Release gate
 
@@ -92,10 +95,19 @@ Dynamic deadlines supersede the provisional 50 ms polling fallback. Main blocks 
 
 ## Hardware milestone 3.4 — AXP2101
 
-- [x] Board source uploaded (`e83fe8a`); target boot not yet confirmed.
+- [x] Board source uploaded (`e83fe8a`); target boot confirmed.
 - [x] AXP2101 complete source prepared: rail control, cached battery, deadlines, GPIO IRQ and natural sleep wake.
 - [x] Public event documentation and Scheduler ISR wake support prepared.
-- [ ] Target build and boot; verify Board and PMU.
-- [ ] Functional rail, battery, IRQ and disconnected sleep/wake verification during integration.
+- [x] Target build and boot; Board and PMU verified.
+- [x] Valid battery snapshots (100%, 4170–4171 mV), all seven rails off, periodic deadlines and PowerKeyShortPressed delivery verified by user serial logs.
+- [ ] Rail switching, charger transitions and disconnected sleep/wake deferred to peripheral integration.
 
-Next: XL9555 after review.
+## Hardware milestone 3.5 — XL9555
+
+- [x] Restricted public API and safe startup configuration prepared.
+- [x] Separate temporary read-only SD detect verification prepared.
+- [ ] Target compilation, register readback and startup.
+- [ ] SD insertion/removal detection.
+- [ ] Output switching verified with respective peripheral drivers.
+
+Next: Buttons after target verification.

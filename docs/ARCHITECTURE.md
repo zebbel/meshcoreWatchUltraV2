@@ -4,7 +4,7 @@
 **Repository:** https://github.com/zebbel/meshcoreWatchUltraV2  
 **Reference:** https://github.com/zebbel/meshcoreWatchUltra (read-only reference)  
 **Platform:** LilyGO T-Watch Ultra, ESP32-S3, ESP-IDF v6.1.1  
-**Status:** System, NVS initialization, custom partition table and PSRAM verified on target; Board source prepared, target verification pending.
+**Status:** System, NVS, PSRAM, Board and AXP2101 startup verified; XL9555 source prepared, target verification pending.
 
 ## Principles
 
@@ -181,11 +181,11 @@ System configures 80–160 MHz dynamic CPU frequency scaling and automatic light
 
 ## Implementation status — EventBus 2.1
 
-See [EVENTBUS.md](EVENTBUS.md) for the initial implementation contract and verification notes. The existing Main loop order remains unchanged; Core dispatches last and uses Scheduler. Startup release and Scheduler boot have been verified; worker synchronization and runtime deadline/wake behavior remain pending. Owner-task handoff remains future component work.
+See [EVENTBUS.md](EVENTBUS.md) for the initial implementation contract and verification notes. The existing Main loop order remains unchanged; Core dispatches last and uses Scheduler. Startup release, periodic deadlines and POWER-key event delivery have been verified; worker synchronization and disconnected sleep remain pending. Owner-task handoff remains future component work.
 
 ## Main-task scheduler — milestone 2.3
 
-`core/Scheduler` owns a static FreeRTOS binary semaphore. Core initializes it before EventBus. Accepted publications signal it outside the queue lock. The signal is retained until Main consumes it, so a publication between the queue check and wait cannot strand accepted work. Main waits for the earliest absolute monotonic deadline submitted during the current pass, or an explicit wake; without either, it blocks indefinitely. Main-owned components retain their own deadlines and resubmit them on every pass using `scheduler::request_deadline()`. There is no fixed polling fallback. Pending events or already due deadlines retain a one-tick fairness delay. Wake requests are coalesced, not counted; the queue remains the source of truth. No new application task or ISR publication API is introduced. Worker tasks signal Main through `scheduler::wake()` after updating synchronized state; they do not submit Main deadlines. Driver timing, hardware IRQ wakeup, worker mailboxes and light-sleep behavior remain integration work. See [SCHEDULER.md](SCHEDULER.md).
+`core/Scheduler` owns a static FreeRTOS binary semaphore. Core initializes it before EventBus. Accepted publications signal it outside the queue lock. The signal is retained until Main consumes it, so a publication between the queue check and wait cannot strand accepted work. Main waits for the earliest absolute monotonic deadline submitted during the current pass, or an explicit wake; without either, it blocks indefinitely. Main-owned components retain their own deadlines and resubmit them on every pass using `scheduler::request_deadline()`. There is no fixed polling fallback. Pending events or already due deadlines retain a one-tick fairness delay. Wake requests are coalesced, not counted; the queue remains the source of truth. No new application task or ISR publication API is introduced. Scheduler also supports ISR wake notification through wake_from_isr(), not ISR event publication. Worker tasks signal Main through `scheduler::wake()` after updating synchronized state; they do not submit Main deadlines. Driver timing, hardware IRQ wakeup, worker mailboxes and light-sleep behavior remain integration work. See [SCHEDULER.md](SCHEDULER.md).
 
 ## NVS — milestone 3.2
 
@@ -199,4 +199,8 @@ The active custom partition table has 64 KiB NVS, 4 KiB PHY, 15.75 MiB factory a
 
 ## AXP2101 integration — milestone 3.4
 
-See [AXP2101.md](AXP2101.md). AXP2101 owns PMU registers, peripheral rail control, battery snapshots and IRQ acknowledgement. Main polls only due battery samples and asserted/retry IRQs. GPIO7 is a natural active-low sleep wake source. Scheduler provides non-IRAM ISR wake support. Hardware loop guards Startup readiness. Buttons will consume PowerKeyShortPressed; no synthetic press/release pair. Charger notifications are observed state transitions; cached getters remain authoritative. Other IRQ enable bits are masked; charger settings and CPU supply preserved. Source delivered; target verification pending.
+See [AXP2101.md](AXP2101.md). AXP2101 owns PMU registers, peripheral rail control, battery snapshots and IRQ acknowledgement. Main polls only due battery samples and asserted/retry IRQs. GPIO7 is a natural active-low sleep wake source. Scheduler provides non-IRAM ISR wake support. Hardware loop guards Startup readiness. Buttons will consume PowerKeyShortPressed; no synthetic press/release pair. Charger notifications are observed state transitions; cached getters remain authoritative. Other IRQ enable bits are masked; charger settings and CPU supply preserved. Target startup, battery snapshots, rail readback, periodic deadlines and short POWER-key event verified; charger transitions, rail switching and disconnected sleep remain pending.
+
+## XL9555 — milestone 3.5
+
+The expander exposes only named board functions: haptic enable, display enable, touch reset, LoRa antenna selection and SD detect. Raw GPIO/register operations are private. Startup disables haptic and display outputs and configures SD detect as input; all other pins are preserved. A static device mutex protects compound operations; no loop, events, task or wake source. SD detection is an on-demand physical read, not a cached getter. See [XL9555.md](XL9555.md).

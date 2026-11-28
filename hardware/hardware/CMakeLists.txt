@@ -14,6 +14,7 @@ idf_component_register(
         NVS
         board
         AXP2101
+        XL9555
         Startup
         log
         ${verification_dependencies}
