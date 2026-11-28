@@ -84,3 +84,7 @@ System initializes 80–160 MHz DFS and automatic light sleep. The startup log c
 ## Persistent storage
 
 Use `hardware::nvs` for small persistent settings. Consumers own their namespaces and data formats; do not write raw structs with unstable layouts. Check all operation results, handle missing keys deliberately, commit successful mutations and close handles. Do not copy live handles or share them concurrently without caller synchronization. Avoid redundant flash writes and never perform NVS operations in ISR context or blocking EventBus callbacks. Never erase the partition automatically. See [NVS.md](NVS.md).
+
+## Shared hardware buses
+
+Include `Board.h` with `PRIV_REQUIRES board` for private driver use. Register I2C devices using `hardware::board::i2c_bus()` and their own addresses; use `hardware::board::spi_host()` for SPI2. Do not initialize the shared buses again. For compound SPI operations use `spi_lock()` before native bus acquisition, and release both on all paths. The gate is nonrecursive and task-context only. Driver-specific interrupt and sleep wake setup is deferred until the relevant hardware is integrated.

@@ -1,6 +1,6 @@
 # Development roadmap
 
-**Current milestone:** 3.2 — Hardware/NVS (source prepared; target verification pending). Core runtime delivery and worker synchronization verification remain open.  
+**Current milestone:** 3.3 — Board (source prepared; target verification pending).
 **Baseline:** New ESP-IDF project exists in `zebbel/meshcoreWatchUltraV2`, branch `main`. Foundation source verified in GitHub; user confirmed successful target build and watch execution. User supplied a successful ESP-IDF v6.1.1 boot log for V2 with EventBus initialization (64 events, 32 subscriptions) and all five layers. Runtime event delivery on target remains unverified.
 
 Work on one milestone at a time. Agree requirements before implementing that milestone. Keep every completed milestone buildable and test on hardware where appropriate. Update this file with actual results, not expected outcomes.
@@ -47,7 +47,7 @@ The EventBus and startup barrier are milestone 2, not required as fully function
 
 - [x] Dynamic Scheduler uploaded to GitHub (`f9b1735`).
 - [x] System source prepared: DFS 80–160 MHz and automatic light sleep, USB host protection.
-- [x] Required options enabled; user boot log confirms successful power management configuration and startup. GitHub baseline `771ccfd` includes sleep log suppression; its resulting output is not yet verified.
+- [x] Required options enabled; user boot log confirms successful power management configuration and startup. GitHub baseline `771ccfd` includes sleep log suppression; cleaned output verified by subsequent boot log.
 - [ ] Verify natural wake behavior as peripherals are introduced.
 
 No artificial wake or power measurement requirements.
@@ -55,10 +55,17 @@ No artificial wake or power measurement requirements.
 ## Hardware milestone 3.2 — NVS
 
 - [x] NVS adapter source and hardware integration prepared.
-- [ ] Target build and NVS initialization verified.
+- [x] Target build and NVS initialization verified.
+- [x] Custom no-OTA partition table and 8 MiB PSRAM memory test verified.
 - [ ] Persistent reads/writes verified when real settings consumers are implemented.
 
-Next hardware component: board, after NVS build/boot review.
+## Hardware milestone 3.3 — Board
+
+- [x] Shared bus and pin infrastructure source prepared.
+- [ ] Target build and Board initialization verified.
+- [ ] Actual bus transactions and sleep behavior verified with peripheral drivers.
+
+Next hardware component: AXP2101.
 
 ## Test record
 
@@ -71,7 +78,9 @@ Next hardware component: board, after NVS build/boot review.
 | 2026-11-28 | 2.2 | Startup target build and boot | Passed; release logged; worker synchronization pending |
 | 2026-11-28 | 2.3 | Dynamic-deadline Scheduler target build and boot | Startup reached; runtime wake/deadline behavior pending |
 | 2026-11-28 | 3.1 | System target build and connected boot | Passed; actual light sleep/wake pending |
-| 2026-11-28 | 3.2 | NVS target build and boot | Pending |
+| 2026-11-28 | 3.2 | NVS target build and boot | Passed; persistent read/write pending |
+| 2026-11-28 | 3.2 | Custom partitions and PSRAM | Boot verified; 8 MiB memory test passed |
+| 2026-11-28 | 3.3 | Board target build and boot | Pending |
 
 Verification uses target builds, serial logs and real hardware behavior. No automated test files or frameworks are to be included in the repository.
 

@@ -78,3 +78,10 @@ The user removed `BatteryChanged` from its definition and variant entry; both re
 - Use the reference Storage adapter API under `hardware::nvs`, with `void init()` and component-local critical failure handling. No automatic erase of NVS on initialization failure; preserve persistent data.
 - Existing partition layout and sdkconfig remain unchanged. Caller owns each handle and explicitly commits changes. Reject opening into a live handle. No implicit application settings or storage migrations.
 - NVS adds no task, loop, timer, EventBus events or permanent power lock. System configuration is unchanged.
+
+## Milestone 3.3 implementation choices
+
+- Board uses the original firmware wiring, I2C0 and SPI2 with DMA and a 4096-byte transfer limit. Pin names use snake_case. I2C addresses belong to drivers.
+- Retain the proven shared SPI gate for compound SD and manual CS operations, using a static nonrecursive mutex. ESP-IDF handles individual bus transactions. Drivers must acquire the shared gate before native SPI bus locks and release in reverse order.
+- Defer GPIO ISR service and natural wake source setup to peripheral integration. No synthetic wake or polling.
+- User selected a single factory partition without OTA; 64 KiB NVS and 128 KiB coredump. PSRAM 8 MiB quad at 80 MHz verified by boot log.

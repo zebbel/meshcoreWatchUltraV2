@@ -4,7 +4,7 @@
 **Repository:** https://github.com/zebbel/meshcoreWatchUltraV2  
 **Reference:** https://github.com/zebbel/meshcoreWatchUltra (read-only reference)  
 **Platform:** LilyGO T-Watch Ultra, ESP32-S3, ESP-IDF v6.1.1  
-**Status:** Foundation, EventBus and System startup verified by user; Startup release and Scheduler integration reached on target; NVS 3.2 source prepared, target verification pending.
+**Status:** System, NVS initialization, custom partition table and PSRAM verified on target; Board source prepared, target verification pending.
 
 ## Principles
 
@@ -181,7 +181,7 @@ System configures 80–160 MHz dynamic CPU frequency scaling and automatic light
 
 ## Implementation status — EventBus 2.1
 
-See [EVENTBUS.md](EVENTBUS.md) for the initial implementation contract and verification notes. The existing Main loop order remains unchanged; Core dispatches last and uses Scheduler. Startup and Scheduler target verification are pending. Owner-task handoff remains future component work.
+See [EVENTBUS.md](EVENTBUS.md) for the initial implementation contract and verification notes. The existing Main loop order remains unchanged; Core dispatches last and uses Scheduler. Startup release and Scheduler boot have been verified; worker synchronization and runtime deadline/wake behavior remain pending. Owner-task handoff remains future component work.
 
 ## Main-task scheduler — milestone 2.3
 
@@ -189,4 +189,10 @@ See [EVENTBUS.md](EVENTBUS.md) for the initial implementation contract and verif
 
 ## NVS — milestone 3.2
 
-`hardware/NVS` initializes the existing default NVS partition after System. It owns the ESP-IDF NVS adapter, not settings schemas, defaults or application policy. Critical initialization failure aborts; no automatic partition erase. Callers own handles, check errors, commit mutations explicitly and close handles. No polling, deadlines, events, wake sources or permanent sleep locks. See [NVS.md](NVS.md).
+`hardware/NVS` initializes the default NVS namespace partition (64 KiB in the custom table) after System. It owns the ESP-IDF NVS adapter, not settings schemas, defaults or application policy. Critical initialization failure aborts; no automatic partition erase. Callers own handles, check errors, commit mutations explicitly and close handles. No polling, deadlines, events, wake sources or permanent sleep locks. See [NVS.md](NVS.md).
+
+## Board — milestone 3.3
+
+`hardware/board` owns physical ESP32-S3 pin assignments, XL9555 board wiring indices, I2C0 and SPI2 initialization, and shared SPI operation exclusion. Drivers own their I2C addresses, device registration and individual transactions. Display QSPI remains dedicated to CO5300. SPI manual CS lines for LoRa/NFC are initially high; SD CS stays released with pull-up for SDSPI. No global I2C mutex is added; use ESP-IDF transaction synchronization and protect driver-specific multi-operation sequences if needed. No IRQ service, wake source, polling, task or persistent PM lock is introduced here. See [BOARD.md](BOARD.md).
+
+The active custom partition table has 64 KiB NVS, 4 KiB PHY, 15.75 MiB factory app and 128 KiB coredump; no OTA. Target boot confirms 8 MiB quad PSRAM at 80 MHz and successful memory test. Coredump functionality is not yet verified.
