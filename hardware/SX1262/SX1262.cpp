@@ -8,6 +8,7 @@
 #include "esp_sleep.h"
 #include "esp_timer.h"
 #include "esp_log.h"
+#include "esp_rom_sys.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include <atomic>
@@ -21,6 +22,9 @@ namespace hardware::sx1262 {
         constexpr uint16_t rx_mask = rx_done | header_error | crc_error | timeout_irq;
         constexpr uint16_t normal_mask = rx_mask | tx_done;
         constexpr size_t transfer_size = 260;
+        // Target-tested SPI timing: 4 MHz produced invalid control responses.
+        constexpr int spi_clock_hz = 1000000;
+        constexpr uint32_t cs_setup_us = 2, cs_hold_us = 2;
         DMA_ATTR static uint8_t spi_tx[transfer_size];
         DMA_ATTR static uint8_t spi_rx[transfer_size];
         spi_device_handle_t device = nullptr;
@@ -32,6 +36,7 @@ namespace hardware::sx1262 {
         esp_err_t tx_result = ESP_OK;
         int64_t tx_deadline = -1;
         Config profile{};
+        constexpr unsigned read_attempts = 3;
 
         bool owned(){ return owner.load(std::memory_order_acquire) == xTaskGetCurrentTaskHandle(); }
         bool ready(){ return owned() && configured && state.load() != State::fault; }
@@ -64,29 +69,82 @@ namespace hardware::sx1262 {
             if(!board::spi_lock(pdMS_TO_TICKS(1000))) return ESP_ERR_TIMEOUT;
             err = spi_device_acquire_bus(device, portMAX_DELAY);
             if(err == ESP_OK){
-                memcpy(spi_tx, tx, length);
-                memset(spi_rx, 0, length);
-                spi_transaction_t transaction{};
-                transaction.length = length * 8;
-                transaction.tx_buffer = spi_tx;
-                transaction.rx_buffer = spi_rx;
-                err = gpio_set_level(board::pins::lora_cs, 0);
-                if(err == ESP_OK) err = spi_device_polling_transmit(device, &transaction);
-                const auto deselect = gpio_set_level(board::pins::lora_cs, 1);
-                if(err == ESP_OK) err = deselect;
+                // BUSY may have changed while waiting for the shared bus. Do not wait with it locked.
+                if(gpio_get_level(board::pins::lora_busy)) err = ESP_ERR_TIMEOUT;
+                else{
+                    spi_transaction_t transaction{};
+                    transaction.length = length * 8;
+                    if(length <= sizeof(transaction.tx_data)){
+                        // Short control replies use the driver's inline buffers, not DMA bounce buffers.
+                        transaction.flags = SPI_TRANS_USE_TXDATA | SPI_TRANS_USE_RXDATA;
+                        memcpy(transaction.tx_data, tx, length);
+                    }else{
+                        memcpy(spi_tx, tx, length);
+                        memset(spi_rx, 0, length);
+                        transaction.tx_buffer = spi_tx;
+                        transaction.rx_buffer = spi_rx;
+                    }
+                    err = gpio_set_level(board::pins::lora_cs, 0);
+                    if(err == ESP_OK){
+                        esp_rom_delay_us(cs_setup_us);
+                        err = spi_device_polling_transmit(device, &transaction);
+                        esp_rom_delay_us(cs_hold_us);
+                    }
+                    const auto deselect = gpio_set_level(board::pins::lora_cs, 1);
+                    if(err == ESP_OK) err = deselect;
+                    if(err == ESP_OK){
+                        const auto *received = length <= sizeof(transaction.rx_data) ? transaction.rx_data : spi_rx;
+                        if(rx) memcpy(rx, received, length);
+                    }
+                }
                 spi_device_release_bus(device);
             }
             board::spi_unlock();
             if(err != ESP_OK) return err;
-            if(rx) memcpy(rx, spi_rx, length);
-            return wait_busy();
+            // SX1262 T_SW: BUSY can rise up to 600 ns after NSS rises.
+            esp_rom_delay_us(1);
+            err = wait_busy();
+            return err;
         }
         template<size_t N> esp_err_t command(const uint8_t (&tx)[N]){ return transfer(tx, nullptr, N); }
         esp_err_t standby(){ const uint8_t cmd[] = {0x80, 0x01}; return command(cmd); }
+        bool command_failed(uint8_t raw){
+            const uint8_t status = raw & 0x0e;
+            return status == 0x06 || status == 0x08 || status == 0x0a;
+        }
+        bool valid_mode(uint8_t raw){
+            const uint8_t mode = raw & 0x70;
+            return mode >= 0x20 && mode <= 0x60;
+        }
+        esp_err_t read_status_byte(uint8_t &raw){
+            const uint8_t cmd[] = {0xc0, 0};
+            esp_err_t err = ESP_ERR_INVALID_RESPONSE;
+            for(unsigned attempt = 1; attempt <= read_attempts; ++attempt){
+                uint8_t rx[2]{};
+                err = transfer(cmd, rx, sizeof(cmd));
+                if(err == ESP_OK){
+                    raw = rx[1];
+                    if(valid_mode(raw) && !command_failed(raw)) return ESP_OK;
+                    err = ESP_ERR_INVALID_RESPONSE;
+                }
+                if(attempt < read_attempts) vTaskDelay(1);
+            }
+            return err;
+        }
         esp_err_t get_irq(uint16_t &flags){
-            const uint8_t cmd[] = {0x12, 0, 0, 0}; uint8_t rx[4]{};
-            const auto err = transfer(cmd, rx, sizeof(cmd));
-            if(err == ESP_OK) flags = (uint16_t(rx[2]) << 8) | rx[3];
+            const uint8_t cmd[] = {0x12, 0, 0, 0};
+            esp_err_t err = ESP_ERR_INVALID_RESPONSE;
+            for(unsigned attempt = 1; attempt <= read_attempts; ++attempt){
+                uint8_t rx[4]{};
+                err = transfer(cmd, rx, sizeof(cmd));
+                if(err == ESP_OK){
+                    const uint16_t value = (uint16_t(rx[2]) << 8) | rx[3];
+                    // SX1262 defines IRQ bits 0-9. Reject reserved bits and invalid command replies.
+                    if(!(value & 0xfc00) && valid_mode(rx[1]) && !command_failed(rx[1])){ flags = value; return ESP_OK; }
+                    err = ESP_ERR_INVALID_RESPONSE;
+                }
+                if(attempt < read_attempts) vTaskDelay(1);
+            }
             return err;
         }
         esp_err_t clear_irq(uint16_t flags){
@@ -123,16 +181,36 @@ namespace hardware::sx1262 {
             state.store(State::receiving);
             return ESP_OK;
         }
+        // Called only after a persistent RX inconsistency or failed IRQ read.
+        // Never retry an RF write blindly; explicitly restart and verify the receiver.
+        esp_err_t recover_rx(esp_err_t cause, uint8_t *verified_status = nullptr){
+            ESP_LOGW(tag, "Recovering continuous RX: %s", esp_err_to_name(cause));
+            auto err = resume_rx();
+            if(err != ESP_OK) return err;
+            uint8_t raw = 0;
+            err = read_status_byte(raw);
+            if(err == ESP_OK && (raw & 0x70) != 0x50) err = ESP_ERR_INVALID_RESPONSE;
+            if(err != ESP_OK) return fault(err);
+            if(verified_status) *verified_status = raw;
+            ESP_LOGI(tag, "Continuous RX recovered");
+            return ESP_OK;
+        }
         esp_err_t read_packet(Packet &packet){
             const uint8_t buf_cmd[] = {0x13, 0, 0, 0}; uint8_t buf[4]{};
             auto err = transfer(buf_cmd, buf, sizeof(buf_cmd));
             if(err != ESP_OK) return err;
+            if(!valid_mode(buf[1]) || command_failed(buf[1]) || !buf[2]){
+                return ESP_ERR_INVALID_RESPONSE;
+            }
             uint8_t cmd[transfer_size] = {0x1e, buf[3], 0}; uint8_t rx[transfer_size]{};
             err = transfer(cmd, rx, size_t(buf[2]) + 3);
             if(err != ESP_OK) return err;
             const uint8_t stat_cmd[] = {0x14, 0, 0, 0, 0}; uint8_t stat[5]{};
             err = transfer(stat_cmd, stat, sizeof(stat_cmd));
             if(err != ESP_OK) return err;
+            if(!valid_mode(stat[1]) || command_failed(stat[1])){
+                return ESP_ERR_INVALID_RESPONSE;
+            }
             packet.length = buf[2];
             memcpy(packet.data, rx + 3, packet.length);
             packet.rssi_dbm = -float(stat[2]) / 2.0f;
@@ -224,7 +302,7 @@ namespace hardware::sx1262 {
             delay_ms(20);
             err = xl9555::set_lora_antenna(false); if(err != ESP_OK) break;
             spi_device_interface_config_t spi{};
-            spi.clock_speed_hz = 4000000; spi.mode = 0; spi.spics_io_num = -1; spi.queue_size = 1;
+            spi.clock_speed_hz = spi_clock_hz; spi.mode = 0; spi.spics_io_num = -1; spi.queue_size = 1;
             err = spi_bus_add_device(board::spi_host(), &spi, &device); if(err != ESP_OK) break;
             delay_ms(10);
             err = gpio_set_level(board::pins::lora_rst, 1); if(err != ESP_OK) break;
@@ -255,7 +333,7 @@ namespace hardware::sx1262 {
             if(err != ESP_OK) break;
             handler_added = true;
             state.store(State::standby);
-            ESP_LOGI(tag, "Initialized in standby, SPI 4 MHz, device errors 0x%04X", status.device_errors);
+            ESP_LOGI(tag, "Initialized in standby, SPI %d Hz, device errors 0x%04X", spi_clock_hz, status.device_errors);
             return ESP_OK;
         }while(false);
         ESP_LOGE(tag, "Initialization failed: %s", esp_err_to_name(err));
@@ -271,14 +349,38 @@ namespace hardware::sx1262 {
         return release_resources();
     }
     esp_err_t read_status(Status &status){
-        if(!owned() || !device) return ESP_ERR_INVALID_STATE;
-        const uint8_t cmd[] = {0xc0, 0}; uint8_t rx[2]{};
-        auto err = transfer(cmd, rx, sizeof(cmd)); if(err != ESP_OK) return err;
+        if(!owned() || !device || state.load() == State::fault) return ESP_ERR_INVALID_STATE;
+        uint8_t raw = 0;
+        auto err = read_status_byte(raw);
+        if(state.load() == State::receiving){
+            if(err == ESP_OK && (raw & 0x70) != 0x50){
+                // Confirm a mode mismatch before interrupting reception.
+                for(unsigned attempt = 1; attempt <= read_attempts; ++attempt){
+                    if(attempt == read_attempts){ err = ESP_ERR_INVALID_RESPONSE; break; }
+                    vTaskDelay(1);
+                    err = read_status_byte(raw);
+                    if(err != ESP_OK || (raw & 0x70) == 0x50) break;
+                }
+            }
+            if(err != ESP_OK){
+                err = recover_rx(err, &raw);
+                if(err != ESP_OK) return err;
+            }
+        }
+        if(err != ESP_OK) return err;
         Status next{};
-        next.raw = rx[1]; next.mode = rx[1] & 0x70; next.command_status = rx[1] & 0x0e;
-        if(next.mode < 0x20 || next.mode > 0x60) return ESP_ERR_INVALID_RESPONSE;
-        const uint8_t errors[] = {0x17, 0, 0, 0}; uint8_t data[4]{};
-        err = transfer(errors, data, sizeof(errors)); if(err != ESP_OK) return err;
+        next.raw = raw; next.mode = raw & 0x70; next.command_status = raw & 0x0e;
+        const uint8_t errors[] = {0x17, 0, 0, 0};
+        uint8_t data[4]{};
+        for(unsigned attempt = 1; attempt <= read_attempts; ++attempt){
+            err = transfer(errors, data, sizeof(errors));
+            if(err == ESP_OK && valid_mode(data[1]) && !command_failed(data[1])) break;
+            if(err == ESP_OK){
+                err = ESP_ERR_INVALID_RESPONSE;
+            }
+            if(attempt < read_attempts) vTaskDelay(1);
+        }
+        if(err != ESP_OK) return err;
         next.device_errors = (uint16_t(data[2]) << 8) | data[3];
         next.busy = gpio_get_level(board::pins::lora_busy); next.dio1 = gpio_get_level(board::pins::lora_dio1);
         status = next; return ESP_OK;
@@ -327,7 +429,12 @@ namespace hardware::sx1262 {
         available=false;
         if(!ready() || state.load()!=State::receiving) return ESP_ERR_INVALID_STATE;
         if(!irq_pending()) return ESP_OK;
-        uint16_t flags=0; auto err=get_irq(flags); if(err!=ESP_OK) return fault(err);
+        uint16_t flags=0; auto err=get_irq(flags);
+        if(err!=ESP_OK){ const auto recovery = recover_rx(err); return recovery == ESP_OK ? err : recovery; }
+        if((flags & (tx_done | cad_done | cad_detected)) || (!(flags & rx_mask) && irq_pending())){
+            const auto recovery = recover_rx(ESP_ERR_INVALID_RESPONSE);
+            return recovery == ESP_OK ? ESP_ERR_INVALID_RESPONSE : recovery;
+        }
         if(!(flags & rx_mask)){
             err=clear_irq(flags);
             if(err==ESP_OK) err=gpio_intr_enable(board::pins::lora_dio1);

@@ -1,6 +1,6 @@
 # Development roadmap
 
-**Current milestone:** 3.6 — SX1262 (initial RX verified; shared GPIO ISR service correction pending target regression).
+**Current milestone:** 3.6 — SX1262 (1 MHz RX stability verified; production cleanup regression pending).
 **Baseline:** New ESP-IDF project exists in `zebbel/meshcoreWatchUltraV2`, branch `main`. Foundation source verified in GitHub; user confirmed successful target build and watch execution. User supplied a successful ESP-IDF v6.1.1 boot log for V2 with EventBus initialization (64 events, 32 subscriptions) and all five layers. Runtime POWER-key event delivery verified on target; broader concurrency tests pending.
 
 ## First major goal — headless MeshCore
@@ -10,7 +10,7 @@ The user prioritizes operational MeshCore before watch-specific hardware. Comple
 | Order | Milestone | Component | Status |
 |---|---|---|---|
 | 1–5 | 3.1–3.5 | System, NVS, Board, AXP2101, XL9555 | Initial target verification passed; deferred integration checks below |
-| 6 | 3.6 | SX1262 | Initial RX verified; shared ISR service regression pending |
+| 6 | 3.6 | SX1262 | 1 MHz RX verified; cleaned build regression pending |
 | 7 | 3.7 | SD | Pending |
 | 8 | 3.8 | PCF85063A | Pending |
 | 9 | 3.9 | Bluetooth | Pending |
@@ -136,7 +136,14 @@ XL9555 source uploaded (`718c42b`); initial target checks passed. Runtime output
 - [x] Target compilation, consumer-owned initialization and physical SPI communication.
 - [x] Received 53-byte packet, RSSI -58 dBm, SNR +13 dB; continuous RX restored (user log 2026-11-28).
 - [x] Shared ISR service relocation source prepared after duplicate-install error.
-- [ ] Regression boot without duplicate ISR error; verify POWER-key processing and RX after relocation.
+- [x] Regression boot without duplicate ISR error and four packets received after relocation.
+- [x] POWER-key regression after relocation (user confirmed POWER button worked).
+- [x] RX stability correction source prepared after invalid status, unexpected TX mode and two RX timeout warnings.
+- [x] Revised SPI transport, diagnostics and recovery compile and run; five successful recoveries, but persistent invalid responses and approximately 4.05-second RX timeouts remain.
+- [x] SPI timing isolation source prepared (1 MHz, 2 us CS setup/hold, full short control-frame history on errors).
+- [x] Timing-isolation build compiled and ran through 181.408 s: 12 RX packets, zero diagnostic errors or recoveries at 1 MHz. At 4 MHz with the same CS delays, two invalid IRQ replies occurred by 73.558 s; retries succeeded.
+- [x] Production cleanup prepared: retain validated 1 MHz timing, retries and recovery; remove raw SPI trace history, diagnostic counters/API and per-attempt logs. No RTC workaround.
+- [ ] Target regression of cleaned radio build.
 - [ ] Verify TX, CAD, recovery, shutdown/reinitialization and disconnected sleep during integration.
 
-Next: SD after shared ISR service regression verification. The final MeshCore task and adapter are not implemented yet.
+Next: SD after cleaned radio build regression. The final MeshCore task and adapter are not implemented yet.

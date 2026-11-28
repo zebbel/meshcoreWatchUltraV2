@@ -42,6 +42,7 @@ namespace hardware::sx1262 {
     bool is_available();
     State get_state();
     esp_err_t configure(const Config &config);
+    // May restart RX after persistent inconsistent status; owner only.
     esp_err_t read_status(Status &status);
     esp_err_t start_receive();
     esp_err_t poll_receive(Packet &packet, bool &available);
