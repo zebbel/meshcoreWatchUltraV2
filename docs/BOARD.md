@@ -18,8 +18,8 @@ I2C internal pull-ups and glitch filter 7 follow the reference; actual electrica
 
 `spi_lock(timeout_ticks)` and `spi_unlock()` provide a static nonrecursive mutex for compound SPI operations. A driver must check lock success, acquire the gate before native SPI bus acquisition, and release in reverse order on every exit. All shared SPI users must honor this contract. Same task releases the gate; never call from ISR. SD mount/unmount and LoRa manual CS sequences motivated retaining this gate from the reference.
 
-No new task, loop, deadline, EventBus payload, interrupt service or wake source. Drivers must configure natural wake sources and any necessary PM locks during their integration. CS behavior during disconnected light sleep and post-wake restoration is not yet verified. Display QSPI initialization is deferred to CO5300.
+Board installs the shared non-IRAM GPIO ISR service once with flags 0; failure aborts startup. Drivers own their individual handler registration/removal and wake sources. The service remains installed throughout normal operation. No new task, loop, deadline, EventBus payload or wake source. Drivers must configure natural wake sources and any necessary PM locks during their integration. CS behavior during disconnected light sleep and post-wake restoration is not yet verified. Display QSPI initialization is deferred to CO5300.
 
 ## Verification
 
-Source review and ZIP structure verified; target compilation and boot pending. Expected log: `Board: Shared I2C0 and SPI2 initialized` after `NVS: Initialized`. This proves initialization only, not device communication. AXP2101 is next. No test files or simulated traffic are included.
+Initial Board build/boot, I2C communication with AXP2101 and XL9555, and SPI communication with SX1262 verified by user logs. Shared ISR service relocation prepared; regression build and boot pending. Expected new log: `Board: Shared I2C0, SPI2 and GPIO ISR service initialized` after `NVS: Initialized`. Verify POWER-key handling and radio RX again. Disconnected sleep and shared SPI access with SD remain pending.

@@ -83,7 +83,7 @@ The user removed `BatteryChanged` from its definition and variant entry; both re
 
 - Board uses the original firmware wiring, I2C0 and SPI2 with DMA and a 4096-byte transfer limit. Pin names use snake_case. I2C addresses belong to drivers.
 - Retain the proven shared SPI gate for compound SD and manual CS operations, using a static nonrecursive mutex. ESP-IDF handles individual bus transactions. Drivers must acquire the shared gate before native SPI bus locks and release in reverse order.
-- Defer GPIO ISR service and natural wake source setup to peripheral integration. No synthetic wake or polling.
+- Board installs the shared GPIO ISR service once with flags 0 (non-IRAM), superseding the earlier deferred installation decision. Peripheral drivers own their individual handlers and wake sources; they never install or uninstall the shared service. No synthetic wake or polling.
 - User selected a single factory partition without OTA; 64 KiB NVS and 128 KiB coredump. PSRAM 8 MiB quad at 80 MHz verified by boot log.
 
 ## Milestone 3.4 implementation choices

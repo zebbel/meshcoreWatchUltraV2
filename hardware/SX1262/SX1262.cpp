@@ -249,8 +249,7 @@ namespace hardware::sx1262 {
             err = gpio_wakeup_enable(board::pins::lora_dio1, GPIO_INTR_HIGH_LEVEL); if(err != ESP_OK) break;
             wake_enabled = true;
             err = esp_sleep_enable_gpio_wakeup(); if(err != ESP_OK) break;
-            err = gpio_install_isr_service(0);
-            if(err != ESP_OK && err != ESP_ERR_INVALID_STATE) break;
+            // Board owns the shared non-IRAM GPIO ISR service.
             err = gpio_set_intr_type(board::pins::lora_dio1, GPIO_INTR_HIGH_LEVEL);
             if(err == ESP_OK) err = gpio_isr_handler_add(board::pins::lora_dio1, irq_handler, nullptr);
             if(err != ESP_OK) break;

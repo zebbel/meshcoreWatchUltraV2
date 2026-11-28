@@ -4,7 +4,7 @@
 **Repository:** https://github.com/zebbel/meshcoreWatchUltraV2  
 **Reference:** https://github.com/zebbel/meshcoreWatchUltra (read-only reference)  
 **Platform:** LilyGO T-Watch Ultra, ESP32-S3, ESP-IDF v6.1.1  
-**Status:** System, NVS, PSRAM, Board and AXP2101 startup verified; XL9555 startup and SD presence/removal verified; next development priority SX1262.
+**Status:** Foundation, XL9555 and SX1262 initial RX verified on target; shared GPIO ISR service ownership correction prepared. SD is next after regression verification.
 
 ## Principles
 
@@ -193,7 +193,7 @@ See [EVENTBUS.md](EVENTBUS.md) for the initial implementation contract and verif
 
 ## Board — milestone 3.3
 
-`hardware/board` owns physical ESP32-S3 pin assignments, XL9555 board wiring indices, I2C0 and SPI2 initialization, and shared SPI operation exclusion. Drivers own their I2C addresses, device registration and individual transactions. Display QSPI remains dedicated to CO5300. SPI manual CS lines for LoRa/NFC are initially high; SD CS stays released with pull-up for SDSPI. No global I2C mutex is added; use ESP-IDF transaction synchronization and protect driver-specific multi-operation sequences if needed. No IRQ service, wake source, polling, task or persistent PM lock is introduced here. See [BOARD.md](BOARD.md).
+`hardware/board` owns physical ESP32-S3 pin assignments, XL9555 board wiring indices, I2C0 and SPI2 initialization, and shared SPI operation exclusion. Drivers own their I2C addresses, device registration and individual transactions. Display QSPI remains dedicated to CO5300. SPI manual CS lines for LoRa/NFC are initially high; SD CS stays released with pull-up for SDSPI. No global I2C mutex is added; use ESP-IDF transaction synchronization and protect driver-specific multi-operation sequences if needed. Board installs the shared non-IRAM GPIO ISR service once during initialization. Drivers register and remove only their own handlers and configure their own wake sources. Never uninstall the shared service during normal operation. Board adds no wake source, polling, task or persistent PM lock. See [BOARD.md](BOARD.md).
 
 The active custom partition table has 64 KiB NVS, 4 KiB PHY, 15.75 MiB factory app and 128 KiB coredump; no OTA. Target boot confirms 8 MiB quad PSRAM at 80 MHz and successful memory test. Coredump functionality is not yet verified.
 

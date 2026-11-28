@@ -252,8 +252,7 @@ namespace hardware::axp2101 {
         ESP_ERROR_CHECK(gpio_sleep_sel_dis(board::pins::pmu_irq));
         ESP_ERROR_CHECK(gpio_wakeup_enable(board::pins::pmu_irq, GPIO_INTR_LOW_LEVEL));
         ESP_ERROR_CHECK(esp_sleep_enable_gpio_wakeup());
-        const auto isr_error = gpio_install_isr_service(0);
-        if(isr_error != ESP_ERR_INVALID_STATE) ESP_ERROR_CHECK(isr_error);
+        // Board owns the shared non-IRAM GPIO ISR service.
         ESP_ERROR_CHECK(gpio_set_intr_type(board::pins::pmu_irq, GPIO_INTR_LOW_LEVEL));
         ESP_ERROR_CHECK(gpio_isr_handler_add(board::pins::pmu_irq, irq_handler, nullptr));
         // Check a pending low level on the first runtime pass, even if IRQ arrived at boot.

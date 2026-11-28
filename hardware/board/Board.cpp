@@ -63,7 +63,10 @@ namespace hardware::board {
             ESP_LOGE("Board", "SPI mutex initialization failed");
             std::abort();
         }
-        ESP_LOGI("Board", "Shared I2C0 and SPI2 initialized");
+        
+        // Shared non-IRAM GPIO ISR service; drivers own individual handlers.
+        ESP_ERROR_CHECK(gpio_install_isr_service(0));
+        ESP_LOGI("Board", "Shared I2C0, SPI2 and GPIO ISR service initialized");
     }
 
     i2c_master_bus_handle_t i2c_bus(){ return i2c_handle; }

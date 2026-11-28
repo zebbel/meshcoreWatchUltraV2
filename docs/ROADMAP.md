@@ -1,6 +1,6 @@
 # Development roadmap
 
-**Current milestone:** 3.6 — SX1262 (source prepared; target verification pending).
+**Current milestone:** 3.6 — SX1262 (initial RX verified; shared GPIO ISR service correction pending target regression).
 **Baseline:** New ESP-IDF project exists in `zebbel/meshcoreWatchUltraV2`, branch `main`. Foundation source verified in GitHub; user confirmed successful target build and watch execution. User supplied a successful ESP-IDF v6.1.1 boot log for V2 with EventBus initialization (64 events, 32 subscriptions) and all five layers. Runtime POWER-key event delivery verified on target; broader concurrency tests pending.
 
 ## First major goal — headless MeshCore
@@ -10,7 +10,7 @@ The user prioritizes operational MeshCore before watch-specific hardware. Comple
 | Order | Milestone | Component | Status |
 |---|---|---|---|
 | 1–5 | 3.1–3.5 | System, NVS, Board, AXP2101, XL9555 | Initial target verification passed; deferred integration checks below |
-| 6 | 3.6 | SX1262 | Source prepared; target verification pending |
+| 6 | 3.6 | SX1262 | Initial RX verified; shared ISR service regression pending |
 | 7 | 3.7 | SD | Pending |
 | 8 | 3.8 | PCF85063A | Pending |
 | 9 | 3.9 | Bluetooth | Pending |
@@ -133,8 +133,10 @@ XL9555 source uploaded (`718c42b`); initial target checks passed. Runtime output
 - [x] Consumer-owned lifecycle agreed; foundation coordinator unchanged.
 - [x] Source prepared: SPI radio, oscillator, configuration, continuous RX, asynchronous TX, bounded CAD, DIO1 wake, cleanup.
 - [x] Temporary receive-only verification source prepared.
-- [ ] Target compilation, initialization and physical SPI communication.
-- [ ] Receive compatible packets and verify RSSI/SNR.
+- [x] Target compilation, consumer-owned initialization and physical SPI communication.
+- [x] Received 53-byte packet, RSSI -58 dBm, SNR +13 dB; continuous RX restored (user log 2026-11-28).
+- [x] Shared ISR service relocation source prepared after duplicate-install error.
+- [ ] Regression boot without duplicate ISR error; verify POWER-key processing and RX after relocation.
 - [ ] Verify TX, CAD, recovery, shutdown/reinitialization and disconnected sleep during integration.
 
-Next: SD after SX1262 initial verification. The final MeshCore task and adapter are not implemented yet.
+Next: SD after shared ISR service regression verification. The final MeshCore task and adapter are not implemented yet.
