@@ -1,7 +1,7 @@
 # Development roadmap
 
-**Current milestone:** 3.8 — PCF85063A RTC (next; requirements discussion pending).
-**Baseline:** New ESP-IDF project exists in `zebbel/meshcoreWatchUltraV2`, branch `main`. Foundation source verified in GitHub; user confirmed successful target build and watch execution. User supplied a successful ESP-IDF v6.1.1 boot log for V2 with EventBus initialization (64 events, 32 subscriptions) and all five layers. Runtime POWER-key event delivery verified on target; broader concurrency tests pending. On 2026-11-29 the user verified the SD implementation and cleaned radio RX on local firmware based on `7d9bff4-dirty`; SD source publication is not yet confirmed.
+**Current milestone:** 3.9 — Bluetooth (next; requirements discussion pending).
+**Baseline:** New ESP-IDF project exists in `zebbel/meshcoreWatchUltraV2`, branch `main`. Foundation source verified in GitHub; user confirmed successful target build and watch execution. User supplied a successful ESP-IDF v6.1.1 boot log for V2 with EventBus initialization (64 events, 32 subscriptions) and all five layers. Runtime POWER-key event delivery verified on target; broader concurrency tests pending. On 2026-11-29 the user verified the SD implementation and cleaned radio RX on local firmware based on `7d9bff4-dirty`; SD source and updated documentation verified in GitHub baseline `1fd883c`. RTC read-only target verification subsequently passed on local `1fd883c-dirty`; RTC publication pending confirmation.
 
 ## First major goal — headless MeshCore
 
@@ -12,8 +12,8 @@ The user prioritizes operational MeshCore before watch-specific hardware. Comple
 | 1–5 | 3.1–3.5 | System, NVS, Board, AXP2101, XL9555 | Initial target verification passed; deferred integration checks below |
 | 6 | 3.6 | SX1262 | Cleaned 1 MHz RX build regression passed; TX/CAD and other integration checks deferred |
 | 7 | 3.7 | SD | Initial target verification passed; remaining integration checks deferred |
-| 8 | 3.8 | PCF85063A | Next — requirements discussion |
-| 9 | 3.9 | Bluetooth | Pending |
+| 8 | 3.8 | PCF85063A | Initial read-only target verification passed; write tests deferred |
+| 9 | 3.9 | Bluetooth | Next — requirements discussion |
 | 10 | 4 | MeshCore | Pending |
 
 Headless exit criteria: send and receive MeshCore messages over LoRa, connect and communicate with the smartphone companion app over BLE, and retain identity, contacts and settings across restarts. Verify radio/storage coexistence, RTC/time integration and relevant regression behavior. Preserve automatic sleep configuration; actual disconnected sleep/wake remains a functional integration check. Pairing procedure, MeshCore storage layout, radio adapter API and task handoff are not yet agreed. No display, touchscreen, Buttons, GPS, motion, haptics, NFC or audio implementation is required before this goal. Resume those deferred components after headless MeshCore is operational; agree their exact order later.
@@ -106,6 +106,8 @@ Board startup and I2C communication verified during AXP2101 integration.
 | 2026-11-29 | 3.7 | Card removal while mounted | Passed; access rejected, last release cleaned up, radio remained in RX |
 | 2026-11-29 | 3.7 | Boot without SD | Passed; requests return ESP_ERR_NOT_FOUND; no power-on/mount reported; radio receives packets |
 
+| 2026-11-29 | 3.8 | Target compilation, RTC probe, status, invalid timestamp rejection, shutdown/reinit and progression | Passed; write test disabled; four five-second progression checks passed |
+
 Verification uses target builds, serial logs and real hardware behavior. No permanent automated test files or frameworks are to be included in the repository. Temporary manual verification source is removed before commit.
 
 ## Release gate
@@ -181,4 +183,21 @@ The supplied verification runs in Main, so it demonstrates serialized logical ow
 
 ## Hardware milestone 3.8 — PCF85063A
 
-Next milestone: agree RTC hardware interface, ownership and verification requirements before implementation. Preserve the existing foundation and the SD/SX1262 drivers. RTC integration is followed by Bluetooth (3.9), then headless MeshCore (Stage 4).
+- [x] RTC hardware interface, ownership and future TimeService synchronization agreed (D023).
+- [x] RTC source prepared: non-destructive init, shutdown, status, UTC conversion, validated writes and static mutex.
+- [x] Temporary RTC-only verification prepared; previous SD/radio checks removed under D024; write test opt-in.
+- [x] ESP-IDF 6.1.1 build and target startup; RTC status, invalid timestamp rejection, shutdown/reinit and progression passed.
+- [x] Existing calendar preserved; write verification disabled.
+- [ ] Write/readback and calendar rollover verification deferred until another time source is integrated, as agreed by user.
+- [ ] Restart retention verification pending.
+- [ ] Disconnected light sleep and RTC retention; SD/radio integration regressions remain deferred under their own milestones.
+- [ ] Remove temporary verification source and reconfigure before production commit.
+- [ ] Minimal TimeService integration before headless MeshCore: restore UTC, periodic comparison and correction, external time command, monotonic timestamp safety. GNSS integration later.
+
+User serial log, 2026-11-29: ESP-IDF 6.1.1, app `1fd883c-dirty`, compiled 11:22:52. Target build and boot passed; RTC accessible at 0x51, OS=0, STOP=0, valid calendar. Invalid timestamp rejected; existing time preserved (write test disabled). Shutdown/reinit passed. UTC advanced from 1795947791 to 1795947811 over 20.040 seconds of logged elapsed time, with four successful five-second progression checks. This demonstrates short-term progression, not clock accuracy or disconnected sleep behavior.
+
+**Status:** Initial read-only hardware verification passed. Remaining tests deferred to time-source/application integration. No production code corrections required based on the supplied log.
+
+## Hardware milestone 3.9 — Bluetooth
+
+Next: agree BLE transport interface, ownership and verification before implementation, then integrate headless MeshCore (Stage 4).
