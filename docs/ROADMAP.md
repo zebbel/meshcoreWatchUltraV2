@@ -1,7 +1,7 @@
 # Development roadmap
 
-**Current milestone:** 3.6 — SX1262 (1 MHz RX stability verified; production cleanup regression pending).
-**Baseline:** New ESP-IDF project exists in `zebbel/meshcoreWatchUltraV2`, branch `main`. Foundation source verified in GitHub; user confirmed successful target build and watch execution. User supplied a successful ESP-IDF v6.1.1 boot log for V2 with EventBus initialization (64 events, 32 subscriptions) and all five layers. Runtime POWER-key event delivery verified on target; broader concurrency tests pending.
+**Current milestone:** 3.8 — PCF85063A RTC (next; requirements discussion pending).
+**Baseline:** New ESP-IDF project exists in `zebbel/meshcoreWatchUltraV2`, branch `main`. Foundation source verified in GitHub; user confirmed successful target build and watch execution. User supplied a successful ESP-IDF v6.1.1 boot log for V2 with EventBus initialization (64 events, 32 subscriptions) and all five layers. Runtime POWER-key event delivery verified on target; broader concurrency tests pending. On 2026-11-29 the user verified the SD implementation and cleaned radio RX on local firmware based on `7d9bff4-dirty`; SD source publication is not yet confirmed.
 
 ## First major goal — headless MeshCore
 
@@ -10,13 +10,13 @@ The user prioritizes operational MeshCore before watch-specific hardware. Comple
 | Order | Milestone | Component | Status |
 |---|---|---|---|
 | 1–5 | 3.1–3.5 | System, NVS, Board, AXP2101, XL9555 | Initial target verification passed; deferred integration checks below |
-| 6 | 3.6 | SX1262 | 1 MHz RX verified; cleaned build regression pending |
-| 7 | 3.7 | SD | Pending |
-| 8 | 3.8 | PCF85063A | Pending |
+| 6 | 3.6 | SX1262 | Cleaned 1 MHz RX build regression passed; TX/CAD and other integration checks deferred |
+| 7 | 3.7 | SD | Initial target verification passed; remaining integration checks deferred |
+| 8 | 3.8 | PCF85063A | Next — requirements discussion |
 | 9 | 3.9 | Bluetooth | Pending |
 | 10 | 4 | MeshCore | Pending |
 
-Headless exit criteria: send and receive MeshCore messages over LoRa, connect and communicate with the smartphone companion app over BLE, and retain identity, contacts and settings across restarts. Verify radio/storage coexistence, RTC/time integration and relevant regression behavior. Preserve automatic sleep configuration; actual disconnected sleep/wake remains a functional integration check. Pairing procedure, storage layout, radio API and task handoff are not yet agreed. No display, touchscreen, Buttons, GPS, motion, haptics, NFC or audio implementation is required before this goal. Resume those deferred components after headless MeshCore is operational; agree their exact order later.
+Headless exit criteria: send and receive MeshCore messages over LoRa, connect and communicate with the smartphone companion app over BLE, and retain identity, contacts and settings across restarts. Verify radio/storage coexistence, RTC/time integration and relevant regression behavior. Preserve automatic sleep configuration; actual disconnected sleep/wake remains a functional integration check. Pairing procedure, MeshCore storage layout, radio adapter API and task handoff are not yet agreed. No display, touchscreen, Buttons, GPS, motion, haptics, NFC or audio implementation is required before this goal. Resume those deferred components after headless MeshCore is operational; agree their exact order later.
 
 Work on one milestone at a time. Agree requirements before implementing that milestone. Keep every completed milestone buildable and test on hardware where appropriate. Update this file with actual results, not expected outcomes.
 
@@ -79,7 +79,8 @@ No artificial wake or power measurement requirements.
 - [x] Shared bus and pin infrastructure source prepared.
 - [x] Target build and Board initialization verified.
 - [x] Actual I2C transactions verified with AXP2101.
-- [ ] SPI transactions and disconnected sleep behavior pending.
+- [x] SPI transactions verified with SX1262 and SD; basic coexistence passed.
+- [ ] Disconnected sleep and sustained concurrent SPI access verification pending.
 
 Board startup and I2C communication verified during AXP2101 integration.
 
@@ -90,7 +91,6 @@ Board startup and I2C communication verified during AXP2101 integration.
 | 2026-11-28 | 1 | ESP-IDF build and run on watch | Passed, user confirmed |
 | 2026-11-28 | 2.1 | Host C++17 EventBus tests using FreeRTOS lock/task stubs | Previously reported passed; host test files are no longer part of source delivery |
 | 2026-11-28 | 2.1 | Target build, flash and serial startup | Passed; runtime dispatch not demonstrated |
-
 | 2026-11-28 | 2.2 | Startup target build and boot | Passed; release logged; worker synchronization pending |
 | 2026-11-28 | 2.3 | Dynamic-deadline Scheduler and PMU IRQ | Periodic deadlines and POWER event delivery passed; cross-task wake pending |
 | 2026-11-28 | 3.1 | System target build and connected boot | Passed; actual light sleep/wake pending |
@@ -99,6 +99,12 @@ Board startup and I2C communication verified during AXP2101 integration.
 | 2026-11-28 | 3.3 | Board target build and boot | Passed |
 | 2026-11-28 | 3.4 | PMU initialization, battery, rail readback, deadlines, POWER event | Passed; charger transitions, rail switching and sleep pending |
 | 2026-11-28 | 3.5 | XL9555 target build, startup, SD presence/removal | Passed; reinsertion, runtime output switching and concurrency pending |
+| 2026-11-29 | 3.6 | Cleaned radio build RX regression with SD | Passed for observed RX/status checks; no radio errors reported |
+| 2026-11-29 | 3.7 | Target compile and boot | Passed after explicit CardInfo conversion fix |
+| 2026-11-29 | 3.7 | Named requests, release safeguards, sessions, file operations | All reported checks passed |
+| 2026-11-29 | 3.7 | Last release, remount and persistent access | Passed; three mounts, each approximately 270 ms |
+| 2026-11-29 | 3.7 | Card removal while mounted | Passed; access rejected, last release cleaned up, radio remained in RX |
+| 2026-11-29 | 3.7 | Boot without SD | Passed; requests return ESP_ERR_NOT_FOUND; no power-on/mount reported; radio receives packets |
 
 Verification uses target builds, serial logs and real hardware behavior. No permanent automated test files or frameworks are to be included in the repository. Temporary manual verification source is removed before commit.
 
@@ -115,7 +121,7 @@ Dynamic deadlines supersede the provisional 50 ms polling fallback. Main blocks 
 - [x] Public event documentation and Scheduler ISR wake support prepared.
 - [x] Target build and boot; Board and PMU verified.
 - [x] Valid battery snapshots (100%, 4170–4171 mV), all seven rails off, periodic deadlines and PowerKeyShortPressed delivery verified by user serial logs.
-- [ ] Rail switching, charger transitions and disconnected sleep/wake deferred to peripheral integration.
+- [ ] Rail switching, charger transitions and disconnected sleep/wake deferred to peripheral integration. SD rail lifecycle reported successful in milestone 3.7; physical rail measurements not performed.
 
 ## Hardware milestone 3.5 — XL9555
 
@@ -123,7 +129,8 @@ Dynamic deadlines supersede the provisional 50 ms polling fallback. Main blocks 
 - [x] Separate temporary read-only SD detect verification prepared.
 - [x] Target compilation, startup and configured register readback (successful initialization log).
 - [x] SD initially present; removal detected at 21.181 s after boot (YES to NO).
-- [ ] SD reinsertion confirmation when integrating SD storage.
+- [x] SD presence/removal and absent-card startup verified again during SD integration.
+- [ ] Runtime SD reinsertion confirmation during integration.
 - [ ] Output switching verified with respective peripheral drivers.
 
 XL9555 source uploaded (`718c42b`); initial target checks passed. Runtime output switching, concurrent access and disconnected sleep remain deferred.
@@ -139,11 +146,39 @@ XL9555 source uploaded (`718c42b`); initial target checks passed. Runtime output
 - [x] Regression boot without duplicate ISR error and four packets received after relocation.
 - [x] POWER-key regression after relocation (user confirmed POWER button worked).
 - [x] RX stability correction source prepared after invalid status, unexpected TX mode and two RX timeout warnings.
-- [x] Revised SPI transport, diagnostics and recovery compile and run; five successful recoveries, but persistent invalid responses and approximately 4.05-second RX timeouts remain.
+- [x] Revised SPI transport, diagnostics and recovery compile and run; five successful recoveries, but persistent invalid responses and approximately 4.05-second RX timeouts remain in that diagnostic build.
 - [x] SPI timing isolation source prepared (1 MHz, 2 us CS setup/hold, full short control-frame history on errors).
 - [x] Timing-isolation build compiled and ran through 181.408 s: 12 RX packets, zero diagnostic errors or recoveries at 1 MHz. At 4 MHz with the same CS delays, two invalid IRQ replies occurred by 73.558 s; retries succeeded.
 - [x] Production cleanup prepared: retain validated 1 MHz timing, retries and recovery; remove raw SPI trace history, diagnostic counters/API and per-attempt logs. No RTC workaround.
-- [ ] Target regression of cleaned radio build.
+- [x] Target RX regression of cleaned radio build during milestone 3.7. Received packets with SD mounted and without an SD card; no invalid replies, timeouts or recovery reported in supplied logs. Basic coexistence verified, not simultaneous stress testing.
 - [ ] Verify TX, CAD, recovery, shutdown/reinitialization and disconnected sleep during integration.
 
-Next: SD after cleaned radio build regression. The final MeshCore task and adapter are not implemented yet.
+The final MeshCore task and adapter are not implemented yet.
+
+## Hardware milestone 3.7 — SD
+
+**Status:** Initial hardware verification passed; remaining functional integration checks deferred.
+
+- [x] Generic SD component with explicit named-consumer `request`/`release` agreed and implemented (D022).
+- [x] Static consumer registry, duplicate/unmatched rejection, consumer-specific recursive sessions and standard VFS access prepared.
+- [x] First request mounts and powers on; last release unmounts and powers off. No automatic formatting, remount, production polling or application data policy.
+- [x] Initial build failure in CardInfo aggregate initialization corrected using explicit integer conversions.
+- [x] ESP-IDF v6.1.1 target build and boot confirmed by user log (app `7d9bff4-dirty`, build 2026-11-29 10:41:21).
+- [x] Card information verified: 31,914,983,424 bytes, 512-byte sectors. Three successful mounts, each approximately 270 ms from power-enabled log to mounted log.
+- [x] Duplicate request, unregistered session, cross-consumer nesting, release during session and unmatched release rejected; two independent consumers and same-consumer nested sessions verified.
+- [x] Fresh verification directory, write/flush/fsync, append, exact read, rename and deletion all passed.
+- [x] Releasing one consumer leaves the second able to access the mounted filesystem; final release unmounts and reports power disabled. Remount and persistent request passed.
+- [x] Periodic verification-only root access succeeded through 152.533 s; radio RX and status remained healthy in the supplied logs.
+- [x] Physical removal detected at 157.543 s; session returns ESP_ERR_NOT_FOUND, last release unmounts and reports power off at 157.553 s; radio still receiving at 162.393 s.
+- [x] Boot without card: initial and persistent requests return ESP_ERR_NOT_FOUND, no SD power/mount reported, normal radio operation and RX packets at 12.193 and 14.863 s. Temporary verification prints FAIL because those checks assume an inserted card; expected behavior in this scenario.
+- [ ] Remove temporary HardwareVerification.cpp, reconfigure and build before committing production firmware; user publication pending confirmation.
+- [ ] Runtime reinsertion and new explicit request after removal.
+- [ ] Cross-task access, lifecycle contention and session serialization with real consumers.
+- [ ] Sustained SD writes alongside LoRa traffic; assess session-wide SPI gate latency and packet loss if necessary.
+- [ ] Disconnected automatic light sleep/wake with SD mounted and subsequent filesystem access.
+
+The supplied verification runs in Main, so it demonstrates serialized logical ownership, not actual multi-task concurrency. No production changes required based on the submitted logs. No battery measurements required at this stage. See SD.md and D022 for interface and failure policy. Remaining checks may be performed during actual application integration.
+
+## Hardware milestone 3.8 — PCF85063A
+
+Next milestone: agree RTC hardware interface, ownership and verification requirements before implementation. Preserve the existing foundation and the SD/SX1262 drivers. RTC integration is followed by Bluetooth (3.9), then headless MeshCore (Stage 4).

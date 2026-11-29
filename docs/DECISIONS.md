@@ -1,6 +1,6 @@
 # Architecture decision log
 
-Status as of initial planning (2026-11-28). Agreed decisions are requirements for future milestones, not claims that code already exists. Update this log when a decision changes; record the reason and superseded decision.
+Status updated 2026-11-29. Agreed decisions are requirements for future milestones, not claims that code already exists. Update this log when a decision changes; record the reason and superseded decision.
 
 | ID | Status | Decision | Rationale |
 |---|---|---|---|
@@ -21,10 +21,8 @@ Status as of initial planning (2026-11-28). Agreed decisions are requirements fo
 | D015 | Agreed | EEZ Studio is visual design only; no Flow runtime or native Flow bridge. All UI behavior is handwritten C++. | Explicit state and control flow. |
 | D016 | Agreed | Incremental design, implementation and testing, with documentation stored in repository. | Keep project manageable and decisions traceable. |
 | D017 | Agreed | No automatic import of legacy architecture or unrelated patches. | New project starts clean. |
-
 | D018 | Agreed | Pull current data through owner-provided thread-safe getters/snapshots; reserve EventBus for discrete occurrences requiring asynchronous notification. Refines D009. | Avoid unnecessary event traffic, duplicate state and subscriptions. |
 | D019 | Agreed | Do not include automated test files, mocks, test scripts or test frameworks in the firmware repository or source deliveries. | Keep production firmware clean; verify builds and behavior on the watch. |
-
 | D020 | Agreed | Enable automatic light sleep and 80–160 MHz DFS from System initialization; USB Serial/JTAG host connection prevents automatic sleep. Integrate natural wake sources and PM locks per peripheral. No artificial wake mechanism, power measurement requirements or separate power service yet. | Battery operation is a foundation requirement; preserve USB development access. |
 
 ## Open design questions
@@ -109,6 +107,28 @@ Agreed: every new hardware component has an optional manual verification source,
 ## Agreed — Consumer-owned hardware lifecycle
 
 - Central hardware startup is restricted to System, NVS, board, AXP2101 and XL9555. All subsequent optional devices are initialized only by their consumer.
-- Drivers own resource acquisition, power, interrupts, wake sources, rollback and shutdown; consumers own the timing and handle failures. One lifecycle owner for shared devices; no generic resource manager yet.
+- Drivers own resource acquisition, power, interrupts, wake sources, rollback and shutdown; consumers own the timing and handle failures. One lifecycle owner for shared devices; no generic resource manager yet. SD is a specific exception to single-consumer ownership, refined by D022 below.
 - SX1262 initialization and runtime are owned by MeshCore; temporary verification substitutes Main. No LoRa forwarding wrapper, additional task or raw radio EventBus events. Preserve the reference SPI/oscillator settings, with bounded synchronous CAD and asynchronous TX.
 - Implementation choice: init binds the calling task and optionally accepts an ISR-safe wake callback instead of a separate set_wakeup_task API. CAD thresholds are provisional, not validated across profiles.
+
+## D022 — Shared SD lifecycle and named consumer ownership (agreed 2026-11-29)
+
+- SD is an independent generic hardware component, not a MeshCore-specific service. Explicit `request(consumer)` and `release(consumer)` control lifetime. First successful request powers on and mounts the card; last release unmounts and powers it off. Multiple independent consumers can hold requests concurrently. This refines the earlier single-lifecycle-owner decision for SD only.
+- Track each consumer by a unique name, not merely an anonymous reference count. Duplicate requests and unmatched releases are errors and must not change ownership. Consumers explicitly balance successful requests and releases. Derive the active count from the registry.
+- Filesystem access is separate from lifetime ownership. A consumer-specific scoped Session verifies an outstanding request and serializes access; it does not implicitly request or release the device. Consumers use standard ESP-IDF VFS/POSIX operations and close all file/directory handles before leaving the session.
+- The SD driver owns physical card access, synchronization, mount state, power and hardware error handling. Consumers own file formats, integrity, checksums, backups, recovery and identity validation. No automatic formatting or automatic remount.
+- Prioritize technical reliability over speculative battery optimization. Long-lived requests keep the card mounted and powered, but must not permanently block automatic light sleep. No automatic inactivity timer, SD task or production polling. Optimize access patterns later if necessary, without changing the ownership interface.
+
+## Milestone 3.7 implementation choices and verification
+
+- `hardware/SD`, namespace `hardware::sd`; ALDO1, XL9555 card detection, existing SPI2, GPIO21, FAT at `/sdcard`. Initial SD clock 10 MHz, eight open files, 16 registry slots with case-sensitive names up to 31 bytes. These limits are implementation defaults.
+- Static recursive SD mutex; same-task/same-consumer nested sessions supported; cross-consumer nesting, unregistered access and lifecycle calls inside an active session rejected. Default mutex/gate wait 10 seconds, not a maximum file I/O duration. Registry and lifecycle changes serialized.
+- Preserve Board SPI gate across outermost sessions and mount/unmount. Temporary no-light-sleep lock during bus ownership only; lock order SD mutex → PM lock → Board gate → SDK bus lock. Keep sessions short. Transaction-level arbitration deferred pending validation; radio SPI timing unchanged at 1 MHz with 2 us CS setup/hold.
+- Failed request grants no ownership. Observed card removal invalidates access and further requests until all consumers release. No polling-based hotplug detection; removal between probes may go unnoticed. I2C probe failure is distinguished from confirmed removal. Cleanup and release remain possible after removal. Successful cleanup allows a new explicit request. Failed unmount/power-off latches a terminal fault; no unsafe retry of uncertain SDK resources. See SD.md for detailed error semantics.
+- No SD EventBus events or unconditional initialization; future consumers declare their own component dependency. Temporary verification runs in Main, not separate application tasks.
+- Target build initially failed on signed-to-unsigned narrowing in CardInfo initialization; explicit casts corrected it. User boot logs from 2026-11-29 (ESP-IDF 6.1.1, app 7d9bff4-dirty, compiled 10:41:21) verify successful build, ownership safeguards, nested sessions, file operations, last release, repeated mounting, persistent access, removal cleanup and graceful boot without card. Card capacity 31,914,983,424 bytes; 512-byte sectors. Basic radio coexistence and cleaned-radio receive regression passed; no radio errors reported in supplied logs.
+- Initial hardware verification is sufficient to proceed to RTC. Runtime reinsertion with explicit request, cross-task concurrency, sustained SD writes with radio traffic and disconnected light-sleep/wake remain deferred functional checks. Temporary verification must be removed and reconfigured before production commit. GitHub publication by user only.
+
+## Source delivery convention (agreed 2026-11-29)
+
+Use the current V2 GitHub source as the authoritative baseline. Deliver only new/modified source, build configuration and project documentation in a ZIP preserving repository paths. No INTEGRATION.txt or separate implementation-instruction file; integration instructions belong in chat. The user integrates, compiles, tests and publishes. No assistant GitHub writes without explicit authorization.

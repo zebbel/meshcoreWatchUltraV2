@@ -3,7 +3,7 @@ set(verification_sources)
 set(verification_dependencies)
 if(EXISTS "${verification_source}")
     list(APPEND verification_sources "HardwareVerification.cpp")
-    list(APPEND verification_dependencies EventBus Scheduler SX1262)
+    list(APPEND verification_dependencies EventBus Scheduler SX1262 SD)
 endif()
 
 idf_component_register(
