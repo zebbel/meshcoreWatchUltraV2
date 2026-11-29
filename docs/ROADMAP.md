@@ -1,6 +1,6 @@
 # Development roadmap
 
-**Current milestone:** 4.1 — native upstream MeshCore port and Fix1 verified on target, 28/28 checks passed; final documentation cleanup prepared for user publication. Next: 4.2 task and scheduling architecture discussion. User published TimeService cleanup; V2 baseline `cd43444d3381c363832b5a0556c955c0ff2cf842` inspected. GNSS diagnostics optional.
+**Current milestone:** 4.2 — MeshCore worker, mailbox and deadline infrastructure target-verified (16/16); cleanup prepared, startup regression and publication pending. 4.1 cleanup published by user, verified main baseline `8dc9bebe4beccbcb8399dbdd525b2b641ca2d21c` including both pinned gitlinks. GNSS diagnostics optional.
 **Baseline:** New ESP-IDF project exists in `zebbel/meshcoreWatchUltraV2`, branch `main`. Foundation source verified in GitHub; user confirmed successful target build and watch execution. User supplied a successful ESP-IDF v6.1.1 boot log for V2 with EventBus initialization (64 events, 32 subscriptions) and all five layers. Runtime POWER-key event delivery verified on target; broader concurrency tests pending. On 2026-11-29 the user verified the SD implementation and cleaned radio RX on local firmware based on `7d9bff4-dirty`; SD source and updated documentation verified in GitHub baseline `1fd883c`. RTC read-only target verification subsequently passed on local `1fd883c-dirty`; RTC source and documentation published by user; GitHub baseline `b24cda0` verified. User subsequently updated GitHub with Bluetooth cleanup; main tree `2c3f444664d6fe37cdb364b3d2070e2a25f64b6e` verified as GPS delivery baseline. Cleanup build is not inferred from publication.
 
 ## First major goal — headless MeshCore
@@ -16,9 +16,9 @@ The user prioritizes operational MeshCore before watch-specific hardware. Comple
 | 9 | 3.9 | Bluetooth | Initial target verification passed; user updated GitHub; cleanup build and integration checks not confirmed |
 | 10 | 3.10 | MIA_M10Q | Target UBX stream, 3D fix, UTC and last-release cleanup passed; restart and integration checks open |
 | 11 | 3.11 | TimeService | Timeout and successful opportunistic GNSS sync, RTC write/readback and cleanup passed; final report cleanup published by user; specific report replay regression remains open |
-| 12 | 4 | MeshCore | In progress; 4.1 target verification passed; next 4.2 discussion |
+| 12 | 4 | MeshCore | In progress; 4.1 verified and published; 4.2 target passed (16/16), cleanup regression pending |
 
-Headless exit criteria: send and receive MeshCore messages over LoRa, connect and communicate with the smartphone companion app over BLE, and retain identity, contacts and settings across restarts. Verify radio/storage coexistence, RTC/time integration and relevant regression behavior. Preserve automatic sleep configuration; actual disconnected sleep/wake remains a functional integration check. Pairing procedure, MeshCore storage layout, radio adapter API and task handoff are not yet agreed. No display, touchscreen, Buttons, motion, haptics, NFC or audio implementation is required before this goal. Resume those deferred components after headless MeshCore is operational; agree their exact order later.
+Headless exit criteria: send and receive MeshCore messages over LoRa, connect and communicate with the smartphone companion app over BLE, and retain identity, contacts and settings across restarts. Verify radio/storage coexistence, RTC/time integration and relevant regression behavior. Preserve automatic sleep configuration; actual disconnected sleep/wake remains a functional integration check. Task handoff architecture agreed in 4.2; pairing procedure, storage layout and radio adapter API remain open. No display, touchscreen, Buttons, motion, haptics, NFC or audio implementation is required before this goal. Resume those deferred components after headless MeshCore is operational; agree their exact order later.
 
 Work on one milestone at a time. Agree requirements before implementing that milestone. Keep every completed milestone buildable and test on hardware where appropriate. Update this file with actual results, not expected outcomes.
 
@@ -157,7 +157,7 @@ XL9555 source uploaded (`718c42b`); initial target checks passed. Runtime output
 - [x] Target RX regression of cleaned radio build during milestone 3.7. Received packets with SD mounted and without an SD card; no invalid replies, timeouts or recovery reported in supplied logs. Basic coexistence verified, not simultaneous stress testing.
 - [ ] Verify TX, CAD, recovery, shutdown/reinitialization and disconnected sleep during integration.
 
-The final MeshCore task and adapter are not implemented yet.
+The MeshCore task is introduced in 4.2; radio adapter remains deferred to 4.3.
 
 ## Hardware milestone 3.7 — SD
 
@@ -275,12 +275,12 @@ Implemented D023/D029: RTC restore, periodic correction, UTC validity, monotonic
 
 ## Stage 4 — headless MeshCore implementation milestones
 
-User approved the staged plan and 4.1 architecture decisions. Agree each later milestone separately.
+User approved the staged plan and 4.1/4.2 architecture decisions, including future UI data and message access. Agree each later milestone separately.
 
 | Step | Scope | Acceptance gate | Status |
 |---|---|---|---|
-| 4.1 | Native upstream port | Pinned dependencies, target build, crypto/identity/packet known answers, foundation startup, memory footprint | Target passed (28/28); cleanup prepared |
-| 4.2 | Unpinned MeshCore task and scheduling | Startup barrier, bounded commands, wake/deadline behavior, overflow, cross-task events, stack | Pending |
+| 4.1 | Native upstream port | Pinned dependencies, target build, crypto/identity/packet known answers, foundation startup, memory footprint | Target passed (28/28); cleanup published |
+| 4.2 | Unpinned MeshCore task and scheduling | Startup barrier, bounded commands, wake/deadline behavior, overflow, cross-task events, stack | Target passed (16/16); cleanup regression pending |
 | 4.3 | SX1262 adapter | RX/TX/CAD, airtime, IRQ wake, TX timeout and recovery, restart | Pending |
 | 4.4 | Identity and persistence | Retained key, entropy, settings/contacts/channels, missing/corrupt storage and radio coexistence | Pending |
 | 4.5 | Protocol and messaging | Advertisements, direct/channel messaging, ACK/retries, multi-hop, duplicate handling, clock integration without BLE | Pending |
@@ -288,7 +288,7 @@ User approved the staged plan and 4.1 architecture decisions. Agree each later m
 | 4.7 | Public application API | Owner commands, coherent snapshots, message events and simultaneous consumers | Pending |
 | 4.8 | Headless regression | Sustained radio/BLE/storage, GPS/RTC, task and sleep/wake, fault isolation | Pending |
 
-4.1 verification is the single source-presence manual test. No production peripheral changes or upstream modifications. The reference dependencies and compatibility APIs were inspected; independent fixture values checked in host Python. The user subsequently supplied a successful ESP-IDF target build and runtime log with Fix1; 28/28 checks passed. See [MeshCorePort.md](MeshCorePort.md) and D030.
+4.1 verification was the single source-presence manual test; replaced by 4.2 task verification. No production peripheral changes or upstream modifications. The reference dependencies and compatibility APIs were inspected; independent fixture values checked in host Python. The user subsequently supplied a successful ESP-IDF target build and runtime log with Fix1; 28/28 checks passed. See [MeshCorePort.md](MeshCorePort.md) and D030.
 
 ### 4.1 target test record — 2026-11-29
 
@@ -299,7 +299,34 @@ User approved the staged plan and 4.1 architecture decisions. Agree each later m
 - [x] Runtime 260 ms; internal heap 350783 B before, 348419 B after (2364 B retained); minimum 318752/316388 B; PSRAM 8385304 B unchanged. Retained pool/backend allocations are not a leak measurement.
 - [x] Loaded application segment payload sum 478852 B; full image/production footprint not measured with `idf.py size`.
 - [x] Cleanup consolidates original delivery + Fix1 without source changes, retains one-shot verification and records evidence.
-- [ ] User publication of 4.1 cleanup; verify submodule gitlinks before commit.
+- [x] User published 4.1 cleanup; main `8dc9beb` and exact submodule gitlinks verified.
 - [ ] Secure production entropy, full protocol runtime, repeated crypto/stack measurements, validated untrusted packet handling, network interoperability and remaining headless checks in later milestones.
 
-**4.1 acceptance gate passed.** No additional code changes indicated by this target log. Next 4.2 architecture discussion, not implementation. See [MeshCorePort.md](MeshCorePort.md) and D030.
+**4.1 acceptance gate passed.** No additional code changes indicated by this target log. 4.2 target tests subsequently passed. See [MeshCorePort.md](MeshCorePort.md) and D030.
+
+## 4.2 — MeshCore task and scheduling
+
+- [x] User approved task, mailbox, scheduling, genuine readiness event, future UI access principles and comprehensive architecture rewrite.
+- [x] Static unpinned task, independent readiness/status, bounded value-copy queue and retained notification/monotonic wait infrastructure prepared.
+- [x] Original manual verification replaced with guarded task fixture; no production test commands, no new peripherals, no upstream modifications.
+- [x] ARCHITECTURE.md rewritten to describe actual current design and explicit future contracts.
+- [x] Temporary C++17 host compilation with warnings as errors, both fixture-enabled and fixture-free; threaded stub simulation 16/16 checks in four runs. CMake fixture selection checked for matching/replaced/absent source using a stand-in registration macro. No real RTOS timing, stack or heap measurement claimed; no host test artifacts delivered.
+- [x] ESP-IDF v6.1.1 target build, flash and startup with original fixture (user log below).
+- [x] Observe Startup barrier and distinct worker, real MeshCoreReady event delivered in Main, command rejection before readiness, deterministic queue exhaustion, copied payloads/FIFO, retained and blocked-wait notifications, absolute deadline wake, idle blocking and counters.
+- [x] Record stack/heap measurements and foundation/TimeService startup regression.
+- [x] Cleanup source prepared: remove temporary fixture macro, header, CMake detection, commands, gate, subscriber and instrumentation; retain the production queue and scheduling path. The current manual verification checks only public readiness/error, accepted readiness notification, empty command accounting and stack reserve. Delete the obsolete header locally when applying the ZIP.
+- [x] Cleanup host compilation with warnings as errors, verification-present and verification-free; normal status simulation 5/5 once, verification-free ready with zero command counters, simulated rejected readiness publication 4/5 with the expected single failure while readiness remains true. Stub-only checks, not target results.
+- [ ] Cleanup target build and public status verification (expected 5 checks), then verification-free production startup regression (move the manual source out and reconfigure). Restore the tracked manual source afterward.
+- [ ] User publication after cleanup regression.
+
+### 4.2 target test record — 2026-11-29
+
+User supplied successful ESP-IDF v6.1.1 build/boot (`8dc9beb-dirty`, build 19:06:04, ELF SHA256 prefix `7f38ed293`). Worker creation at 1098 ms; Startup release and verification start at 1108 ms; completion at 2378 ms (1270 ms elapsed). All 16 instrumented checks passed, zero failures:
+
+- Initialization after Startup release; worker entered barrier before release; distinct task identity; command rejected before readiness; genuine MeshCoreReady event dispatched in Main.
+- 16 accepted while gate closed; full queue rejection without overwrite; all accepted processed; FIFO; copied payload ownership; retained pre-wait notification and command wake.
+- Early wake preserves absolute deadline; timeout without another command (within 250 ms test tolerance); idle blocking for 400 ms; at least 4096 B stack headroom; command accounting.
+
+Accepted 18, processed 18, rejected 2 (intentional pre-ready and full queue), pending 0. Minimum free worker stack 15280 B of 16384 B (1104 B observed use); internal heap free 334607 B at completion. Foundation PSRAM, power configuration, EventBus, NVS, Board, AXP2101, XL9555 and valid RTC/TimeService startup observed. No full workload stack claim, precise deadline latency measurement, long-duration idle claim or disconnected light-sleep proof. No source changes indicated by the original target run; cleanup removes the temporary test path and must be recompiled on target. See D031 follow-up and MeshCoreTask.md.
+
+No actual MeshCore engine, radio, BLE or identity activation is part of 4.2. Full upstream deadline integration remains open in 4.5; functional disconnected sleep/IRQ wake in 4.3 and later. See [MeshCoreTask.md](MeshCoreTask.md), ARCHITECTURE and D031.

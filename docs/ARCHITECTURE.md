@@ -1,22 +1,36 @@
 # Firmware architecture
 
-**Project:** meshcoreWatchUltraV2  
-**Repository:** https://github.com/zebbel/meshcoreWatchUltraV2  
-**Reference:** https://github.com/zebbel/meshcoreWatchUltra (read-only reference)  
-**Platform:** LilyGO T-Watch Ultra, ESP32-S3, ESP-IDF v6.1.1  
-**Status:** Stage 4.1 native upstream MeshCore port and Fix1 verified on ESP-IDF v6.1.1 (28/28 target checks). Hardware prerequisites and core TimeService synchronization have initial target verification; remaining integration checks are tracked in ROADMAP.md. Next: Stage 4.2 task and scheduling architecture discussion.
+**Project:** `meshcoreWatchUltraV2` — LilyGO T-Watch Ultra, ESP32-S3, native ESP-IDF v6.1.1  
+**Repository:** [zebbel/meshcoreWatchUltraV2](https://github.com/zebbel/meshcoreWatchUltraV2), `main`  
+**Status:** Core and headless hardware prerequisites implemented, native MeshCore port target-verified; dedicated MeshCore task and scheduling infrastructure target-verified in 4.2 (16/16 checks); cleanup startup regression pending. Radio/protocol/companion integration and watch UI remain future work.
 
-## Principles
+This document describes the current design and its agreed extension boundaries. See [DECISIONS.md](DECISIONS.md) for rationale/history, [ROADMAP.md](ROADMAP.md) for actual verification results and remaining work, and [DEVELOPMENT.md](DEVELOPMENT.md) for development rules. The original `meshcoreWatchUltra` repository is a read-only reference, not the basis for wholesale migration.
 
-Build a new firmware from an empty ESP-IDF project. Reuse proven algorithms and hardware knowledge deliberately; do not patch or automatically import the old architecture. The background firmware must operate independently of the UI. Each layer owns its internal implementation and exposes a public interface. No circular dependencies. EEZ Studio is a visual LVGL designer only; all UI logic is handwritten C++.
+## 1. Principles and layer dependencies
 
-## Target layout
+- Headless MeshCore must work independently of the watch UI and phone. Each component owns its implementation and exposes narrow public interfaces.
+- Single authoritative owner of mutable state. Consumers pull thread-safe copies of current state, send commands to the owner, and receive discrete occurrence notifications through one common EventBus.
+- Native ESP-IDF components; no Arduino framework, RadioLib, or EEZ Flow runtime. Preserve original third-party sources and pin dependency revisions.
+- No circular application dependencies, hidden peripheral initialization or UI access from a background task.
+- Event-driven execution, bounded processing and natural wake sources. Monotonic time for deadlines, UTC for calendar/protocol timestamps.
+
+| Layer | Responsibility | May depend on |
+|---|---|---|
+| Core | Startup, EventBus, Main Scheduler | ESP-IDF only |
+| Hardware | Device communication, physical resources, interrupts, hardware-level state and timing | Core, ESP-IDF |
+| MeshCore | Worker, native upstream port, future protocol state and companion application protocol | Core, Hardware, third-party libraries |
+| Services | TimeService, future GPS policy, position synchronization and notifications | Core, Hardware, MeshCore |
+| WatchUI | Future LVGL screens, rendering, UI state and input/display policy | Core, Hardware, MeshCore, Services |
+
+Dependencies are downward only. Service-to-MeshCore integrations needing a reverse call must use an agreed injected interface rather than a circular dependency. Application-specific dependencies remain to be agreed in the appropriate milestone. The optional manual verification source in the hardware coordinator is a build-only exception: it may use public interfaces of other layers. ESP-IDF requires verification dependencies to be declared during early discovery even when the verification translation unit is absent. Production hardware does not call MeshCore or Services.
+
+## 2. Source organization
+
+Current project structure (implementation files and headers omitted for brevity):
 
 ```text
 meshcoreWatchUltraV2/
-├── main/
-│   ├── main.cpp
-│   └── CMakeLists.txt
+├── main/                          # Layer init/loop entry point
 ├── core/
 │   ├── core/
 │   ├── EventBus/
@@ -24,204 +38,146 @@ meshcoreWatchUltraV2/
 │   └── Scheduler/
 ├── hardware/
 │   ├── hardware/
+│   ├── System/
+│   ├── NVS/
 │   ├── board/
 │   ├── AXP2101/
-│   ├── BHI260AP/
-│   ├── Bluetooth/
-│   ├── Buttons/
-│   ├── CO5300/
-│   ├── CST9217/
-│   ├── DRV2605/
-│   ├── MIA_M10Q/
-│   ├── NFC/
-│   ├── NVS/
-│   ├── PCF85063A/
-│   ├── SD/
+│   ├── XL9555/
 │   ├── SX1262/
-│   ├── System/
-│   └── XL9555/
+│   ├── SD/
+│   ├── PCF85063A/
+│   ├── Bluetooth/
+│   └── MIA_M10Q/
 ├── meshcore/
-│   ├── meshcore/
-│   └── MeshCorePort/
+│   ├── meshcore/                  # Coordinator, MeshCoreTask, CommandQueue
+│   └── MeshCorePort/              # Explicit upstream source list, compat/ and crypto/
 ├── services/
 │   ├── services/
-│   ├── GPSService/
-│   ├── Notifications/
-│   ├── PositionSync/
-│   ├── PowerManagement/
 │   └── TimeService/
 ├── watch_ui/
-│   ├── watch_ui/
-│   ├── designer/
-│   └── generated/
+│   └── watch_ui/                 # Coordinator only
 ├── third_party/
-│   ├── MeshCore/
-│   └── Monocypher/
+│   ├── MeshCore/                  # Git submodule
+│   └── Monocypher/                # Git submodule
 ├── docs/
 ├── CMakeLists.txt
+├── partitions.csv
 └── sdkconfig.defaults
 ```
 
-This is the target organization, not the current repository tree. Create components as needed. NFC is reserved for future support. MeshCore, services and UI internal subdivisions are provisional until their milestones. External libraries belong in `third_party/` or ESP-IDF `managed_components/` when required.
+Root CMake discovers the five layer directories. Each layer has a coordinator component; internal components declare explicit CMake requirements. `MeshCorePort` references selected sources in `third_party/` without editing them. Do not create placeholder components for future peripherals or services.
 
-## Layer responsibilities
+## 3. Application lifecycle
 
-| Layer | Owns | Must not own |
+The sole application entry point is `main/main.cpp`. Initialization runs in Main in the order Core → Hardware → MeshCore → Services → WatchUI. Then Main repeatedly calls their `loop()` functions in Hardware → MeshCore → Services → WatchUI → Core order. Core dispatches EventBus last and performs the Main wait. There is no protocol execution in Main's `meshcore::loop()`.
+
+Core initializes the persistent Startup event group, Main Scheduler and EventBus before any worker is created. The hardware coordinator initializes only System, NVS, board, AXP2101 and XL9555. Consumers initialize other hardware as required; TimeService initializes RTC and restores valid time during Services initialization. The MeshCore coordinator creates its worker during MeshCore initialization, but does not wait for readiness. WatchUI is currently only a coordinator.
+
+On the first `core::loop()` after all layer initialization returns, Core releases Startup permanently and queues `SystemReady`. All workers created before release must wait at the barrier before normal owner-context initialization. Main must not wait on a worker that is blocked on Startup. `SystemReady` is informational; `startup::is_ready()` is authoritative. Optional features handle their own independent availability and faults.
+
+The 4.2 MeshCore worker has independent `off`, `waiting_for_startup`, `initializing`, `ready`, and `fault` states. `meshcore::get_status()` returns a synchronized copy. `ready` currently means worker infrastructure initialized, not a radio-enabled node. On entering ready the worker publishes `events::MeshCoreReady` once; failed event publication is visible in status and does not undo readiness. Main is explicitly woken for status availability. See [MeshCoreTask.md](MeshCoreTask.md) and [STARTUP.md](STARTUP.md).
+
+## 4. Execution model
+
+| Application task | Lifetime / configuration | Owns |
 |---|---|---|
-| Core | Shared infrastructure, EventBus, startup synchronization, Main waiting | Application decisions or device drivers |
-| Hardware | Peripheral communication, hardware state, interrupts, hardware-level timing | UI, MeshCore protocol, application policies |
-| MeshCore | Protocol, routing, messages, contacts, companion protocol | UI, physical bus implementation |
-| Services | GPS acquisition policy, time, position sync, notifications, system power management | Screen navigation or rendering |
-| Watch UI | LVGL, input interpretation, screens, inactivity, display presentation | Background protocol or GPS scheduling |
+| Main (`app_main`) | ESP-IDF main task, no requested affinity in defaults | Layer init/loops, AXP2101 processing, TimeService, EventBus dispatch, Main Scheduler |
+| MeshCore | Permanent; unpinned; static 16 KiB internal stack, priority 5 initially | 4.2 task and mailbox; future MeshCore engine, radio, companion commands, MeshCore data and persistence |
+| GPS | On demand; core 1, 5120-byte stack, priority 4 | MIA_M10Q UART, UBX processing, receiver resources and snapshots |
+| WatchUI | Planned; no task yet | All LVGL operations, rendering, UI state and input interpretation |
 
-Allowed dependencies: all layers may depend on core; MeshCore and services may use hardware public APIs; services may use MeshCore public APIs; UI may use hardware, services and MeshCore public APIs. Lower layers never depend on UI. Cross-layer notifications use the common EventBus.
+The GPS worker's pinning is a narrow hardware exception: UART interrupt allocation and freeing must occur on the same core. Other application tasks remain unpinned by policy. ESP-IDF/NimBLE internal tasks are not additional application tasks. No separate LoRa, companion, storage, verification or watchdog task is introduced. Task priorities and stack sizes are initial values, to be measured with real workload. No hardware callback may invoke LVGL or directly change MeshCore engine state.
 
-## Entry point
+## 5. Communication model
 
-The main file contains only layer initialization and loop calls. Each layer manages its own internal components and tasks. Current entry point:
+### Current state: pull
 
-```cpp
-#include "core.h"
-#include "hardware.h"
-#include "meshcore.h"
-#include "services.h"
-#include "watch_ui.h"
+Cached getters return value copies or fill caller-owned bounded buffers. They do not perform I/O, expose mutable pointers, or wait for an owner command. A driver operation explicitly documented as a physical probe (e.g. SD detect) is not a cached getter. Short synchronized memory copies may use a critical section; no SPI/I2C, filesystem, EventBus callbacks or LVGL while holding the state lock.
 
-extern "C" void app_main(){
-    core::init();
-    hardware::init();
-    meshcore::init();
-    services::init();
-    watch_ui::init();
+**Agreed future MeshCore data contract:** WatchUI and Services access authoritative node identity (public fields only), contacts, channels, configuration, statistics, recently heard nodes, messages and delivery state via thread-safe public getters. Companion and UI do not have separate authoritative contact/channel/settings databases. Use indexed or stable-key access and bounded pages for collections; collection revision counters allow a reader to detect changes across reads and retry without holding a lock across rendering. Expose sanitized application records, not upstream pointers, private identity keys or unrelated secrets. Concrete types, limits and memory ownership are deferred to the relevant integration milestones.
 
-    while(true){
-        hardware::loop();
-        meshcore::loop();
-        services::loop();
-        watch_ui::loop();
-        core::loop();
-    }
-}
-```
+### Commands: request owner actions
 
-Initialization order is agreed. Core dispatches last and owns the idle wait through Scheduler. The existing Main entry point is unchanged; driver-specific deadlines and worker handoff are refined during integration. Error handling belongs inside the layers and shared startup mechanism, not in application-specific branches in main.
+Actions modifying MeshCore state execute in the MeshCore task, whether requested by Main, Services, UI or the BLE companion. The 4.2 private mailbox uses a fixed 16-entry typed value-copy FIFO and drains at most four commands per pass. Submission is nonblocking, reports invalid state or queue full, and signals the owner only after successful enqueue. Acceptance means queued, not executed or delivered. The queue/state lock protects only bounded memory operations. There are no production command opcodes in 4.2; later milestones add real command types and public wrappers. Large future payloads require explicit ownership and lifetime, not temporary pointers. Command execution results and persistent-write failure policy will be defined with the actual commands.
 
-## Hardware
+### Events: discrete occurrences
 
-Each physical peripheral has its own ESP-IDF component with source, public headers and CMakeLists.txt. `hardware/hardware` initializes only essential infrastructure and processes Main-owned work. Optional peripherals are initialized and shut down by their designated consuming component. Shared buses and pins belong to `board`. NVS replaces the old Storage component name (`NVS.cpp`, `NVS.h`, `hardware::nvs`); SD remains a distinct filesystem and card-power component.
+All layers share the fixed-size typed [EventBus](EVENTBUS.md). Its current limits are 64 queued events, 32 subscriptions, 16 dispatches per Main pass and a maximum 32-byte event object. Events are trivially copyable value payloads. Task-context producers enqueue, then signal Main. ISR code only signals the relevant task. Subscriptions are owned by Main; callbacks execute there, are bounded, and must not mutate registries during dispatch. A callback needing UI work notifies WatchUI rather than invoking LVGL. Check rejected publications and define producer-specific recovery. Initial/current state remains queryable; do not broadcast every state sample.
 
-| Component | Responsibility | Main-task polling proposal |
-|---|---|---|
-| System | ESP32 system primitives | No |
-| NVS | Internal flash key/value storage | No |
-| board | Shared buses and pin definitions | No |
-| AXP2101 | PMU, charging, battery and PMU IRQ | Yes |
-| XL9555 | GPIO expander | No |
-| Buttons | BOOT debounce and POWER event abstraction | Yes |
-| PCF85063A | RTC | No |
-| SD | SD filesystem and power control | No |
-| SX1262 | LoRa hardware | MeshCore task owns radio processing |
-| Bluetooth | BLE transport | ESP-IDF tasks; MeshCore consumes companion data |
-| MIA_M10Q | GPS UART and receiver state | GPS task, not main task |
-| BHI260AP | Motion, steps, gestures | Yes |
-| DRV2605 | Haptic playback | Yes |
-| CST9217 | Touch IRQ and samples | Yes |
-| CO5300 | AMOLED commands, DMA and pixel transfers | No |
-| NFC | Future NFC peripheral | TBD |
+Future message delivery: store the complete incoming message before publishing `MessageReceived{message_id}`. EventBus transports the ID, not text or a mutable pointer. Interested consumers pull an immutable message copy using its identifier. Phone delivery, WatchUI display, notification handling and future persistence must be independent: one consumer retrieving a message must not consume it for the others. Provide a revision/cursor or equivalent query mechanism for recovering from lost notification events. Retention must cover asynchronous retrieval; define stable IDs, eviction/overflow reporting, bounded capacity and any durable history in 4.5/4.7 before implementing them. The upstream companion offline queue must not be the sole application message repository. No actual message repository or message getter exists in 4.2. Collection revisions and optional compact change notifications for contacts/channels/config are agreed principles; no speculative events beyond the genuine `MeshCoreReady` are added now.
 
-Proposed main hardware loop calls AXP2101, Buttons, BHI260AP, CST9217 and DRV2605 processing. GPS polling is deliberately excluded because the later agreed task model assigns it to the GPS task. PMU IRQ ownership must be singular; Buttons consumes decoded POWER events rather than independently clearing PMU status. Hardware loops are bounded, event-driven and UI-independent. Application-level GPS scheduling and screen timeout decisions do not belong in hardware.
+## 6. Scheduling and synchronization
 
-## Startup
+All deadlines use the monotonic `scheduler::now_us()` (`esp_timer_get_time`). UTC changes cannot move them. Main alone submits absolute deadlines to the Main Scheduler on every pass; a retained binary semaphore combines task/ISR wake signals and earliest-deadline waiting. Work that remains immediately due gets a one-tick fairness delay. No fixed Main polling fallback. See [SCHEDULER.md](SCHEDULER.md).
 
-Layer order: Core → Hardware → MeshCore → Services → WatchUI → runtime.
+MeshCore has a separate owner loop and wait: drain bounded commands, execute bounded owner work, evaluate deadlines, check remaining work, then wait using the default FreeRTOS task notification index. Producers enqueue before notifying; the signal is retained across the check-to-wait race and coalescing is safe because the mailbox/status remains authoritative. If commands remain, yield for one tick and continue. Absolute 64-bit deadlines convert to finite ticks with ceiling and saturation, reserving `portMAX_DELAY` for indefinite waits. Re-evaluate the absolute deadline after every wake; unrelated notifications never postpone it. The worker does not use Main's wait/deadline API. No periodic fallback or permanent PM guard is introduced. `meshcore::loop()` stays empty.
 
-The only unconditional hardware initialization calls are System, NVS, board, AXP2101, XL9555. The agreed prerequisite development order was SX1262, SD, PCF85063A, Bluetooth, MIA_M10Q and TimeService, followed by MeshCore integration. This is a delivery priority, not a boot order. All other peripherals are on demand. Buttons, motion, haptics, touch, display, NFC and audio remain deferred until headless MeshCore works.
+Future: SX1262 DIO1 already supports owner-task notifications; check asserted level before waiting and retain TX deadline. BLE wake callbacks will notify the same owner without invoking the engine. Reserve the default notification slot for the worker wake mechanism; other adapters may not consume it. Upstream MeshCore's `MillisecondClock` must derive wrapping 32-bit milliseconds from the monotonic clock. Upstream Dispatcher contains private TX/CAD/calibration and delayed packet deadlines; companion code adds ACK and deferred writes. `hasPendingWork()` is not a complete deadline interface. A bounded protocol polling cadence or a deliberate upstream deadline API decision remains open for 4.5. No claim of full event-driven protocol timing until that decision and tests.
 
-Dedicated tasks are created by their owning layers and wait at a core-managed startup barrier (static FreeRTOS EventGroup in `core/Startup`). Release only when initialization has completed and critical dependencies are ready. Failed optional components remain disabled and do not enter their normal loops. Subscriptions may be registered during startup; current-state getters must be available so consumers need not rely on early events. Task-owned initialization must not deadlock waiting on the same barrier; worker-specific readiness handshakes remain to be designed when tasks are introduced. Core releases the persistent ready bit on the first `core::loop()` after all layer init calls return. Until then, layer loops must be safe before release (currently empty; future coordinators must skip normal work while `startup::is_ready()` is false). Critical init failures must not return normally; optional failures disable their feature. See [STARTUP.md](STARTUP.md).
+## 7. Hardware architecture
 
-Critical failures: core/EventBus, System power configuration, board, NVS, AXP2101, XL9555. Stop normal startup safely. Optional failures: SD (disable dependent storage functions), radio (disable radio communication), BLE (disable companion), RTC (alternative time sources), GPS, motion, haptics, touch, display or NFC (disable affected capability). A missing display must not stop background operation. Exact failure/recovery behavior will be validated per component.
-
-## Execution and ownership
-
-Four application tasks are the target architecture; ESP-IDF internal tasks are separate. The headless milestone introduces MeshCore alongside Main; MIA_M10Q already uses an on-demand receiver worker, and WatchUI remains deferred. Do not create placeholder tasks.
-
-| Task | Ownership |
+| Component | Current responsibility / owner |
 |---|---|
-| Main (`app_main`) | Layer loops, hardware polling except task-owned devices, EventBus dispatch, background services, system power coordination |
-| MeshCore | Protocol state, LoRa operations, companion protocol |
-| GPS | Receiver runtime access, UART, acquisition timing and retries |
-| WatchUI | All LVGL operations, rendering, UI state, input interpretation and display policy |
+| System | ESP-IDF system/PM setup, DFS, automatic light sleep and USB protection |
+| NVS | Internal flash namespace/handle API, explicit commits |
+| board | Pin assignments, I2C0, SPI2, shared SPI gate, global GPIO ISR service |
+| AXP2101 | PMU registers, rails, cached battery, charger/POWER IRQ processing in Main |
+| XL9555 | Named expander functions, antenna select, SD detect, safe display/haptic defaults |
+| SX1262 | Single-owner driver, continuous RX, async TX and bounded CAD; MeshCore task will own lifecycle in 4.3; currently inactive unless requested |
+| SD | Named request/release, on-demand mount/power, exclusive filesystem sessions |
+| PCF85063A | RTC read/write and calendar validity; TimeService controls clock policy |
+| Bluetooth | Shared native NimBLE stack, named consumer lifecycle, bounded per-transport binary queues |
+| MIA_M10Q | On-demand GPS worker, UBX configuration/NAV-PVT, coherent position and UTC snapshots |
 
-No manual CPU pinning for application tasks as a general policy. The existing on-demand GPS worker is the documented narrow UART interrupt allocation/free exception (D028). Use unpinned task creation for MeshCore and configure the ESP-IDF main task affinity appropriately where supported. Priorities, stacks and exact scheduling are open. Dedicated tasks block on events/deadlines rather than spin. Layer loops must not duplicate task-owned work. Cross-task commands use thread-safe public interfaces or owner queues; shared SPI and I2C access is synchronized. No LVGL calls from another task or ISR. Hardware ISR work is limited to safe notification/capture.
+Optional drivers control their own resources, bus registration, interrupts and wake sources; consumers control when the driver is needed. Failure rolls back acquired resources where possible and reports cleanup errors. Reinitialize only after safe shutdown; no generic resource manager. Unused optional peripherals remain off.
 
-## Data ownership and pull-based state access
+Board owns I2C0 and SPI2; drivers never reinitialize them. I2C device-local compound operations are protected where necessary; ESP-IDF serializes bus transactions. SX1262, SD and future NFC share SPI2; use the nonrecursive Board SPI gate before native bus acquisition for compound operations. Never call another SPI peripheral or wait on another task during an SD session. Board installs the non-IRAM GPIO ISR service exactly once; drivers add/remove their own handlers and configure natural wake sources. The future display has a dedicated QSPI bus. AXP2101 is sole PMU IRQ owner; future Buttons consumes the decoded short POWER event, not PMU registers.
 
-**Data is pulled; discrete occurrences requiring asynchronous notification are published.** Each component owns its current state and exposes public, thread-safe getters or coherent snapshots. Consumers choose when to read them. Cached getters must not initiate fresh peripheral bus transactions; the owner determines acquisition cadence, validity and freshness. Return snapshots by value rather than exposing mutable internal storage. Do not duplicate authoritative state across consumers. A UI may cache its last rendered values to avoid unnecessary redraws.
+Bluetooth supports up to two independently registered named transports, one BLE connection, shared configuration, secure pairing/bonding and per-consumer service/RX/TX UUIDs. Each transport has bounded RX/TX frame queues (12 entries, up to 258 bytes per frame); task-safe `receive`, `can_send`, `send`, status getters and nonblocking wake callbacks. Stack and advertising are started on demand; authenticated/encrypted connection and subscription readiness govern transfer. Send acceptance is not peer delivery. Final consumer release stops the stack. Companion protocol/pairing UI and exact frame compatibility are still open. See [Bluetooth.md](Bluetooth.md).
 
-Examples of pulled data: battery percentage and voltage, charging status, GPS position and satellite count, time, heading and Bluetooth connection status. Examples of discrete notifications: button press/release, charger connection/disconnection when a reaction is required, wrist gesture, incoming MeshCore message and pairing request. Touch movement and GPS fix transitions are evaluated when their consumers are implemented. A transition event is justified only by a real notification requirement; it is not a substitute for querying current state. Commands continue to use public APIs and owner-task handoff where needed.
+GNSS has up to eight named consumers; first request powers the receiver, sets UART1 38400 baud, configures UBX NAV-PVT and acquires the required light-sleep guard. The worker publishes cached position and resolved UTC independently, with availability/currentness and age checks. Final release stops UART, powers down and releases the guard, preserving the backup rail; cleanup failure may retain ownership for retry. This is hardware acquisition, not service policy. See [MIA_M10Q.md](MIA_M10Q.md). Other driver-specific contracts are in their component docs.
 
-For example, the future AXP2101 component may expose `get_battery_state()` returning a coherent snapshot of percentage, voltage, charging and charger presence. The exact fields, freshness and synchronization mechanism will be agreed during hardware integration. WatchUI pulls the snapshot when needed, including on wake, without requiring battery change events.
+## 8. MeshCore architecture
 
-`BatteryChanged` has been removed from both event definitions and the central variant by the user; verified in GitHub. No EventBus engine changes are required for this policy. Introduce event types only when actual producers and consumers need them.
+`meshcore/MeshCorePort` is an explicit native build of the portable upstream MeshCore engine, packet/identity/utility code and packet manager. Git submodules remain unmodified:
 
-## Shared EventBus
+| Dependency | Pinned revision |
+|---|---|
+| MeshCore | `75b04ef06def54b348400cb1b138afb6749ffd4f` |
+| Monocypher | `0d85f98c9d9b0227e42cf795cb527dff372b40a4` |
 
-One bus for every component and layer. Suggested component layout: `core/EventBus/include/EventBus.h`, `Events.h`, and grouped `events/HardwareEvents.h`, `MeshCoreEvents.h`, `ServiceEvents.h`, `UIEvents.h`, `SystemEvents.h`. Event definitions are centrally accessible, strongly typed and free of layer-specific implementation dependencies.
+Compatibility headers adapt AES-128, SHA-256 and HMAC to ESP-IDF PSA Crypto. Bundled upstream Ed25519 performs generation, signing and shared-secret calculation; Monocypher verifies signatures. Preserve wire format and private-key representation. Minimal `Stream` compatibility is scoped to the port. Unexpected backend failures abort rather than returning incorrect crypto results; secure entropy and production recovery remain to be agreed. Upstream header paths are SYSTEM PUBLIC for consumer warning isolation; application warnings remain enabled. Do not use the broken upstream signature verification alternative. See [MeshCorePort.md](MeshCorePort.md).
 
-Conceptual API: `events::init()`, `events::loop()`, `events::publish(payload)`, `events::subscribe<Event>(handler)`, `events::unsubscribe(...)`. See EVENTBUS.md for the implemented API. Example: `events::publish(ButtonPressed{ButtonId::boot});`.
+The `meshcore` layer owns the worker and application boundary, separate from upstream compatibility. No real engine object, radio adapter, permanent identity, companion transport or MeshCore database is active in 4.2. Future adapter responsibilities are radio/CAD/airtime/timeout handling, monotonic clock and injected UTC, RNG and platform operations, persistent data and companion protocol. Validate untrusted packet lengths before upstream APIs that assume sufficient buffers. Actual routing, messaging, radio settings, identity/storage schema and full protocol scheduling will be agreed separately. The official companion wire protocol is an external interface, not the internal UI API.
 
-- Asynchronous, thread-safe delivery; multiple subscribers see the same event.
-- Fixed-size queues, no heap allocation during normal event processing; explicit overflow reporting and recovery.
-- FIFO ordering for accepted events within the defined queue semantics. No silent loss of critical transitions.
-- Main task dispatches events; subscriber work is bounded and nonblocking. Hand off UI/MeshCore/GPS work to the owning task rather than executing it in the dispatcher.
-- High-rate touch moves may be coalesced or buffered, preserving press/release ordering and recovery. Initial capacity is 64 events, with 32 subscriptions and a maximum of 16 dispatches per pass; producer-specific recovery remains open.
-- Events report discrete occurrences requiring notification. Routine state changes are not broadcast. Commands and current-state queries use public APIs and thread-safe snapshots.
-- One publisher/owner per event definition. No raw transient pointers in asynchronous payloads. Large data ownership and lifetime rules to be defined before use.
+## 9. Background services
 
-## Power and UI
+TimeService is Main-owned and exclusively writes native system UTC and PCF85063A. Restore valid RTC at startup; if invalid, request GPS after Startup release. Runtime reads use the native system clock and a validity/status snapshot. Compare RTC/system every 15 minutes; correct system if absolute difference exceeds two seconds, without routinely rewriting RTC. Accepted external UTC updates both clocks; if RTC write fails, preserve valid system time and avoid stale RTC restoration until repaired. Phone time is submitted via the task-safe mailbox only by an authorized caller; queued does not mean applied.
 
-System configures 80–160 MHz dynamic CPU frequency scaling and automatic light sleep during hardware initialization, before other hardware components. ESP-IDF tickless idle and USB Serial/JTAG connection protection are required. No manual sleep calls, artificial wake mechanism, fixed polling, or power measurements are required. Each peripheral must establish its natural wake sources and acquire/release necessary PM locks as it is integrated; a normal interrupt alone is not sufficient to wake from light sleep. USB host connection prevents automatic light sleep during development. Actual disconnected sleep/wake remains to be verified with real peripherals. Keep GPS/BLE/radio and display activity guards consistent with actual resource ownership. The PowerManagement service is deferred until application policy is needed. The UI controls display inactivity and navigation; hardware controls panel commands. Preserve validated hidden redraw before revealing the panel when UI is implemented. No EEZ Flow engine, native Flow variable bridge or Flow runtime dependency. Designer and generated code stay separate from handwritten C++; do not manually edit generated code.
+GPS time sync uses a 23-hour interval after success/valid RTC boot, one-hour retry after failure, initial 60-second acquisition doubling up to 300 seconds with valid system time or 900 seconds when invalid. Accept fresh resolved UTC with confirmation when available and the agreed accuracy threshold, independently of position; opportunistic synchronization can use an already active receiver once per generation under TimeService policy. Success resets retry interval. Release only the service's own GPS request; retry cleanup if needed. No persistent synchronization history, dedicated TimeService task, timezone policy or fixed polling. See [TimeService.md](TimeService.md) for exact status and timing contract. Actual phone/clock adapter integration is deferred.
 
-## Implementation status — EventBus 2.1
+Future services: application GPS acquisition and position synchronization, message notifications, and power/application policies as necessary. They use public interfaces and do not duplicate peripheral ownership, protocol state or UI state.
 
-See [EVENTBUS.md](EVENTBUS.md) for the initial implementation contract and verification notes. The existing Main loop order remains unchanged; Core dispatches last and uses Scheduler. Startup release, periodic deadlines and POWER-key event delivery have been verified; worker synchronization and disconnected sleep remain pending. Owner-task handoff remains future component work.
+## 10. Persistent storage
 
-## Main-task scheduler — milestone 2.3
+Current flash partition table: 64 KiB NVS, 4 KiB PHY, 15.75 MiB factory application and 128 KiB coredump on 16 MiB flash; no OTA. 8 MiB PSRAM is enabled; internal memory reservation supports DMA/internal allocations. NVS owns the generic adapter, callers own namespaces/formats, commit checked mutations, close handles and never automatically erase the partition. No raw unstable-layout structures for durable records.
 
-`core/Scheduler` owns a static FreeRTOS binary semaphore. Core initializes it before EventBus. Accepted publications signal it outside the queue lock. The signal is retained until Main consumes it, so a publication between the queue check and wait cannot strand accepted work. Main waits for the earliest absolute monotonic deadline submitted during the current pass, or an explicit wake; without either, it blocks indefinitely. Main-owned components retain their own deadlines and resubmit them on every pass using `scheduler::request_deadline()`. There is no fixed polling fallback. Pending events or already due deadlines retain a one-tick fairness delay. Wake requests are coalesced, not counted; the queue remains the source of truth. No new application task or ISR publication API is introduced. Scheduler also supports ISR wake notification through wake_from_isr(), not ISR event publication. Worker tasks signal Main through `scheduler::wake()` after updating synchronized state; they do not submit Main deadlines. Driver timing, hardware IRQ wakeup, worker mailboxes and light-sleep behavior remain integration work. See [SCHEDULER.md](SCHEDULER.md).
+SD mounts `/sdcard` only with named requests. Each successful request requires a matching release. Files/directories are opened and closed inside an exclusive `hardware::sd::Session`; standard VFS access, no automatic formatting or remount. Detect physical removal and report unavailable; final cleanup releases power. See [NVS.md](NVS.md) and [SD.md](SD.md).
 
-## NVS — milestone 3.2
+MeshCore persistent identity, contacts, channels, settings and future history schemas are not implemented. Identity must not silently change because SD is absent or storage is corrupt. Actual allocation between NVS and SD, recovery/atomic writes, limits and security are decisions for 4.4. No private keys or sensitive values in logs or source control.
 
-`hardware/NVS` initializes the default NVS namespace partition (64 KiB in the custom table) after System. It owns the ESP-IDF NVS adapter, not settings schemas, defaults or application policy. Critical initialization failure aborts; no automatic partition erase. Callers own handles, check errors, commit mutations explicitly and close handles. No polling, deadlines, events, wake sources or permanent sleep locks. See [NVS.md](NVS.md).
+## 11. Power management
 
-## Board — milestone 3.3
+System configures 80–160 MHz DFS, ESP-IDF tickless idle and automatic light sleep, with USB Serial/JTAG connection protection. USB connection prevents automatic light sleep during development; eligibility is not proof of actual sleep. Main and MeshCore block when idle, permitting the RTOS to idle. Drivers manage their own necessary PM locks and physical wake sources, not a blanket application lock. PMU GPIO7 is active-low natural wake, SX1262 DIO1 supports wake on high, GNSS UART worker holds a no-light-sleep guard only while needed. BLE uses its validated modem-sleep configuration with main XTAL retained during light sleep. Preserve the existing power configuration and evaluate actual disconnected behavior and radio/BLE/GPS coexistence in integration. No current measurement requirement or artificial wake timer. Future UI owns display inactivity, not global system sleep.
 
-`hardware/board` owns physical ESP32-S3 pin assignments, XL9555 board wiring indices, I2C0 and SPI2 initialization, and shared SPI operation exclusion. Drivers own their I2C addresses, device registration and individual transactions. Display QSPI remains dedicated to CO5300. SPI manual CS lines for LoRa/NFC are initially high; SD CS stays released with pull-up for SDSPI. No global I2C mutex is added; use ESP-IDF transaction synchronization and protect driver-specific multi-operation sequences if needed. Board installs the shared non-IRAM GPIO ISR service once during initialization. Drivers register and remove only their own handlers and configure their own wake sources. Never uninstall the shared service during normal operation. Board adds no wake source, polling, task or persistent PM lock. See [BOARD.md](BOARD.md).
+## 12. Failure handling and verification boundary
 
-The active custom partition table has 64 KiB NVS, 4 KiB PHY, 15.75 MiB factory app and 128 KiB coredump; no OTA. Target boot confirms 8 MiB quad PSRAM at 80 MHz and successful memory test. Coredump functionality is not yet verified.
+Critical foundation initialization failure (Core/EventBus, System, NVS, board, AXP2101, XL9555) prevents normal startup. Optional failures disable their feature, report explicit state and preserve unrelated functionality: MeshCore task creation, radio, SD, BLE, RTC, GNSS and future UI/peripherals. Storage and radio recovery specifics remain driver/consumer contracts. Do not hide queue overflow, silently replace identity, erase storage or suppress SDK assertions to recover.
 
-## AXP2101 integration — milestone 3.4
+The retained `hardware/hardware/HardwareVerification.cpp` is a single manual test invoked from Main after Startup release. It is compiled automatically when present. The 4.2 cleanup retains only a bounded, public-status startup check; the worker no longer contains any test commands, gate, instrumentation or special CMake selection. The check relies on the genuine readiness wake and a single absolute timeout, then becomes inert. No extra test task, permanent simulated events or persistent test data. Remove/move the verification source locally and reconfigure for production; retain it in GitHub. Results and open regressions belong in ROADMAP, not this architecture document. See [DEVELOPMENT.md](DEVELOPMENT.md).
 
-See [AXP2101.md](AXP2101.md). AXP2101 owns PMU registers, peripheral rail control, battery snapshots and IRQ acknowledgement. Main polls only due battery samples and asserted/retry IRQs. GPIO7 is a natural active-low sleep wake source. Scheduler provides non-IRAM ISR wake support. Hardware loop guards Startup readiness. Buttons will consume PowerKeyShortPressed; no synthetic press/release pair. Charger notifications are observed state transitions; cached getters remain authoritative. Other IRQ enable bits are masked; charger settings and CPU supply preserved. Target startup, battery snapshots, rail readback, periodic deadlines and short POWER-key event verified; charger transitions, rail switching and disconnected sleep remain pending.
+## 13. Future architecture and headless exit criteria
 
-## XL9555 — milestone 3.5
+Complete Stage 4 before watch-specific UI hardware: radio adapter, secure persistent identity/storage, protocol and messaging, BLE companion, public application data APIs, then full headless integration/regression. Headless exit requires LoRa send/receive, smartphone companion communication, identity/settings/contact retention across restarts, cross-task responsiveness, storage/radio coexistence and functional sleep/wake. See ROADMAP for milestone order and test gates.
 
-The expander exposes only named board functions: haptic enable, display enable, touch reset, LoRa antenna selection and SD detect. Raw GPIO/register operations are private. Startup disables haptic and display outputs and configures SD detect as input; all other pins are preserved. A static device mutex protects compound operations; no loop, events, task or wake source. SD detection is an on-demand physical read, not a cached getter. See [XL9555.md](XL9555.md).
-
-## Headless MeshCore milestone
-
-The first major deliverable is a working radio/companion device without watch UI. SX1262 uses Board SPI2, AXP2101 radio power and XL9555 antenna selection; SD shares SPI2; PCF85063A uses I2C0; Bluetooth supplies companion connectivity. NVS and SD provide persistence according to the future MeshCore storage design. MeshCore owns protocol state and radio runtime in its unpinned task. Exact radio IRQ handoff, BLE pairing, storage and clock interfaces remain to be agreed. Existing layer ownership and failure policy are preserved. See [ROADMAP.md](ROADMAP.md) for the delivery sequence.
-
-## On-demand peripheral lifecycle (agreed)
-
-The hardware layer provides functionality; the consuming component controls its lifecycle. The driver owns power, bus registration, interrupts, wake sources and hardware cleanup. The consumer calls error-returning init and shutdown, and handles optional failures. Unused peripherals remain inactive; failed initialization rolls back acquired resources, with cleanup errors reported. Reinitialization is supported after successful shutdown. Multiple consumers must agree on one lifecycle owner before sharing a device. Do not introduce a generic resource manager prematurely.
-
-SX1262 belongs to the MeshCore task, including initialization and shutdown. Main owns it only in temporary verification. The driver exposes atomic availability/state and owner-only radio operations; no radio task, EventBus packet copies or radio mutex. DIO1 notifies the owner (or a supplied ISR-safe wake callback for verification); check the asserted level before sleeping and retain the TX deadline. See [SX1262.md](SX1262.md).
-
-## Native MeshCore port — milestone 4.1 (D030)
-
-The MeshCore layer now contains the ESP-IDF `meshcore/MeshCorePort` component. It compiles an explicit source list from the unmodified MeshCore and Monocypher Git submodules pinned at the approved revisions (see [MeshCorePort.md](MeshCorePort.md)). The portable protocol core is linked through the layer coordinator; no runtime engine instance or dedicated MeshCore task is introduced yet. No Arduino framework, RadioLib, companion implementation or additional peripheral activation is part of 4.1.
-
-Native compatibility headers adapt AES-128, SHA-256 and HMAC to ESP-IDF PSA Crypto. Retain bundled upstream Ed25519 for key generation, signing and shared-secret calculation; use Monocypher for signature verification. Preserve protocol wire bytes and private-key representation. Minimal Stream compatibility is scoped to the port. Unexpected backend failures abort rather than returning invalid crypto output; production recovery and secure entropy policy remain open.
-
-Fix1 marks the upstream public header path SYSTEM PUBLIC and keeps the C++ reorder-warning exception local to MeshCorePort. Do not modify upstream headers or disable application warnings. The source-presence manual verification may depend on the port; the production hardware layer does not depend on MeshCore. The one-shot test passed 28/28 target checks, including independent known-answer vectors, packet serialization and pool scheduling. This verifies the tested primitives, not full protocol execution or network interoperability. See [MeshCorePort.md](MeshCorePort.md) and [ROADMAP.md](ROADMAP.md) for results, limits and the staged 4.2–4.8 plan.
+Deferred hardware: Buttons, BHI260AP motion, CO5300 display, CST9217 touch, DRV2605 haptics, NFC/audio as agreed later. Deferred WatchUI: dedicated owner task, LVGL, EEZ Studio used solely for generated visual screens, handwritten C++ UI logic, navigation, pairing/settings/notifications, display inactivity and safe hidden redraw before reveal. Designer/generated files remain separate; no manual edits to generated code or EEZ Flow runtime. UI will use the MeshCore getters, commands and event-to-task handoff defined above. Failure or absence of display must not stop background operation.

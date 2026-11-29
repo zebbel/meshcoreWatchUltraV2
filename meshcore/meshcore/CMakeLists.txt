@@ -1,5 +1,6 @@
 idf_component_register(
-    SRCS "meshcore.cpp"
+    SRCS "meshcore.cpp" "MeshCoreTask.cpp"
     INCLUDE_DIRS "include"
-    PRIV_REQUIRES log MeshCorePort
+    REQUIRES esp_common
+    PRIV_REQUIRES log MeshCorePort Startup Scheduler EventBus freertos
 )
