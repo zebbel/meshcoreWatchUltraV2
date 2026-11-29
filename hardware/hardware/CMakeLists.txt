@@ -16,6 +16,7 @@ idf_component_register(
         AXP2101
         XL9555
         Startup
+        Bluetooth
         log
         ${verification_dependencies}
 )

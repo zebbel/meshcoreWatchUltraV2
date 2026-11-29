@@ -1,7 +1,7 @@
 # Development roadmap
 
-**Current milestone:** 3.9 — Bluetooth (next; requirements discussion pending).
-**Baseline:** New ESP-IDF project exists in `zebbel/meshcoreWatchUltraV2`, branch `main`. Foundation source verified in GitHub; user confirmed successful target build and watch execution. User supplied a successful ESP-IDF v6.1.1 boot log for V2 with EventBus initialization (64 events, 32 subscriptions) and all five layers. Runtime POWER-key event delivery verified on target; broader concurrency tests pending. On 2026-11-29 the user verified the SD implementation and cleaned radio RX on local firmware based on `7d9bff4-dirty`; SD source and updated documentation verified in GitHub baseline `1fd883c`. RTC read-only target verification subsequently passed on local `1fd883c-dirty`; RTC publication pending confirmation.
+**Current milestone:** 3.9 — Bluetooth production cleanup prepared; initial target verification passed, remaining checks deferred to integration. Next planned milestone: 3.10 — GPS.
+**Baseline:** New ESP-IDF project exists in `zebbel/meshcoreWatchUltraV2`, branch `main`. Foundation source verified in GitHub; user confirmed successful target build and watch execution. User supplied a successful ESP-IDF v6.1.1 boot log for V2 with EventBus initialization (64 events, 32 subscriptions) and all five layers. Runtime POWER-key event delivery verified on target; broader concurrency tests pending. On 2026-11-29 the user verified the SD implementation and cleaned radio RX on local firmware based on `7d9bff4-dirty`; SD source and updated documentation verified in GitHub baseline `1fd883c`. RTC read-only target verification subsequently passed on local `1fd883c-dirty`; RTC source and documentation published by user; GitHub baseline `b24cda0` verified.
 
 ## First major goal — headless MeshCore
 
@@ -13,10 +13,12 @@ The user prioritizes operational MeshCore before watch-specific hardware. Comple
 | 6 | 3.6 | SX1262 | Cleaned 1 MHz RX build regression passed; TX/CAD and other integration checks deferred |
 | 7 | 3.7 | SD | Initial target verification passed; remaining integration checks deferred |
 | 8 | 3.8 | PCF85063A | Initial read-only target verification passed; write tests deferred |
-| 9 | 3.9 | Bluetooth | Next — requirements discussion |
-| 10 | 4 | MeshCore | Pending |
+| 9 | 3.9 | Bluetooth | Initial target verification passed; production cleanup build pending; integration checks deferred |
+| 10 | 3.10 | GPS | Pending |
+| 11 | 3.11 | TimeService | Pending |
+| 12 | 4 | MeshCore | Pending |
 
-Headless exit criteria: send and receive MeshCore messages over LoRa, connect and communicate with the smartphone companion app over BLE, and retain identity, contacts and settings across restarts. Verify radio/storage coexistence, RTC/time integration and relevant regression behavior. Preserve automatic sleep configuration; actual disconnected sleep/wake remains a functional integration check. Pairing procedure, MeshCore storage layout, radio adapter API and task handoff are not yet agreed. No display, touchscreen, Buttons, GPS, motion, haptics, NFC or audio implementation is required before this goal. Resume those deferred components after headless MeshCore is operational; agree their exact order later.
+Headless exit criteria: send and receive MeshCore messages over LoRa, connect and communicate with the smartphone companion app over BLE, and retain identity, contacts and settings across restarts. Verify radio/storage coexistence, RTC/time integration and relevant regression behavior. Preserve automatic sleep configuration; actual disconnected sleep/wake remains a functional integration check. Pairing procedure, MeshCore storage layout, radio adapter API and task handoff are not yet agreed. No display, touchscreen, Buttons, motion, haptics, NFC or audio implementation is required before this goal. Resume those deferred components after headless MeshCore is operational; agree their exact order later.
 
 Work on one milestone at a time. Agree requirements before implementing that milestone. Keep every completed milestone buildable and test on hardware where appropriate. Update this file with actual results, not expected outcomes.
 
@@ -26,7 +28,7 @@ Work on one milestone at a time. Agree requirements before implementing that mil
 | 2. Core | In progress | Typed EventBus, bounded queues, startup barrier, dispatch and idle behavior | Fan-out, ordering, overflow, cross-task publication and startup tests; no busy-spin |
 | 3. Hardware | In progress | Integrate MeshCore prerequisites first; defer remaining watch hardware until after Stage 4 | Per-peripheral smoke tests; safe power/bus ownership; optional failure isolation |
 | 4. MeshCore | Pending | Dedicated unpinned task, protocol, LoRa, storage, BLE companion | Radio RX/TX, companion communication, persistence and headless operation verified |
-| 5. Background services | Pending | GPS task, time, position sync, notifications | GPS acquisition/retry and RTC/time/position behavior verified; task ownership tests |
+| 5. Background services | Pending | Remaining GPS policies, position sync, notifications | GPS acquisition/retry and RTC/time/position behavior verified; task ownership tests |
 | 6. Power integration | Pending | Refine application power policies, guards and wake sources | Functional sleep/wake and GPS, BLE and radio regression verification; no current measurements |
 | 7. UI foundation | Pending | Dedicated UI task, LVGL rendering, generated EEZ screens, touch integration | Display initialization, input, full refresh and safe pause/resume verified; no Flow |
 | 8. Watch UI | Pending | Navigation, clock, battery, GPS/BLE indicators, charging, pairing, settings and inactivity | Screen behavior and wake/pairing scenarios verified; full regression pass |
@@ -192,7 +194,7 @@ The supplied verification runs in Main, so it demonstrates serialized logical ow
 - [ ] Restart retention verification pending.
 - [ ] Disconnected light sleep and RTC retention; SD/radio integration regressions remain deferred under their own milestones.
 - [ ] Remove temporary verification source and reconfigure before production commit.
-- [ ] Minimal TimeService integration before headless MeshCore: restore UTC, periodic comparison and correction, external time command, monotonic timestamp safety. GNSS integration later.
+- [ ] Minimal TimeService integration before headless MeshCore: restore UTC, periodic comparison and correction, external time command, monotonic timestamp safety. GNSS integration precedes TimeService (D026).
 
 User serial log, 2026-11-29: ESP-IDF 6.1.1, app `1fd883c-dirty`, compiled 11:22:52. Target build and boot passed; RTC accessible at 0x51, OS=0, STOP=0, valid calendar. Invalid timestamp rejected; existing time preserved (write test disabled). Shutdown/reinit passed. UTC advanced from 1795947791 to 1795947811 over 20.040 seconds of logged elapsed time, with four successful five-second progression checks. This demonstrates short-term progression, not clock accuracy or disconnected sleep behavior.
 
@@ -200,4 +202,25 @@ User serial log, 2026-11-29: ESP-IDF 6.1.1, app `1fd883c-dirty`, compiled 11:22:
 
 ## Hardware milestone 3.9 — Bluetooth
 
-Next: agree BLE transport interface, ownership and verification before implementation, then integrate headless MeshCore (Stage 4).
+- [x] Shared multi-consumer requirements agreed (D025); production core and independent static binary transports implemented.
+- [x] Initial ESP-IDF 6.1.1 build; fast/slow advertising, secure pairing, MTU 517, bond persistence and both A/B RX and TX submissions observed.
+- [x] B release/reactivation with A remaining connected and generation unchanged.
+- [x] Fix2 ordered teardown and Fix3 matching NPL event deinitialization implemented; runtime allocation enabled. Two Fix3 restart/reconnect cycles passed without reboot, stable heap (307603 B stopped, 263991 B restarted); A echo submitted after cycle 2.
+- [x] Modem sleep mode 1 with main XTAL retained: target build and both transport submissions passed, warning eliminated. USB PM lock observed; user reported `LS=1 lock=0` on battery. Actual sleep residency not established.
+- [x] Production cleanup prepared: no test-specific CMake dependencies or macro; verbose lifecycle success traces removed, functional fixes preserved. Delete temporary HardwareVerification.cpp from checkout before commit.
+- [ ] Cleaned target reconfigure/build/flash and foundation smoke test before user updates GitHub.
+- [ ] Deferred transport checks: exact peer receipt, inactive-service rejection, maximum 258-byte transfer, ordering and congestion.
+- [ ] Deferred lifecycle checks: additional restart cycles with modem sleep, post-restart B echo, stop while advertising/immediately after request.
+- [ ] Deferred power integration: disconnected advertising and actual sleep residency; physical current measurement unavailable and not required for milestone 3.9.
+- [ ] Stage 4: actual MeshCore companion interoperability.
+
+**Status:** Initial hardware verification passed; cleanup prepared at user request. Remaining checks are explicitly open, not claimed as passed. See Bluetooth.md for detailed evidence and SDK profile. GitHub update remains user's action. Next planned milestone is 3.10 GPS.
+
+## Milestone 3.10 — GPS
+
+Pending: agree hardware interface, UART, power and dedicated task; expose validated UTC independently of position policy. No direct RTC/system time updates. GPS remains optional for MeshCore.
+
+## Milestone 3.11 — TimeService
+
+Pending: implement D023 with real GNSS time, RTC restore and periodic correction, UTC validity and monotonic deadline separation. Verify RTC write/readback and restart retention; defer smartphone command integration to Stage 4. Calendar rollover and disconnected sleep still require verification. Then headless MeshCore.
+
