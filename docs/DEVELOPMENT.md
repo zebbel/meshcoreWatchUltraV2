@@ -104,3 +104,9 @@ Do not create a separate VERIFICATION.md. Keep component-specific manual verific
 ## Optional peripheral lifecycle
 
 Do not add optional peripheral init calls to the hardware coordinator. Consumers explicitly initialize and shut down their peripherals; declare their component dependencies in CMake. Drivers handle resource cleanup on error, keep unused hardware inactive and support reinitialization after successful shutdown. Assign one owner for runtime and lifecycle; named requests may share an optional device where agreed. The optional HardwareVerification.cpp may act as that consumer. Retain the manual source and guarded integration; exclude verification from production builds by making the source absent locally under D027. No separate VERIFICATION.md.
+
+## MeshCore upstream dependencies (D030)
+
+Initialize the pinned Git submodules before native ESP-IDF configuration. Exact revisions and initial registration commands are in [MeshCorePort.md](MeshCorePort.md). Do not automatically download/update dependencies at build time. Preserve third-party source and licenses, keep compatibility adapters in MeshCorePort, and review each future upstream update explicitly. Do not log private identities or use deterministic verification seeds in production. Keep one manual verification source, replacing the previous test as milestones progress.
+
+For the verified 4.1 baseline, upstream public MeshCore headers are marked SYSTEM PUBLIC in MeshCorePort CMake (Fix1). Keep the warning exception local to the port; never suppress application warnings globally. When publishing the pinned submodules, verify `git submodule status` and stage `.gitmodules` and both gitlinks. Do not re-add already registered submodules. See MeshCorePort.md for exact revisions and target evidence.

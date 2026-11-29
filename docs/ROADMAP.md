@@ -1,6 +1,6 @@
 # Development roadmap
 
-**Current milestone:** 3.11 — TimeService core hardware verification passed; final report cleanup prepared for user publication. Next: Stage 4 MeshCore integration; GNSS diagnostics optional.
+**Current milestone:** 4.1 — native upstream MeshCore port and Fix1 verified on target, 28/28 checks passed; final documentation cleanup prepared for user publication. Next: 4.2 task and scheduling architecture discussion. User published TimeService cleanup; V2 baseline `cd43444d3381c363832b5a0556c955c0ff2cf842` inspected. GNSS diagnostics optional.
 **Baseline:** New ESP-IDF project exists in `zebbel/meshcoreWatchUltraV2`, branch `main`. Foundation source verified in GitHub; user confirmed successful target build and watch execution. User supplied a successful ESP-IDF v6.1.1 boot log for V2 with EventBus initialization (64 events, 32 subscriptions) and all five layers. Runtime POWER-key event delivery verified on target; broader concurrency tests pending. On 2026-11-29 the user verified the SD implementation and cleaned radio RX on local firmware based on `7d9bff4-dirty`; SD source and updated documentation verified in GitHub baseline `1fd883c`. RTC read-only target verification subsequently passed on local `1fd883c-dirty`; RTC source and documentation published by user; GitHub baseline `b24cda0` verified. User subsequently updated GitHub with Bluetooth cleanup; main tree `2c3f444664d6fe37cdb364b3d2070e2a25f64b6e` verified as GPS delivery baseline. Cleanup build is not inferred from publication.
 
 ## First major goal — headless MeshCore
@@ -15,8 +15,8 @@ The user prioritizes operational MeshCore before watch-specific hardware. Comple
 | 8 | 3.8 | PCF85063A | Read-only target verification and GNSS write/readback passed; rollover and post-sync retention open |
 | 9 | 3.9 | Bluetooth | Initial target verification passed; user updated GitHub; cleanup build and integration checks not confirmed |
 | 10 | 3.10 | MIA_M10Q | Target UBX stream, 3D fix, UTC and last-release cleanup passed; restart and integration checks open |
-| 11 | 3.11 | TimeService | Timeout and successful opportunistic GNSS sync, RTC write/readback and cleanup passed; final report cleanup target build pending |
-| 12 | 4 | MeshCore | Next after final cleanup build and user publication |
+| 11 | 3.11 | TimeService | Timeout and successful opportunistic GNSS sync, RTC write/readback and cleanup passed; final report cleanup published by user; specific report replay regression remains open |
+| 12 | 4 | MeshCore | In progress; 4.1 target verification passed; next 4.2 discussion |
 
 Headless exit criteria: send and receive MeshCore messages over LoRa, connect and communicate with the smartphone companion app over BLE, and retain identity, contacts and settings across restarts. Verify radio/storage coexistence, RTC/time integration and relevant regression behavior. Preserve automatic sleep configuration; actual disconnected sleep/wake remains a functional integration check. Pairing procedure, MeshCore storage layout, radio adapter API and task handoff are not yet agreed. No display, touchscreen, Buttons, motion, haptics, NFC or audio implementation is required before this goal. Resume those deferred components after headless MeshCore is operational; agree their exact order later.
 
@@ -27,7 +27,7 @@ Work on one milestone at a time. Agree requirements before implementing that mil
 | 1. Foundation | Completed | Minimal project skeleton, layer coordinators, build configuration, docs | Clean ESP32-S3 build; flash/serial confirms all layer init paths; no legacy dependencies |
 | 2. Core | In progress | Typed EventBus, bounded queues, startup barrier, dispatch and idle behavior | Fan-out, ordering, overflow, cross-task publication and startup tests; no busy-spin |
 | 3. Hardware | In progress | Integrate MeshCore prerequisites first; defer remaining watch hardware until after Stage 4 | Per-peripheral smoke tests; safe power/bus ownership; optional failure isolation |
-| 4. MeshCore | Pending | Dedicated unpinned task, protocol, LoRa, storage, BLE companion | Radio RX/TX, companion communication, persistence and headless operation verified |
+| 4. MeshCore | In progress | Dedicated unpinned task, protocol, LoRa, storage, BLE companion | Radio RX/TX, companion communication, persistence and headless operation verified |
 | 5. Background services | Pending | Remaining GPS policies, position sync, notifications | GPS acquisition/retry and RTC/time/position behavior verified; task ownership tests |
 | 6. Power integration | Pending | Refine application power policies, guards and wake sources | Functional sleep/wake and GPS, BLE and radio regression verification; no current measurements |
 | 7. UI foundation | Pending | Dedicated UI task, LVGL rendering, generated EEZ screens, touch integration | Display initialization, input, full refresh and safe pause/resume verified; no Flow |
@@ -271,4 +271,35 @@ Implemented D023/D029: RTC restore, periodic correction, UTC validity, monotonic
 - [ ] Final cleanup target reconfigure/build/flash; verify report prints once at completion and once per saved key on next boot.
 - [ ] Periodic RTC correction, invalid RTC/system recovery, failed RTC write repair, actual hourly retry and 23-hour execution, post-sync reboot retention, GPS restart and UTC without position fix, smartphone integration and sleep/coexistence regressions.
 
-**Status:** core TimeService and GNSS hardware verification passed; final cleanup target build and user GitHub update pending. No mandatory 3.12 GNSS debugging milestone: outdoor success resolves the immediate reception concern, though additional signal/UTC diagnostics remain optional. The single 526 s acquisition exceeded the 300 s valid-clock production cap; keep existing limits and reevaluate only with further practical evidence. Next: Stage 4 MeshCore integration. See TimeService.md and D029.
+**Status:** core TimeService and GNSS hardware verification passed; user subsequently published final cleanup (cd43444 baseline); specific final report replay regression remains open. No mandatory 3.12 GNSS debugging milestone: outdoor success resolves the immediate reception concern, though additional signal/UTC diagnostics remain optional. The single 526 s acquisition exceeded the 300 s valid-clock production cap; keep existing limits and reevaluate only with further practical evidence. Next: Stage 4 MeshCore integration. See TimeService.md and D029.
+
+## Stage 4 — headless MeshCore implementation milestones
+
+User approved the staged plan and 4.1 architecture decisions. Agree each later milestone separately.
+
+| Step | Scope | Acceptance gate | Status |
+|---|---|---|---|
+| 4.1 | Native upstream port | Pinned dependencies, target build, crypto/identity/packet known answers, foundation startup, memory footprint | Target passed (28/28); cleanup prepared |
+| 4.2 | Unpinned MeshCore task and scheduling | Startup barrier, bounded commands, wake/deadline behavior, overflow, cross-task events, stack | Pending |
+| 4.3 | SX1262 adapter | RX/TX/CAD, airtime, IRQ wake, TX timeout and recovery, restart | Pending |
+| 4.4 | Identity and persistence | Retained key, entropy, settings/contacts/channels, missing/corrupt storage and radio coexistence | Pending |
+| 4.5 | Protocol and messaging | Advertisements, direct/channel messaging, ACK/retries, multi-hop, duplicate handling, clock integration without BLE | Pending |
+| 4.6 | BLE companion | Official app pairing, security, binary commands, messaging, offline queue, time updates and reconnect | Pending |
+| 4.7 | Public application API | Owner commands, coherent snapshots, message events and simultaneous consumers | Pending |
+| 4.8 | Headless regression | Sustained radio/BLE/storage, GPS/RTC, task and sleep/wake, fault isolation | Pending |
+
+4.1 verification is the single source-presence manual test. No production peripheral changes or upstream modifications. The reference dependencies and compatibility APIs were inspected; independent fixture values checked in host Python. The user subsequently supplied a successful ESP-IDF target build and runtime log with Fix1; 28/28 checks passed. See [MeshCorePort.md](MeshCorePort.md) and D030.
+
+### 4.1 target test record — 2026-11-29
+
+- [x] Fix1: upstream include path SYSTEM PUBLIC resolves the consumer-side reorder warning; no upstream edits.
+- [x] ESP-IDF v6.1.1 target compile, flash and boot (`cd43444-dirty`, build 17:31:40, ELF SHA256 prefix `f9d04759d`).
+- [x] Foundation startup including valid RTC/TimeService and Startup barrier release.
+- [x] All 28 known-answer crypto, identity, packet and packet-pool checks passed, zero failures.
+- [x] Runtime 260 ms; internal heap 350783 B before, 348419 B after (2364 B retained); minimum 318752/316388 B; PSRAM 8385304 B unchanged. Retained pool/backend allocations are not a leak measurement.
+- [x] Loaded application segment payload sum 478852 B; full image/production footprint not measured with `idf.py size`.
+- [x] Cleanup consolidates original delivery + Fix1 without source changes, retains one-shot verification and records evidence.
+- [ ] User publication of 4.1 cleanup; verify submodule gitlinks before commit.
+- [ ] Secure production entropy, full protocol runtime, repeated crypto/stack measurements, validated untrusted packet handling, network interoperability and remaining headless checks in later milestones.
+
+**4.1 acceptance gate passed.** No additional code changes indicated by this target log. Next 4.2 architecture discussion, not implementation. See [MeshCorePort.md](MeshCorePort.md) and D030.

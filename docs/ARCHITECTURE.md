@@ -4,7 +4,7 @@
 **Repository:** https://github.com/zebbel/meshcoreWatchUltraV2  
 **Reference:** https://github.com/zebbel/meshcoreWatchUltra (read-only reference)  
 **Platform:** LilyGO T-Watch Ultra, ESP32-S3, ESP-IDF v6.1.1  
-**Status:** Foundation, XL9555 and SX1262 initial RX verified on target; shared GPIO ISR service ownership correction prepared. SD is next after regression verification.
+**Status:** Stage 4.1 native upstream MeshCore port and Fix1 verified on ESP-IDF v6.1.1 (28/28 target checks). Hardware prerequisites and core TimeService synchronization have initial target verification; remaining integration checks are tracked in ROADMAP.md. Next: Stage 4.2 task and scheduling architecture discussion.
 
 ## Principles
 
@@ -54,6 +54,9 @@ meshcoreWatchUltraV2/
 │   ├── watch_ui/
 │   ├── designer/
 │   └── generated/
+├── third_party/
+│   ├── MeshCore/
+│   └── Monocypher/
 ├── docs/
 ├── CMakeLists.txt
 └── sdkconfig.defaults
@@ -132,7 +135,7 @@ Proposed main hardware loop calls AXP2101, Buttons, BHI260AP, CST9217 and DRV260
 
 Layer order: Core → Hardware → MeshCore → Services → WatchUI → runtime.
 
-The only unconditional hardware initialization calls are System, NVS, board, AXP2101, XL9555. The agreed development order is now SX1262, SD, PCF85063A, Bluetooth, then MeshCore integration. This is a delivery priority, not a boot order. All other peripherals are on demand. Buttons, GPS, motion, haptics, touch, display, NFC and audio are deferred until headless MeshCore works.
+The only unconditional hardware initialization calls are System, NVS, board, AXP2101, XL9555. The agreed prerequisite development order was SX1262, SD, PCF85063A, Bluetooth, MIA_M10Q and TimeService, followed by MeshCore integration. This is a delivery priority, not a boot order. All other peripherals are on demand. Buttons, motion, haptics, touch, display, NFC and audio remain deferred until headless MeshCore works.
 
 Dedicated tasks are created by their owning layers and wait at a core-managed startup barrier (static FreeRTOS EventGroup in `core/Startup`). Release only when initialization has completed and critical dependencies are ready. Failed optional components remain disabled and do not enter their normal loops. Subscriptions may be registered during startup; current-state getters must be available so consumers need not rely on early events. Task-owned initialization must not deadlock waiting on the same barrier; worker-specific readiness handshakes remain to be designed when tasks are introduced. Core releases the persistent ready bit on the first `core::loop()` after all layer init calls return. Until then, layer loops must be safe before release (currently empty; future coordinators must skip normal work while `startup::is_ready()` is false). Critical init failures must not return normally; optional failures disable their feature. See [STARTUP.md](STARTUP.md).
 
@@ -140,7 +143,7 @@ Critical failures: core/EventBus, System power configuration, board, NVS, AXP210
 
 ## Execution and ownership
 
-Four application tasks are the target architecture; ESP-IDF internal tasks are separate. The headless milestone introduces MeshCore alongside Main; GPS and WatchUI tasks are deferred until their respective integration milestones. Do not create placeholder tasks.
+Four application tasks are the target architecture; ESP-IDF internal tasks are separate. The headless milestone introduces MeshCore alongside Main; MIA_M10Q already uses an on-demand receiver worker, and WatchUI remains deferred. Do not create placeholder tasks.
 
 | Task | Ownership |
 |---|---|
@@ -149,7 +152,7 @@ Four application tasks are the target architecture; ESP-IDF internal tasks are s
 | GPS | Receiver runtime access, UART, acquisition timing and retries |
 | WatchUI | All LVGL operations, rendering, UI state, input interpretation and display policy |
 
-No manual CPU pinning for application tasks. Use unpinned task creation and configure the ESP-IDF main task affinity appropriately where supported. Priorities, stacks and exact scheduling are open. Dedicated tasks block on events/deadlines rather than spin. Layer loops must not duplicate task-owned work. Cross-task commands use thread-safe public interfaces or owner queues; shared SPI and I2C access is synchronized. No LVGL calls from another task or ISR. Hardware ISR work is limited to safe notification/capture.
+No manual CPU pinning for application tasks as a general policy. The existing on-demand GPS worker is the documented narrow UART interrupt allocation/free exception (D028). Use unpinned task creation for MeshCore and configure the ESP-IDF main task affinity appropriately where supported. Priorities, stacks and exact scheduling are open. Dedicated tasks block on events/deadlines rather than spin. Layer loops must not duplicate task-owned work. Cross-task commands use thread-safe public interfaces or owner queues; shared SPI and I2C access is synchronized. No LVGL calls from another task or ISR. Hardware ISR work is limited to safe notification/capture.
 
 ## Data ownership and pull-based state access
 
@@ -214,3 +217,11 @@ The first major deliverable is a working radio/companion device without watch UI
 The hardware layer provides functionality; the consuming component controls its lifecycle. The driver owns power, bus registration, interrupts, wake sources and hardware cleanup. The consumer calls error-returning init and shutdown, and handles optional failures. Unused peripherals remain inactive; failed initialization rolls back acquired resources, with cleanup errors reported. Reinitialization is supported after successful shutdown. Multiple consumers must agree on one lifecycle owner before sharing a device. Do not introduce a generic resource manager prematurely.
 
 SX1262 belongs to the MeshCore task, including initialization and shutdown. Main owns it only in temporary verification. The driver exposes atomic availability/state and owner-only radio operations; no radio task, EventBus packet copies or radio mutex. DIO1 notifies the owner (or a supplied ISR-safe wake callback for verification); check the asserted level before sleeping and retain the TX deadline. See [SX1262.md](SX1262.md).
+
+## Native MeshCore port — milestone 4.1 (D030)
+
+The MeshCore layer now contains the ESP-IDF `meshcore/MeshCorePort` component. It compiles an explicit source list from the unmodified MeshCore and Monocypher Git submodules pinned at the approved revisions (see [MeshCorePort.md](MeshCorePort.md)). The portable protocol core is linked through the layer coordinator; no runtime engine instance or dedicated MeshCore task is introduced yet. No Arduino framework, RadioLib, companion implementation or additional peripheral activation is part of 4.1.
+
+Native compatibility headers adapt AES-128, SHA-256 and HMAC to ESP-IDF PSA Crypto. Retain bundled upstream Ed25519 for key generation, signing and shared-secret calculation; use Monocypher for signature verification. Preserve protocol wire bytes and private-key representation. Minimal Stream compatibility is scoped to the port. Unexpected backend failures abort rather than returning invalid crypto output; production recovery and secure entropy policy remain open.
+
+Fix1 marks the upstream public header path SYSTEM PUBLIC and keeps the C++ reorder-warning exception local to MeshCorePort. Do not modify upstream headers or disable application warnings. The source-presence manual verification may depend on the port; the production hardware layer does not depend on MeshCore. The one-shot test passed 28/28 target checks, including independent known-answer vectors, packet serialization and pool scheduling. This verifies the tested primitives, not full protocol execution or network interoperability. See [MeshCorePort.md](MeshCorePort.md) and [ROADMAP.md](ROADMAP.md) for results, limits and the staged 4.2–4.8 plan.
