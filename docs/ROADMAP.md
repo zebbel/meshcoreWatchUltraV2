@@ -1,7 +1,7 @@
 # Development roadmap
 
-**Current milestone:** 3.9 — Bluetooth production cleanup prepared; initial target verification passed, remaining checks deferred to integration. Next planned milestone: 3.10 — GPS.
-**Baseline:** New ESP-IDF project exists in `zebbel/meshcoreWatchUltraV2`, branch `main`. Foundation source verified in GitHub; user confirmed successful target build and watch execution. User supplied a successful ESP-IDF v6.1.1 boot log for V2 with EventBus initialization (64 events, 32 subscriptions) and all five layers. Runtime POWER-key event delivery verified on target; broader concurrency tests pending. On 2026-11-29 the user verified the SD implementation and cleaned radio RX on local firmware based on `7d9bff4-dirty`; SD source and updated documentation verified in GitHub baseline `1fd883c`. RTC read-only target verification subsequently passed on local `1fd883c-dirty`; RTC source and documentation published by user; GitHub baseline `b24cda0` verified.
+**Current milestone:** 3.10 — GPS cleanup prepared; target transport and interrupted-report recovery verified; acquisition and lifecycle tests deferred at user request. Next planned milestone: 3.11 — TimeService.
+**Baseline:** New ESP-IDF project exists in `zebbel/meshcoreWatchUltraV2`, branch `main`. Foundation source verified in GitHub; user confirmed successful target build and watch execution. User supplied a successful ESP-IDF v6.1.1 boot log for V2 with EventBus initialization (64 events, 32 subscriptions) and all five layers. Runtime POWER-key event delivery verified on target; broader concurrency tests pending. On 2026-11-29 the user verified the SD implementation and cleaned radio RX on local firmware based on `7d9bff4-dirty`; SD source and updated documentation verified in GitHub baseline `1fd883c`. RTC read-only target verification subsequently passed on local `1fd883c-dirty`; RTC source and documentation published by user; GitHub baseline `b24cda0` verified. User subsequently updated GitHub with Bluetooth cleanup; main tree `2c3f444664d6fe37cdb364b3d2070e2a25f64b6e` verified as GPS delivery baseline. Cleanup build is not inferred from publication.
 
 ## First major goal — headless MeshCore
 
@@ -13,8 +13,8 @@ The user prioritizes operational MeshCore before watch-specific hardware. Comple
 | 6 | 3.6 | SX1262 | Cleaned 1 MHz RX build regression passed; TX/CAD and other integration checks deferred |
 | 7 | 3.7 | SD | Initial target verification passed; remaining integration checks deferred |
 | 8 | 3.8 | PCF85063A | Initial read-only target verification passed; write tests deferred |
-| 9 | 3.9 | Bluetooth | Initial target verification passed; production cleanup build pending; integration checks deferred |
-| 10 | 3.10 | GPS | Pending |
+| 9 | 3.9 | Bluetooth | Initial target verification passed; user updated GitHub; cleanup build and integration checks not confirmed |
+| 10 | 3.10 | GPS | Target build, UBX stream and interrupted NVS report recovery passed; cleanup prepared; acquisition/lifecycle deferred |
 | 11 | 3.11 | TimeService | Pending |
 | 12 | 4 | MeshCore | Pending |
 
@@ -110,7 +110,7 @@ Board startup and I2C communication verified during AXP2101 integration.
 
 | 2026-11-29 | 3.8 | Target compilation, RTC probe, status, invalid timestamp rejection, shutdown/reinit and progression | Passed; write test disabled; four five-second progression checks passed |
 
-Verification uses target builds, serial logs and real hardware behavior. No permanent automated test files or frameworks are to be included in the repository. Temporary manual verification source is removed before commit.
+Verification uses target builds, serial logs and real hardware behavior. No permanent automated test files or frameworks are to be included in the repository. The current manual verification source and guarded CMake integration remain tracked under D027; verification is included and executed automatically when its source exists.
 
 ## Release gate
 
@@ -175,7 +175,7 @@ The final MeshCore task and adapter are not implemented yet.
 - [x] Periodic verification-only root access succeeded through 152.533 s; radio RX and status remained healthy in the supplied logs.
 - [x] Physical removal detected at 157.543 s; session returns ESP_ERR_NOT_FOUND, last release unmounts and reports power off at 157.553 s; radio still receiving at 162.393 s.
 - [x] Boot without card: initial and persistent requests return ESP_ERR_NOT_FOUND, no SD power/mount reported, normal radio operation and RX packets at 12.193 and 14.863 s. Temporary verification prints FAIL because those checks assume an inserted card; expected behavior in this scenario.
-- [ ] Remove temporary HardwareVerification.cpp, reconfigure and build before committing production firmware; user publication pending confirmation.
+- [ ] Historical cleanup checklist superseded by D027; earlier verification is replaced by the current hardware test, not accumulated.
 - [ ] Runtime reinsertion and new explicit request after removal.
 - [ ] Cross-task access, lifecycle contention and session serialization with real consumers.
 - [ ] Sustained SD writes alongside LoRa traffic; assess session-wide SPI gate latency and packet loss if necessary.
@@ -193,7 +193,7 @@ The supplied verification runs in Main, so it demonstrates serialized logical ow
 - [ ] Write/readback and calendar rollover verification deferred until another time source is integrated, as agreed by user.
 - [ ] Restart retention verification pending.
 - [ ] Disconnected light sleep and RTC retention; SD/radio integration regressions remain deferred under their own milestones.
-- [ ] Remove temporary verification source and reconfigure before production commit.
+- [ ] Historical deletion rule superseded by D027; retain current verification source and disable it for production.
 - [ ] Minimal TimeService integration before headless MeshCore: restore UTC, periodic comparison and correction, external time command, monotonic timestamp safety. GNSS integration precedes TimeService (D026).
 
 User serial log, 2026-11-29: ESP-IDF 6.1.1, app `1fd883c-dirty`, compiled 11:22:52. Target build and boot passed; RTC accessible at 0x51, OS=0, STOP=0, valid calendar. Invalid timestamp rejected; existing time preserved (write test disabled). Shutdown/reinit passed. UTC advanced from 1795947791 to 1795947811 over 20.040 seconds of logged elapsed time, with four successful five-second progression checks. This demonstrates short-term progression, not clock accuracy or disconnected sleep behavior.
@@ -207,20 +207,36 @@ User serial log, 2026-11-29: ESP-IDF 6.1.1, app `1fd883c-dirty`, compiled 11:22:
 - [x] B release/reactivation with A remaining connected and generation unchanged.
 - [x] Fix2 ordered teardown and Fix3 matching NPL event deinitialization implemented; runtime allocation enabled. Two Fix3 restart/reconnect cycles passed without reboot, stable heap (307603 B stopped, 263991 B restarted); A echo submitted after cycle 2.
 - [x] Modem sleep mode 1 with main XTAL retained: target build and both transport submissions passed, warning eliminated. USB PM lock observed; user reported `LS=1 lock=0` on battery. Actual sleep residency not established.
-- [x] Production cleanup prepared: no test-specific CMake dependencies or macro; verbose lifecycle success traces removed, functional fixes preserved. Delete temporary HardwareVerification.cpp from checkout before commit.
-- [ ] Cleaned target reconfigure/build/flash and foundation smoke test before user updates GitHub.
+- [x] Production driver cleanup prepared: verbose lifecycle success traces removed, functional fixes preserved. User confirmed GitHub update and requested retention of current manual verification source/integration (D027).
+- [ ] Cleaned target reconfigure/build/flash and foundation smoke test not confirmed; user has already updated GitHub.
 - [ ] Deferred transport checks: exact peer receipt, inactive-service rejection, maximum 258-byte transfer, ordering and congestion.
 - [ ] Deferred lifecycle checks: additional restart cycles with modem sleep, post-restart B echo, stop while advertising/immediately after request.
 - [ ] Deferred power integration: disconnected advertising and actual sleep residency; physical current measurement unavailable and not required for milestone 3.9.
 - [ ] Stage 4: actual MeshCore companion interoperability.
 
-**Status:** Initial hardware verification passed; cleanup prepared at user request. Remaining checks are explicitly open, not claimed as passed. See Bluetooth.md for detailed evidence and SDK profile. GitHub update remains user's action. Next planned milestone is 3.10 GPS.
+**Status:** Initial hardware verification passed; user confirmed GitHub update. Remaining checks explicitly open, not claimed as passed. See Bluetooth.md for detailed evidence and SDK profile. Proceed to 3.10 GPS.
 
 ## Milestone 3.10 — GPS
 
-Pending: agree hardware interface, UART, power and dedicated task; expose validated UTC independently of position policy. No direct RTC/system time updates. GPS remains optional for MeshCore.
+- [x] D028: native UBX, on-demand GPS lifecycle, named consumers; TimeService and position/tracking consumers own acquisition policy. No automatic GPS startup, no direct RTC/system-clock updates.
+- [x] GPS component, UART1 worker, volatile CFG-VALSET, bounded UBX parser, NAV-PVT snapshot/quality and cached history, ownership, shutdown/restart and active-only PM lock prepared. No SDK config changes.
+- [x] Host C++17 UBX parser checks compiled with warnings-as-errors and ASan/UBSan; exact CFG payload/checksum, corrupt/oversize/fragmented/back-to-back frames, independent UTC/position, calendar and signed values verified. Internal test harness excluded from delivery.
+- [x] GPS-only manual verification replaces BLE verification under D024/D027. Current manual source remains tracked; automatic source-presence build integration restored.
+- [x] ESP-IDF 6.1.1 initial verification build and foundation startup; default rail off confirmed in user log.
+- [x] UART1 38400, CFG-VALSET ACK, 40 NAV-PVT frames, zero reported errors, active GPS PM guard and 5428 B internal heap delta in user log.
+- [x] Offline verification target build, automatic source-presence inclusion and NVS checkpoint recovery passed. At 14:47 the saved run 1 report was INTERRUPTED after two requests; reset cause unknown.
+- [x] Cleanup prepared: removed two successful driver setup traces, preserved production functionality and retained offline manual verification/CMake.
+- [ ] Valid UTC/position and completed offline report recovery deferred by user; cleanup target build pending.
+- [x] Initial named ownership, invalid/duplicate request and unmatched release checks passed.
+- [ ] Last-release rail/UART/task/PM lock cleanup and cached-not-current semantics; restart and fault recovery; heap observations deferred.
+- [ ] Concurrent consumer calls, receiver stream interruption, BLE/radio coexistence and disconnected sleep after release; target power/lifecycle regressions during integration.
+- [ ] TimeService policy and RTC write/readback are 3.11, not part of this driver. PPS, GNSS-specific power-saving modes and live tracking remain deferred.
+
+**Status:** initial target transport and interrupted report recovery passed; cleanup prepared for user publication. Further GPS verification deferred by user. No valid GNSS time or position yet demonstrated. See MIA_M10Q.md and D028. Proceed to discuss 3.11; RTC write testing with real GNSS UTC remains open.
 
 ## Milestone 3.11 — TimeService
 
 Pending: implement D023 with real GNSS time, RTC restore and periodic correction, UTC validity and monotonic deadline separation. Verify RTC write/readback and restart retention; defer smartphone command integration to Stage 4. Calendar rollover and disconnected sleep still require verification. Then headless MeshCore.
 
+
+**3.10 naming follow-up:** GPS hardware component is now `MIA_M10Q`; public namespace remains `hardware::gps`. Structural rename prepared, target build pending; deferred tests unchanged.

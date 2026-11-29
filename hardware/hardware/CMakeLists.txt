@@ -1,9 +1,7 @@
-set(verification_source "${CMAKE_CURRENT_LIST_DIR}/HardwareVerification.cpp")
+# The current manual verification is compiled and run whenever its source exists.
 set(verification_sources)
-set(verification_dependencies)
-if(EXISTS "${verification_source}")
+if(EXISTS "${CMAKE_CURRENT_LIST_DIR}/HardwareVerification.cpp")
     list(APPEND verification_sources "HardwareVerification.cpp")
-    list(APPEND verification_dependencies Scheduler PCF85063A)
 endif()
 
 idf_component_register(
@@ -17,10 +15,13 @@ idf_component_register(
         XL9555
         Startup
         Bluetooth
+        MIA_M10Q
         log
-        ${verification_dependencies}
+        Scheduler
+        heap
+        esp_pm
 )
 
-if(EXISTS "${verification_source}")
+if(verification_sources)
     target_compile_definitions(${COMPONENT_LIB} PRIVATE HARDWARE_VERIFICATION_ENABLED=1)
 endif()
