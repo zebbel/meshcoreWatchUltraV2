@@ -1,6 +1,6 @@
 # Development roadmap
 
-**Current milestone:** 3.10 — GPS cleanup prepared; target transport and interrupted-report recovery verified; acquisition and lifecycle tests deferred at user request. Next planned milestone: 3.11 — TimeService.
+**Current milestone:** 3.11 — TimeService core hardware verification passed; final report cleanup prepared for user publication. Next: Stage 4 MeshCore integration; GNSS diagnostics optional.
 **Baseline:** New ESP-IDF project exists in `zebbel/meshcoreWatchUltraV2`, branch `main`. Foundation source verified in GitHub; user confirmed successful target build and watch execution. User supplied a successful ESP-IDF v6.1.1 boot log for V2 with EventBus initialization (64 events, 32 subscriptions) and all five layers. Runtime POWER-key event delivery verified on target; broader concurrency tests pending. On 2026-11-29 the user verified the SD implementation and cleaned radio RX on local firmware based on `7d9bff4-dirty`; SD source and updated documentation verified in GitHub baseline `1fd883c`. RTC read-only target verification subsequently passed on local `1fd883c-dirty`; RTC source and documentation published by user; GitHub baseline `b24cda0` verified. User subsequently updated GitHub with Bluetooth cleanup; main tree `2c3f444664d6fe37cdb364b3d2070e2a25f64b6e` verified as GPS delivery baseline. Cleanup build is not inferred from publication.
 
 ## First major goal — headless MeshCore
@@ -12,11 +12,11 @@ The user prioritizes operational MeshCore before watch-specific hardware. Comple
 | 1–5 | 3.1–3.5 | System, NVS, Board, AXP2101, XL9555 | Initial target verification passed; deferred integration checks below |
 | 6 | 3.6 | SX1262 | Cleaned 1 MHz RX build regression passed; TX/CAD and other integration checks deferred |
 | 7 | 3.7 | SD | Initial target verification passed; remaining integration checks deferred |
-| 8 | 3.8 | PCF85063A | Initial read-only target verification passed; write tests deferred |
+| 8 | 3.8 | PCF85063A | Read-only target verification and GNSS write/readback passed; rollover and post-sync retention open |
 | 9 | 3.9 | Bluetooth | Initial target verification passed; user updated GitHub; cleanup build and integration checks not confirmed |
-| 10 | 3.10 | GPS | Target build, UBX stream and interrupted NVS report recovery passed; cleanup prepared; acquisition/lifecycle deferred |
-| 11 | 3.11 | TimeService | Pending |
-| 12 | 4 | MeshCore | Pending |
+| 10 | 3.10 | MIA_M10Q | Target UBX stream, 3D fix, UTC and last-release cleanup passed; restart and integration checks open |
+| 11 | 3.11 | TimeService | Timeout and successful opportunistic GNSS sync, RTC write/readback and cleanup passed; final report cleanup target build pending |
+| 12 | 4 | MeshCore | Next after final cleanup build and user publication |
 
 Headless exit criteria: send and receive MeshCore messages over LoRa, connect and communicate with the smartphone companion app over BLE, and retain identity, contacts and settings across restarts. Verify radio/storage coexistence, RTC/time integration and relevant regression behavior. Preserve automatic sleep configuration; actual disconnected sleep/wake remains a functional integration check. Pairing procedure, MeshCore storage layout, radio adapter API and task handoff are not yet agreed. No display, touchscreen, Buttons, motion, haptics, NFC or audio implementation is required before this goal. Resume those deferred components after headless MeshCore is operational; agree their exact order later.
 
@@ -190,11 +190,12 @@ The supplied verification runs in Main, so it demonstrates serialized logical ow
 - [x] Temporary RTC-only verification prepared; previous SD/radio checks removed under D024; write test opt-in.
 - [x] ESP-IDF 6.1.1 build and target startup; RTC status, invalid timestamp rejection, shutdown/reinit and progression passed.
 - [x] Existing calendar preserved; write verification disabled.
-- [ ] Write/readback and calendar rollover verification deferred until another time source is integrated, as agreed by user.
-- [ ] Restart retention verification pending.
+- [x] GNSS-based write/readback passed during 3.11 (both clocks 1795967150).
+- [ ] Calendar rollover verification pending.
+- [ ] Post-sync restart retention verification pending.
 - [ ] Disconnected light sleep and RTC retention; SD/radio integration regressions remain deferred under their own milestones.
 - [ ] Historical deletion rule superseded by D027; retain current verification source and disable it for production.
-- [ ] Minimal TimeService integration before headless MeshCore: restore UTC, periodic comparison and correction, external time command, monotonic timestamp safety. GNSS integration precedes TimeService (D026).
+- [x] Minimal TimeService implemented in 3.11 (D026/D029); periodic correction and external phone command integration still require target checks.
 
 User serial log, 2026-11-29: ESP-IDF 6.1.1, app `1fd883c-dirty`, compiled 11:22:52. Target build and boot passed; RTC accessible at 0x51, OS=0, STOP=0, valid calendar. Invalid timestamp rejected; existing time preserved (write test disabled). Shutdown/reinit passed. UTC advanced from 1795947791 to 1795947811 over 20.040 seconds of logged elapsed time, with four successful five-second progression checks. This demonstrates short-term progression, not clock accuracy or disconnected sleep behavior.
 
@@ -226,17 +227,48 @@ User serial log, 2026-11-29: ESP-IDF 6.1.1, app `1fd883c-dirty`, compiled 11:22:
 - [x] UART1 38400, CFG-VALSET ACK, 40 NAV-PVT frames, zero reported errors, active GPS PM guard and 5428 B internal heap delta in user log.
 - [x] Offline verification target build, automatic source-presence inclusion and NVS checkpoint recovery passed. At 14:47 the saved run 1 report was INTERRUPTED after two requests; reset cause unknown.
 - [x] Cleanup prepared: removed two successful driver setup traces, preserved production functionality and retained offline manual verification/CMake.
-- [ ] Valid UTC/position and completed offline report recovery deferred by user; cleanup target build pending.
+- [x] Valid UTC and 3D position acquired outdoors during 3.11; completed NVS report retrieved after success.
+- [ ] Completed report recovery after a subsequent reboot and independent position tests remain open.
 - [x] Initial named ownership, invalid/duplicate request and unmatched release checks passed.
-- [ ] Last-release rail/UART/task/PM lock cleanup and cached-not-current semantics; restart and fault recovery; heap observations deferred.
+- [x] Final release reported rail/UART/sleep guard off, owners 0 and cached UTC not current during 3.11.
+- [ ] Restart, fault recovery and further heap/task observations remain open.
 - [ ] Concurrent consumer calls, receiver stream interruption, BLE/radio coexistence and disconnected sleep after release; target power/lifecycle regressions during integration.
-- [ ] TimeService policy and RTC write/readback are 3.11, not part of this driver. PPS, GNSS-specific power-saving modes and live tracking remain deferred.
+- [x] TimeService policy and RTC write/readback implemented in 3.11, not part of this driver.
+- [ ] PPS, GNSS-specific power-saving modes and live tracking remain deferred.
 
-**Status:** initial target transport and interrupted report recovery passed; cleanup prepared for user publication. Further GPS verification deferred by user. No valid GNSS time or position yet demonstrated. See MIA_M10Q.md and D028. Proceed to discuss 3.11; RTC write testing with real GNSS UTC remains open.
+**Status:** initial transport, outdoor GNSS acquisition and final release passed. See 3.11 for subsequent evidence; remaining GPS integration checks are open. See MIA_M10Q.md and D028 for the earlier transport verification.
 
 ## Milestone 3.11 — TimeService
 
-Pending: implement D023 with real GNSS time, RTC restore and periodic correction, UTC validity and monotonic deadline separation. Verify RTC write/readback and restart retention; defer smartphone command integration to Stage 4. Calendar rollover and disconnected sleep still require verification. Then headless MeshCore.
+Implemented D023/D029: RTC restore, periodic correction, UTC validity, monotonic deadlines, GPS policy and phone mailbox. Successful GNSS UTC and RTC write/readback verified; post-sync restart retention remains open. Defer smartphone command integration to Stage 4. Calendar rollover and disconnected sleep still require verification.
 
 
-**3.10 naming follow-up:** GPS hardware component is now `MIA_M10Q`; public namespace remains `hardware::gps`. Structural rename prepared, target build pending; deferred tests unchanged.
+**3.10 naming follow-up:** GPS hardware component is now `MIA_M10Q`; public namespace remains `hardware::gps`. User confirmed GitHub update; renamed component built and exercised in the TimeService Fix1 target log. Deferred tests unchanged.
+
+### 3.11 implementation follow-up
+
+- [x] TimeService policy agreed (D029); source, coordinator, CMake and boot-triggered offline verification prepared.
+- [x] ESP-IDF 6.1.1 build and startup on fb81940-dirty after Fix1 (`std::min<uint32_t>` for target integer types).
+- [x] RTC restoration: equal RTC/system epoch 1795965998 in user log.
+- [x] RTC write/readback with real GNSS UTC.
+- [ ] >2 s correction and invalid/unavailable handling.
+- [x] Immediate verification GPS request; 60.010 s acquisition timeout, last-release success, doubled 120 s next timeout and one-hour retry scheduled (3599 s remaining).
+- [x] Successful 23-hour deadline scheduling and verification hold cleanup.
+- [ ] Actual subsequent hourly retry and 23-hour execution.
+- [x] Previous NVS checkpoint recovered on reboot (reset reason 11); new attempt started.
+- [x] Completed offline success report retrieved after completion.
+- [ ] GNSS UTC without position fix and completed report recovery after a later reboot.
+- [ ] Smartphone authorization/transport integration in Stage 4; regression and sleep behavior.
+
+### Outdoor target results and final cleanup — 2026-11-29
+
+- [x] Fix1 target build and startup, timeout handling, previous checkpoint recovery and continuous verification hold after TimeService release.
+- [x] Outdoor run (`fb81940-dirty`, ESP-IDF 6.1.1, compiled 16:36:40, ELF `59ca99d51...`): first eligible UTC 526.182 s, 3D fix, 8 satellites used at shutdown, 526 NAV-PVT frames, zero checksum/oversize/UART errors. Receiver tAcc 1033 ns; system-clock accuracy not independently measured.
+- [x] Opportunistic synchronization after the normal 60 s timeout; system and RTC equal 1795967150, no RTC write pending, all reported errors ESP_OK.
+- [x] Reset adaptive timeout to 60 s, failure count to zero, scheduled next sync in 23 h; final GPS owners 0, receiver/UART/sleep guard off.
+- [x] Current and completed offline reports retrieved after success. Repeated 30 s replays were the same run, not new GPS acquisitions.
+- [x] Final verification-only cleanup prepared: no periodic report replay or deadline after finish; print prior reports at boot and final current report once. Preserve all prior source integration, Fix1 and production synchronization policy.
+- [ ] Final cleanup target reconfigure/build/flash; verify report prints once at completion and once per saved key on next boot.
+- [ ] Periodic RTC correction, invalid RTC/system recovery, failed RTC write repair, actual hourly retry and 23-hour execution, post-sync reboot retention, GPS restart and UTC without position fix, smartphone integration and sleep/coexistence regressions.
+
+**Status:** core TimeService and GNSS hardware verification passed; final cleanup target build and user GitHub update pending. No mandatory 3.12 GNSS debugging milestone: outdoor success resolves the immediate reception concern, though additional signal/UTC diagnostics remain optional. The single 526 s acquisition exceeded the 300 s valid-clock production cap; keep existing limits and reevaluate only with further practical evidence. Next: Stage 4 MeshCore integration. See TimeService.md and D029.

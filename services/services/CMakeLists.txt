@@ -1,6 +1,1 @@
-idf_component_register(
-    SRCS "services.cpp"
-    INCLUDE_DIRS "include"
-    PRIV_REQUIRES
-        log
-)
+idf_component_register(SRCS "services.cpp" INCLUDE_DIRS "include" PRIV_REQUIRES TimeService log)
