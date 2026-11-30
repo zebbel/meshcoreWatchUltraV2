@@ -123,7 +123,7 @@ The application coordinator public header is `meshcore/meshcore/include/MeshCore
 
 ## USB reconnect regression (D033)
 
-D033 target build succeeded but Windows still cannot re-enumerate USB after disconnected sleep. Retain automatic light sleep and VBUS guard, and keep `CONFIG_USJ_NO_AUTO_LS_ON_CONNECTION=y`. Actual disconnected sleep/wake testing is deferred to 4.6 via BLE. USB enumeration remains a separate issue. Startup configuration logs alone do not prove sleep residency or wake cause.
+D033 target build succeeded but Windows still cannot re-enumerate USB after disconnected sleep. Retain automatic light sleep and VBUS guard, and keep `CONFIG_USJ_NO_AUTO_LS_ON_CONNECTION=y`. Actual disconnected sleep/wake testing is assigned to revised 4.5 via BLE. USB enumeration remains a separate issue. Startup configuration logs alone do not prove sleep residency or wake cause.
 
 ## Mandatory pre-upload test cleanup
 
@@ -148,3 +148,24 @@ idf.py flash monitor
 ```
 
 Use a normal or blank SD card rather than the disposable test dataset. Do not erase NVS: keep the verified watch identity. On a blank card, normal startup SD loading and the later first batch are expected. Verify identity loaded, dataset loaded, SD released/powered down, radio off, startup barrier/worker ready, and no `STORAGE_TEST` output. This is a startup regression, not evidence that a 30-minute batch has elapsed. Record the actual production boot before publication. Keep the dedicated test fixture and opt-in build configuration tracked. No additional target results or GitHub publication claimed.
+
+
+## Stage 4.5 BLE companion and PSRAM
+
+Use published 4.4 baseline `18ea67f4`; see D036 and MeshCoreCompanion.md for current architecture and exact verification steps. New dependency pulls the already-existing hardware Bluetooth component into minimal builds. `sdkconfig.defaults` already contains the target-tested NimBLE settings; if existing sdkconfig has conflicting values, retain/enable the tested options from Bluetooth.md. Keep identity and SD format unchanged. Production automatically starts LoRa and BLE once dataset loaded. For actual battery sleep evidence, optionally enable `CONFIG_PM_PROFILING` during verification; no production test instrumentation. Use explicit `-D MESHCORE_HARDWARE_VERIFICATION=OFF -D MESHCORE_VERIFY_STORAGE_WRITES=OFF -D MESHCORE_VERIFY_BLE_RESTART=OFF -D MESHCORE_STORAGE_WRITE_INTERVAL_SECONDS=1800` for normal builds. Test-only PIN output exists only in isolated verification; do not share PINs. Keep fixture source tracked. Full actual protocol/messaging follows in 4.6. Target compile and app verification required before publication.
+
+### 4.5 expanded companion verification
+
+Extract corrected overlay; delete obsolete `main/CompanionPlatformBridge.cpp` and `.h` (new private Services equivalents included). Main CMake no longer builds them, and ordinary Main coordinates only five layers. Normal defaults remain verification OFF, storage fixture OFF, BLE restart fixture OFF, 1800 seconds. After `idf.py fullclean`, use `idf.py -D MESHCORE_HARDWARE_VERIFICATION=ON -D MESHCORE_STORAGE_WRITE_INTERVAL_SECONDS=15 build` on a disposable SD for fast app-driven persistence checks. `idf.py flash monitor`; do not erase NVS. A 15-second interval is not a production setting. For restart add `-D MESHCORE_VERIFY_BLE_RESTART=ON` in a separate verification run. For actual sleep evidence enable `CONFIG_PM_PROFILING` via `idf.py menuconfig`; existing sdkconfig values override defaults, and no production profiling flag is forced. Retain the optional verification file. Production: `idf.py fullclean; idf.py build` after returning profiling to normal configuration. Do not downgrade to older firmware after a v2 settings write without preserving/converting the settings data.
+
+### 4.5 final cleanup and publication gate
+
+Apply the consolidated cleanup overlay (includes the separately supplied Main/hardware CMake fix). Keep `HardwareVerification.cpp`; remove obsolete `main/CompanionPlatformBridge.cpp` and `.h` if present. No functional C++ edits since corrected target-tested source. If profiling was enabled solely for testing, disable `CONFIG_PM_PROFILING` in menuconfig; preserve tested NimBLE/PSRAM/DFS and modem sleep settings. Do not erase NVS or format SD. Restore clean production defaults:
+
+```powershell
+idf.py fullclean
+idf.py build
+idf.py flash monitor
+```
+
+Expect automatically active LoRa and BLE after valid identity and dataset load, no fixture logs/PIN or automatic fixture restart, normal SD batch interval 1800 s. Verify bonded app reconnect and settings/telemetry. The tested host results from earlier implementations remain historical evidence; final cleanup source-equivalence and build selection checks do not replace a real target build. Publish only after explicit user approval.

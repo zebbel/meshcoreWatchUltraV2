@@ -2,7 +2,7 @@ idf_component_register(
     SRCS "IdentityStore.cpp" "MeshCoreStorage.cpp"
     INCLUDE_DIRS "include"
     REQUIRES MeshCorePort esp_common
-    PRIV_REQUIRES NVS SD log esp_timer
+    PRIV_REQUIRES NVS SD log esp_timer fatfs
 )
 # Optional build-time override; default lives in MeshCoreStorageConfig.h.
 if(DEFINED MESHCORE_STORAGE_WRITE_INTERVAL_SECONDS)

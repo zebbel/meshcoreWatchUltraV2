@@ -19,7 +19,7 @@ namespace hardware::bluetooth::detail {
         Wake wake=nullptr;
         bool active=false, subscribed=false;
         uint16_t tx_handle=0;
-        uint32_t failed=0, submitted=0;
+        uint32_t failed=0, submitted=0, session_generation=0;
         unsigned retries=0;
         Ring rx,tx;
         ble_uuid128_t service_uuid{},rx_uuid{},tx_uuid{};

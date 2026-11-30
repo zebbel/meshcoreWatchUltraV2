@@ -2,6 +2,8 @@
 #include "esp_err.h"
 #include "RadioConfig.h"
 #include "MeshCoreData.h"
+#include "CompanionPlatform.h"
+#include "CompanionStatus.h"
 #include <stdint.h>
 #include <stddef.h>
 
@@ -14,12 +16,19 @@ namespace meshcore {
         uint32_t commands_accepted = 0, commands_processed = 0, commands_rejected = 0;
         uint32_t stack_high_watermark_bytes = 0;
         bool ready_event_queued = false;
+        bool runtime_ready = false; // identity, SD dataset, startup attempts complete
+        size_t runtime_psram_bytes = 0;
     };
     // Main-only initialization; no wait for the worker. loop does not run protocol work.
-    void init();
+    void init(const CompanionPlatform &platform = {});
+    // Services binds before Startup release; worker copies callbacks after barrier.
+    esp_err_t configure_companion_platform(const CompanionPlatform &platform);
+    // Main-side platform completion notification; task context only.
+    void notify_companion_platform();
     void loop();
-    // Task-safe bounded copies. Ready means identity and task infrastructure;
-    // SD readiness is separate (get_storage_status().loaded), not network readiness.
+    // Task-safe bounded copies. State::ready permits initial SD reload;
+    // is_ready() means the complete dataset is loaded and startup attempted.
+    // LoRa and BLE readiness remain independent; no smartphone required.
     Status get_status();
     bool is_ready();
     // Queue acceptance only. Check RadioStatus.operation_revision/result after execution.
@@ -28,6 +37,9 @@ namespace meshcore {
     esp_err_t stop_radio();
     esp_err_t restart_radio();
     RadioStatus get_radio_status();
+    esp_err_t start_companion();
+    esp_err_t stop_companion();
+    CompanionStatus get_companion_status();
     // Returns false if no profile is currently applied to hardware.
     bool get_radio_config(RadioConfig &config);
     // Queue acceptance only. StorageStatus records latest executed data command.
@@ -47,6 +59,6 @@ namespace meshcore {
     bool get_contact(size_t index, uint32_t revision, ContactRecord &contact);
     bool get_channel(size_t index, uint32_t revision, ChannelInfo &channel);
     // Publishes events::MeshCoreReady (events/MeshCoreEvents.h) once from the worker
-    // after Startup release and initialization. EventBus dispatches in Main; on overflow
+    // after initial dataset load and automatic radio/BLE startup attempts. EventBus dispatches in Main; on overflow
     // the persistent state remains authoritative. No ISR publication or automatic retry.
 }

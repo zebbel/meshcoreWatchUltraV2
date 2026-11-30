@@ -20,7 +20,7 @@ namespace detail {
     Slot *find(const char *n){if(!valid_name(n))return nullptr;for(auto &s:slots)if(!strcmp(s.name,n))return &s;return nullptr;}
     void notify(Slot &s){if(s.active && s.wake)s.wake();}
     void notify_all(){for(auto &s:slots)notify(s);}
-    void clear_frames(Slot &s){s.failed+=static_cast<uint32_t>(s.tx.count);s.rx.clear();s.tx.clear();s.retries=0;}
+    void clear_frames(Slot &s){++s.session_generation;s.failed+=static_cast<uint32_t>(s.tx.count);s.rx.clear();s.tx.clear();s.retries=0;}
     static bool ready(const Slot &s){return accepting && host_ready && s.active && s.subscribed && status.authenticated && connection!=no_connection;}
     static int access(uint16_t conn,uint16_t attr,ble_gatt_access_ctxt *ctx,void *arg){
         Guard g; if(!g.held)return BLE_ATT_ERR_UNLIKELY;
@@ -131,8 +131,10 @@ esp_err_t register_transport(const TransportConfig &c){
     strcpy(free->name,c.consumer);free->uuids=c.uuids;free->wake=c.wake;return ESP_OK;
 }
 esp_err_t unregister_transport(const char *n){LifecycleGuard l;Guard g;if(!l.held||!g.held)return ESP_ERR_TIMEOUT;if(status.state!=State::off)return ESP_ERR_INVALID_STATE;auto *s=find(n);if(!s)return ESP_ERR_NOT_FOUND;s->name[0]=0;s->wake=nullptr;clear_frames(*s);s->failed=s->submitted=0;return ESP_OK;}
-TransportStatus get_transport_status(const char *n){Guard g;TransportStatus out{};if(!g.held)return out;auto *s=find(n);if(!s)return out;out.registered=true;out.active=s->active;out.ready=ready(*s);out.rx_pending=s->rx.count;out.tx_pending=s->tx.count;out.tx_failed=s->failed;out.tx_submitted=s->submitted;return out;}
+TransportStatus get_transport_status(const char *n){Guard g;TransportStatus out{};if(!g.held)return out;auto *s=find(n);if(!s)return out;out.registered=true;out.active=s->active;out.ready=ready(*s);out.session_generation=s->session_generation;out.mtu=status.mtu;out.rx_pending=s->rx.count;out.tx_pending=s->tx.count;out.tx_failed=s->failed;out.tx_submitted=s->submitted;return out;}
 bool receive(const char *n,Frame &f){Guard g;if(!g.held)return false;auto *s=find(n);if(!s||!s->active||!s->rx.count)return false;f=s->rx.front();s->rx.pop();return true;}
+bool receive_for_session(const char *n,uint32_t generation,Frame &f){Guard g;if(!g.held)return false;auto *s=find(n);if(!s||!ready(*s)||s->session_generation!=generation||!s->rx.count)return false;f=s->rx.front();s->rx.pop();return true;}
+esp_err_t send_for_session(const char *n,uint32_t generation,const uint8_t *data,size_t len){if(!data||!len||len>max_frame_size)return ESP_ERR_INVALID_ARG;Guard g;if(!g.held)return ESP_ERR_TIMEOUT;auto *s=find(n);if(!s)return ESP_ERR_NOT_FOUND;if(!ready(*s)||s->session_generation!=generation)return ESP_ERR_INVALID_STATE;if(len+3>status.mtu)return ESP_ERR_INVALID_SIZE;Frame f{};f.length=static_cast<uint16_t>(len);memcpy(f.data,data,len);if(!s->tx.push(f))return ESP_ERR_NO_MEM;kick_tx();return ESP_OK;}
 bool can_send(const char *n,size_t len){Guard g;if(!g.held)return false;auto *s=find(n);return s&&ready(*s)&&len&&len<=max_frame_size&&len+3<=status.mtu&&s->tx.count<queue_capacity;}
 esp_err_t send(const char *n,const uint8_t *data,size_t len){if(!data||!len||len>max_frame_size)return ESP_ERR_INVALID_ARG;Guard g;if(!g.held)return ESP_ERR_TIMEOUT;auto *s=find(n);if(!s)return ESP_ERR_NOT_FOUND;if(!ready(*s))return ESP_ERR_INVALID_STATE;if(len+3>status.mtu)return ESP_ERR_INVALID_SIZE;Frame f{};f.length=static_cast<uint16_t>(len);memcpy(f.data,data,len);if(!s->tx.push(f))return ESP_ERR_NO_MEM;kick_tx();return ESP_OK;}
 }

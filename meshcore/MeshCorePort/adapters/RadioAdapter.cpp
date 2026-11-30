@@ -141,6 +141,7 @@ namespace meshcore {
         }
         if(!available) return 0;
         ++status_.packets_received;
+        status_.rx_airtime_ms += airtime_ms(status_.applied,packet.length);
         status_.last_rssi_dbm = packet.rssi_dbm; status_.last_snr_db = packet.snr_db;
         status_.signal_valid = true;
         if(packet.length > size){ ++status_.receive_errors; status_.last_error = ESP_ERR_INVALID_SIZE; return 0; }
@@ -184,7 +185,7 @@ namespace meshcore {
             if(rf::get_state() != rf::State::receiving) fail_radio(err);
             return false;
         }
-        tx_active_ = true; tx_result_ = TxResult::pending;
+        tx_active_ = true; tx_result_ = TxResult::pending;pending_airtime_ms_=airtime;
         status_.last_tx_result = TxResult::pending; status_.state = RadioState::transmitting;
         return true;
     }
@@ -204,10 +205,10 @@ namespace meshcore {
     bool RadioAdapter::isSendComplete(){ poll_tx(); return tx_active_ && tx_result_ == TxResult::success; }
     void RadioAdapter::settle_tx(TxResult result){
         if(!tx_active_) return;
-        if(result == TxResult::success) ++status_.packets_transmitted;
+        if(result == TxResult::success){++status_.packets_transmitted;status_.tx_airtime_ms+=pending_airtime_ms_;}
         else if(result == TxResult::aborted) ++status_.transmit_aborted;
         else { ++status_.transmit_errors; if(result == TxResult::timeout) ++status_.transmit_timeouts; }
-        status_.last_tx_result = result; tx_active_ = false; tx_result_ = TxResult::none;
+        status_.last_tx_result = result; tx_active_ = false; tx_result_ = TxResult::none;pending_airtime_ms_=0;
     }
     void RadioAdapter::onSendFinished(){
         if(!tx_active_) return;

@@ -84,12 +84,12 @@ namespace detail {
             advertise(true);break;
         case BLE_GAP_EVENT_ADV_COMPLETE: advertising_active=false;advertise(false);break;
         case BLE_GAP_EVENT_MTU:{Guard g;if(g.held&&connection==e->mtu.conn_handle){status.mtu=e->mtu.value;notify_all();kick_tx();}}break;
-        case BLE_GAP_EVENT_SUBSCRIBE:{Guard g;if(g.held&&connection==e->subscribe.conn_handle){for(auto &s:slots)if(s.tx_handle==e->subscribe.attr_handle){s.subscribed=e->subscribe.cur_notify!=0;if(!s.subscribed){s.failed+=s.tx.count;s.tx.clear();s.retries=0;}notify(s);}kick_tx();}}break;
+        case BLE_GAP_EVENT_SUBSCRIBE:{Guard g;if(g.held&&connection==e->subscribe.conn_handle){for(auto &s:slots)if(s.tx_handle==e->subscribe.attr_handle){const bool subscribed=e->subscribe.cur_notify!=0;if(s.subscribed!=subscribed){clear_frames(s);s.subscribed=subscribed;}notify(s);}kick_tx();}}break;
         case BLE_GAP_EVENT_PASSKEY_ACTION:
             if(e->passkey.params.action==BLE_SM_IOACT_DISP){ble_sm_io io{};io.action=BLE_SM_IOACT_DISP;io.passkey=pin?pin:100000+esp_random()%900000;int rc=ble_sm_inject_io(e->passkey.conn_handle,&io);Guard g;if(g.held&&accepting&&connection==e->passkey.conn_handle){status.active_pairing_pin=rc?0:io.passkey;notify_all();}}break;
         case BLE_GAP_EVENT_ENC_CHANGE:{
             ble_gap_conn_desc d{};bool enc=e->enc_change.status==0&&ble_gap_conn_find(e->enc_change.conn_handle,&d)==0&&d.sec_state.encrypted;bool auth=enc&&d.sec_state.authenticated&&d.sec_state.bonded;
-            {Guard g;if(!g.held||connection!=e->enc_change.conn_handle)return 0;status.active_pairing_pin=0;status.encrypted=enc;status.authenticated=auth;if(accepting)status.state=auth?State::authenticated:State::connected;notify_all();kick_tx();}
+            {Guard g;if(!g.held||connection!=e->enc_change.conn_handle)return 0;status.active_pairing_pin=0;if(status.authenticated&&!auth){for(auto &s:slots)clear_frames(s);}status.encrypted=enc;status.authenticated=auth;if(accepting)status.state=auth?State::authenticated:State::connected;notify_all();kick_tx();}
             if(!auth && !shutting_down){
                 ble_gap_terminate(e->enc_change.conn_handle,BLE_ERR_REM_USER_CONN_TERM);
             }

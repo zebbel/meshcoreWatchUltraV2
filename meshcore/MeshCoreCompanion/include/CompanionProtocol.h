@@ -1,0 +1,56 @@
+#pragma once
+#include "CompanionPlatform.h"
+#include "CompanionStatus.h"
+#include "MeshCoreStorage.h"
+#include "BleTransportAdapter.h"
+
+namespace meshcore {
+    // Owner-task interface. No public private-key or channel-secret getters.
+    struct CompanionHost {
+        storage::Store &store;
+        const IdentityInfo &identity;
+        CompanionPlatform platform;
+        esp_err_t (*set_settings)(const NodeSettings &);
+        esp_err_t (*upsert_contact)(const ContactRecord &);
+        esp_err_t (*delete_contact)(const uint8_t *);
+        esp_err_t (*set_channel)(size_t, const ChannelConfig &);
+        esp_err_t (*delete_channel)(size_t);
+        esp_err_t (*set_scope)(const storage::ScopeConfig &) = nullptr;
+        RadioStatus (*radio_status)() = nullptr;
+    };
+    // All buffers and iterator state live in the PSRAM-owned instance. No task
+    // or timer; service is called only by MeshCore, with bounded frame budget.
+    class CompanionProtocol {
+    public:
+        esp_err_t start(const IdentityInfo &identity, BleTransportAdapter::Wake wake);
+        esp_err_t stop();
+        bool service(CompanionHost &host, int64_t now);
+        int64_t deadline_us() const;
+        CompanionStatus status() const { auto copy=status_;copy.protocol_blocked=blocked_session_;return copy; }
+    private:
+        using Frame = BleTransportAdapter::Frame;
+        BleTransportAdapter transport_{};
+        CompanionStatus status_{};
+        bool have_session_ = false;
+        Frame input_{}, output_{};
+        uint32_t session_ = 0;
+        int64_t output_due_ = -1, time_due_ = -1, submission_due_ = -1;
+        bool awaiting_submission_ = false, blocked_session_ = false;
+        uint32_t submitted_before_ = 0, failed_before_ = 0;
+        bool time_pending_ = false;
+        uint32_t time_ticket_ = 0;
+        bool contacts_active_ = false;
+        size_t contact_index_ = 0, contact_count_ = 0;
+        uint32_t contact_revision_ = 0, since_ = 0, most_recent_ = 0;
+        void refresh();
+        void reset_session();
+        void handle(CompanionHost &host, int64_t now);
+        void next_contact(CompanionHost &host);
+        void contact_frame(const ContactRecord &contact);
+        void code(uint8_t value);
+        void error(uint8_t value);
+        void result(esp_err_t value);
+        void queue_output(int64_t now);
+        bool send_output(int64_t now);
+    };
+}

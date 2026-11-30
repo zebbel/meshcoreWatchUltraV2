@@ -8,6 +8,12 @@
 #include "MeshIdentityStore.h"
 #include "CryptoSupport.h"
 #include "Scheduler.h"
+#include "Bluetooth.h"
+#include "AXP2101.h"
+#include "esp_pm.h"
+#include "esp_sleep.h"
+#include "esp_heap_caps.h"
+#include "sdkconfig.h"
 #include "esp_log.h"
 #include <cstring>
 #include <cstdio>
@@ -24,7 +30,7 @@ namespace {
     class FixtureRng final : public mesh::RNG {
         void random(uint8_t *dest,size_t n) override { for(size_t i=0;i<n;++i) dest[i]=uint8_t(i+1); }
     };
-    enum class Phase : uint8_t { startup, wait_radio, issue, wait_command, wait_batch, finished };
+    enum class Phase : uint8_t { startup, issue, wait_command, wait_batch, finished };
     Phase phase=Phase::startup;
     unsigned passed=0, failed=0, step=0;
     int64_t limit=0, first_deadline=-1;
@@ -114,17 +120,21 @@ namespace {
         if(phase==Phase::startup){
             const auto state=get_status();
             if(state.state==State::fault){ check(false,"identity/worker initialization"); finish(); return; }
-            if(!is_ready()){ poll_again(now); return; }
+            if(state.state!=State::ready){ poll_again(now); return; }
             const auto s=get_storage_status();
             const auto info=get_identity();
             check(verify_identity(info),"public identity matches committed NVS record");
-            check(get_radio_status().state==RadioState::off,"radio off at production startup");
+            check(state.runtime_psram_bytes>0,"explicit PSRAM runtime allocation");
             if(!s.loaded){
-                check(info.valid && start_radio()==ESP_ERR_INVALID_STATE && set_settings(NodeSettings{})==ESP_ERR_INVALID_STATE,
-                    "identity retained; missing/unreadable SD prevents radio start and edits");
+                check(info.valid && !is_ready() && !get_companion_status().active && get_radio_status().state==RadioState::off &&
+                    start_radio()==ESP_ERR_INVALID_STATE && start_companion()==ESP_ERR_INVALID_STATE && set_settings(NodeSettings{})==ESP_ERR_INVALID_STATE,
+                    "identity retained; missing/unreadable SD prevents radio, BLE and edits");
                 ESP_LOGI(tag,"SD unavailable (%s); insert card and reboot or use reload_storage()",esp_err_to_name(s.last_error));
                 finish(); return;
             }
+            check(is_ready(),"dataset ready after automatic startup attempts");
+            check(get_radio_status().state==RadioState::receiving,"automatic continuous RX startup");
+            check(get_companion_status().active,"automatic Bluetooth request");
             check(get_settings(updated),"settings snapshot available");
             check(get_radio_status().profile_selected,"persisted/default radio profile selected");
             std::strcpy(contact.name,"MC44-Contact"); contact.gps_lat=-123456; contact.lastmod=42;
@@ -147,18 +157,9 @@ namespace {
             std::strcpy(updated.node_name,marker); updated.share_position=false;
             first_deadline=s.next_write_us; batches_before=s.batches_attempted;
             rx_before=get_radio_status().packets_received;
-            previous_revision=get_radio_status().operation_revision;
-            if(start_radio()!=ESP_OK){ check(false,"RX start accepted"); finish(); return; }
-            phase=Phase::wait_radio;
+            if(get_radio_status().state!=RadioState::receiving){check(false,"continuous RX before SD batch");finish();return;}
+            phase=Phase::issue;
             limit=now+(int64_t(storage_config::write_interval_seconds)+60)*1000000;
-        }else if(phase==Phase::wait_radio){
-            const auto r=get_radio_status();
-            if(r.operation_revision!=previous_revision){
-                const bool receiving=r.operation_result==ESP_OK && r.state==RadioState::receiving;
-                check(receiving,"continuous RX before SD batch");
-                if(!receiving){ finish(); return; }
-                phase=Phase::issue;
-            }
         }else if(phase==Phase::issue){
             previous_revision=get_storage_status().operation_revision;
             if(issue_step()!=ESP_OK){ check(false,"owner command accepted"); finish(); return; }
@@ -180,11 +181,68 @@ namespace {
         }
         if(phase!=Phase::finished) poll_again(now);
     }
+    // Pairing PIN display and observation are confined to this alternate entry
+    // point. On battery, do not add periodic deadlines just for diagnostics.
+    void companion_monitor(){
+        namespace ble=hardware::bluetooth;
+        constexpr char ble_tag[]="BLE_TEST";
+        static uint32_t previous_pin=0,previous_generation=UINT32_MAX,previous_received=UINT32_MAX,previous_submitted=UINT32_MAX;
+        static bool previous_ready=false,previous_advertising=false,previous_active=false,have_usb=false,last_usb=false;
+        static int64_t next_summary=0;
+        const auto now=scheduler::now_us();const auto link=ble::get_status();const auto c=get_companion_status();
+        const auto b=hardware::axp2101::get_battery_state();const bool usb=!b.valid||b.charger_connected;
+        if(link.active_pairing_pin && link.active_pairing_pin!=previous_pin)
+            ESP_LOGI(ble_tag,"Verification pairing PIN: %06lu",static_cast<unsigned long>(link.active_pairing_pin));
+        previous_pin=link.active_pairing_pin;
+        if(c.connection_generation!=previous_generation||c.ready!=previous_ready||c.advertising!=previous_advertising||c.active!=previous_active){
+            ESP_LOGI(ble_tag,"active=%u advertising=%u connected=%u authenticated=%u ready=%u MTU=%u generation=%lu",unsigned(c.active),unsigned(c.advertising),unsigned(c.connected),unsigned(c.authenticated),unsigned(c.ready),unsigned(c.mtu),static_cast<unsigned long>(c.connection_generation));
+            if(c.advertising||c.ready)ESP_LOGI(ble_tag,"Link memory: internal free=%u largest=%u PSRAM free=%u",unsigned(heap_caps_get_free_size(MALLOC_CAP_INTERNAL|MALLOC_CAP_8BIT)),unsigned(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL|MALLOC_CAP_8BIT)),unsigned(heap_caps_get_free_size(MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT)));
+            previous_generation=c.connection_generation;previous_ready=c.ready;previous_advertising=c.advertising;previous_active=c.active;
+        }
+        if(now>=next_summary && (c.frames_received!=previous_received||c.transport_tx_submitted!=previous_submitted)){
+            const auto s=get_storage_status();const auto r=get_radio_status();
+            ESP_LOGI(ble_tag,"RX commands=%lu responses queued=%lu submitted=%lu failures=%lu/%lu; contacts=%u channels=%u dirty=0x%02x raw LoRa RX=%lu",
+                static_cast<unsigned long>(c.frames_received),static_cast<unsigned long>(c.responses_queued),static_cast<unsigned long>(c.transport_tx_submitted),
+                static_cast<unsigned long>(c.responses_failed),static_cast<unsigned long>(c.transport_tx_failed),unsigned(s.contact_count),unsigned(s.channel_count),unsigned(s.dirty_files),static_cast<unsigned long>(r.packets_received));
+            previous_received=c.frames_received;previous_submitted=c.transport_tx_submitted;next_summary=now+1000000;
+        }
+        if(b.valid&&(!have_usb||usb!=last_usb)){
+            if(usb){
+                ESP_LOGI(ble_tag,"USB/VBUS present; wake mask=0x%08lx; internal free=%u largest=%u PSRAM free=%u",
+                    static_cast<unsigned long>(esp_sleep_get_wakeup_causes()),unsigned(heap_caps_get_free_size(MALLOC_CAP_INTERNAL|MALLOC_CAP_8BIT)),
+                    unsigned(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL|MALLOC_CAP_8BIT)),unsigned(heap_caps_get_free_size(MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT)));
+#if CONFIG_PM_PROFILING
+                // ESP-IDF reports successful and rejected automatic sleep counts.
+                esp_pm_dump_locks(stdout);
+#else
+                ESP_LOGI(ble_tag,"PM profiling disabled; enable CONFIG_PM_PROFILING for actual sleep counts");
+#endif
+            }
+            have_usb=true;last_usb=usb;
+        }
+#ifdef MESHCORE_VERIFY_BLE_RESTART
+        static unsigned restart_phase=0;static uint32_t revision=0;
+        if(phase==Phase::finished && !exercise_writes){
+            if(restart_phase==0&&c.ready&&c.frames_received>=2){
+                revision=c.operation_revision;if(stop_companion()==ESP_OK)restart_phase=1;
+            }else if(restart_phase==1&&c.operation_revision!=revision){
+                const bool stopped=c.operation_result==ESP_OK&&!c.active&&get_radio_status().state==RadioState::receiving;
+                ESP_LOGI(ble_tag,"%s: stop companion independently of LoRa",stopped?"PASS":"FAIL");
+                revision=c.operation_revision;restart_phase=stopped&&start_companion()==ESP_OK?2:4;
+            }else if(restart_phase==2&&c.operation_revision!=revision){
+                const bool started=c.operation_result==ESP_OK&&c.active&&get_radio_status().state==RadioState::receiving;
+                ESP_LOGI(ble_tag,"%s: restart companion independently of LoRa; reconnect from app",started?"PASS":"FAIL");restart_phase=started?3:4;
+            }else if(restart_phase==3&&c.ready){ESP_LOGI(ble_tag,"PASS: authenticated subscribed link after restart");restart_phase=4;}
+        }
+#endif
+        if(usb)scheduler::request_deadline(now+250000);
+    }
+
 }
 extern "C" void app_main(){
     core::init(); hardware::init(); meshcore::init(); services::init(); watch_ui::init();
     while(true){
         hardware::loop(); meshcore::loop(); services::loop(); watch_ui::loop();
-        verification_loop(); core::loop();
+        verification_loop(); companion_monitor(); core::loop();
     }
 }

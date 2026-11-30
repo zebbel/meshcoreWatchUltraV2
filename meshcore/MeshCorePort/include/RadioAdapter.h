@@ -37,6 +37,7 @@ namespace meshcore {
         bool cad_checked_ = false, cad_clear_ = false;
         int64_t cad_at_us_ = 0;
         TxResult tx_result_ = TxResult::none;
+        uint32_t pending_airtime_ms_ = 0;
         void invalidate_cad(){ cad_checked_ = false; }
         bool scan_clear();
         void poll_tx();

@@ -4,6 +4,10 @@
 #include "RandomAdapter.h"
 #include "MeshIdentityStore.h"
 #include "MeshCoreStorage.h"
+#include "CompanionProtocol.h"
+#include "esp_heap_caps.h"
+#include <new>
+#include <cstdlib>
 #include "CryptoSupport.h"
 #include <algorithm>
 #include <cstring>
@@ -14,6 +18,7 @@
 #include "esp_attr.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "freertos/semphr.h"
 #include <limits>
 
 namespace meshcore {
@@ -27,20 +32,22 @@ namespace meshcore {
         static_assert(stack_bytes % sizeof(StackType_t) == 0);
         alignas(16) DRAM_ATTR StackType_t stack_storage[stack_bytes / sizeof(StackType_t)]{};
         DRAM_ATTR StaticTask_t task_storage{};
-        portMUX_TYPE lock = portMUX_INITIALIZER_UNLOCKED;
+        // All callers are tasks. Never access external RAM under an ISR spinlock.
+        // Static internal mutex covers only bounded copies / RAM mutations, not I/O.
+        StaticSemaphore_t state_mutex_storage{};
+        SemaphoreHandle_t state_mutex = nullptr;
+        void take_state(){ if(state_mutex && xSemaphoreTake(state_mutex,portMAX_DELAY)!=pdTRUE) std::abort(); }
+        void give_state(){ if(state_mutex) xSemaphoreGive(state_mutex); }
         TaskHandle_t worker = nullptr;
         Status status{};
         struct Command {
             RadioOperation operation = RadioOperation::none;
             RadioConfig config{};
             detail::DataCommand data{};
+            CompanionOperation companion = CompanionOperation::none;
         };
         RadioStatus radio_snapshot{};
-        RadioAdapter radio;
-        RandomAdapter rng;
-        mesh::LocalIdentity identity;
         IdentityInfo identity_snapshot{};
-        storage::Store store;
         StorageStatus storage_snapshot{};
         uint32_t data_revision = 0;
         DataOperation last_data_operation = DataOperation::none;
@@ -48,26 +55,47 @@ namespace meshcore {
         uint32_t operation_revision = 0;
         RadioOperation last_operation = RadioOperation::none;
         esp_err_t operation_result = ESP_OK;
-        detail::CommandQueue<Command, queue_capacity> commands;
+        CompanionStatus companion_snapshot{};
+        CompanionPlatform platform{};
+        uint32_t companion_revision=0;
+        bool ready_notification_attempted=false; // owner only
+        CompanionOperation last_companion_operation=CompanionOperation::none;
+        esp_err_t companion_result=ESP_OK;
+        struct Runtime {
+            RadioAdapter radio;
+            RandomAdapter rng;
+            mesh::LocalIdentity identity;
+            storage::Store store;
+            CompanionProtocol companion;
+            detail::CommandQueue<Command, queue_capacity> commands;
+        };
+        Runtime *runtime=nullptr;
+        void wake_owner(){ if(worker) xTaskNotifyGive(worker); }
+        void log_memory(const char *phase){
+            ESP_LOGI(tag,"%s: MeshCore PSRAM=%u bytes; internal free=%u largest=%u; PSRAM free=%u",phase,
+                unsigned(sizeof(Runtime)),unsigned(heap_caps_get_free_size(MALLOC_CAP_INTERNAL|MALLOC_CAP_8BIT)),
+                unsigned(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL|MALLOC_CAP_8BIT)),
+                unsigned(heap_caps_get_free_size(MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT)));
+        }
 
         esp_err_t submit_command(const Command &command){
             TaskHandle_t target = nullptr;
             esp_err_t result = ESP_OK;
-            portENTER_CRITICAL(&lock);
+            take_state();
             if(status.state != State::ready || worker == nullptr){
                 result = ESP_ERR_INVALID_STATE;
             }else if(!storage_snapshot.loaded && command.data.operation != DataOperation::reload &&
-                     command.operation != RadioOperation::stop){
+                     command.operation != RadioOperation::stop && command.companion != CompanionOperation::stop){
                 result = ESP_ERR_INVALID_STATE;
-            }else if(!commands.push(command)){
+            }else if(!runtime->commands.push(command)){
                 result = ESP_ERR_NO_MEM;
             }else{
                 ++status.commands_accepted;
-                status.commands_pending = commands.size();
+                status.commands_pending = runtime->commands.size();
                 target = worker;
             }
             if(result != ESP_OK) ++status.commands_rejected;
-            portEXIT_CRITICAL(&lock);
+            give_state();
             // Enqueue before signalling. The retained notification closes the wait race.
             if(target != nullptr) xTaskNotifyGive(target);
             return result;
@@ -88,71 +116,117 @@ namespace meshcore {
         }
 
         void publish_radio_status(){
-            auto copy = radio.status();
+            auto copy = runtime->radio.status();
             copy.operation_revision = operation_revision;
             copy.last_operation = last_operation;
             copy.operation_result = operation_result;
-            portENTER_CRITICAL(&lock);
+            take_state();
             radio_snapshot = copy;
-            portEXIT_CRITICAL(&lock);
+            give_state();
         }
         void copy_storage_status_locked(){
-            storage_snapshot=store.status();
+            storage_snapshot=runtime->store.status();
             storage_snapshot.operation_revision=data_revision;
             storage_snapshot.last_operation=last_data_operation;
             storage_snapshot.operation_result=data_result;
         }
         void publish_storage_status(){
-            portENTER_CRITICAL(&lock);
+            take_state();
             copy_storage_status_locked();
-            portEXIT_CRITICAL(&lock);
+            give_state();
         }
         bool same_radio(const RadioConfig &a,const RadioConfig &b){
             return a.frequency_hz==b.frequency_hz && a.bandwidth_hz==b.bandwidth_hz &&
                 a.spreading_factor==b.spreading_factor && a.coding_rate==b.coding_rate && a.tx_power_dbm==b.tx_power_dbm;
         }
+        void publish_companion_status(){
+            auto copy=runtime->companion.status();copy.operation_revision=companion_revision;
+            copy.last_operation=last_companion_operation;copy.operation_result=companion_result;
+            take_state();companion_snapshot=copy;give_state();
+        }
+        esp_err_t activate_companion(CompanionOperation op){
+            companion_result=op==CompanionOperation::start?runtime->companion.start(identity_snapshot,wake_owner):runtime->companion.stop();
+            last_companion_operation=op;++companion_revision;return companion_result;
+        }
         esp_err_t load_dataset(){
-            if(store.status().loaded) return ESP_ERR_INVALID_STATE;
-            const auto err=store.load(scheduler::now_us());
+            if(runtime->store.status().loaded) return ESP_ERR_INVALID_STATE;
+            const auto err=runtime->store.load(scheduler::now_us());
             if(err==ESP_OK){
-                // Select persisted config but leave SX1262 powered OFF.
-                const auto configured=radio.configure(store.settings().radio);
-                if(configured!=ESP_OK) return configured;
-                radio.setCADEnabled(store.settings().cad_enabled);
+                // Independent startup attempts: one peripheral failing must not
+                // prevent the other from becoming operational.
+                operation_result=runtime->radio.configure(runtime->store.settings().radio);
+                if(operation_result==ESP_OK){
+                    runtime->radio.setCADEnabled(runtime->store.settings().cad_enabled);
+                    operation_result=runtime->radio.start();
+                }
+                last_operation=RadioOperation::start;++operation_revision;
+                if(operation_result!=ESP_OK) ESP_LOGW(tag,"Automatic LoRa start failed: %s",esp_err_to_name(operation_result));
+                log_memory("Before BLE");
+                const auto ble_error=activate_companion(CompanionOperation::start);
+                if(ble_error!=ESP_OK) ESP_LOGW(tag,"Automatic companion start failed: %s",esp_err_to_name(ble_error));
+                log_memory("After BLE request");
             }
             return err;
         }
-        void dispatch_data(const detail::DataCommand &data){
+        esp_err_t dispatch_data(const detail::DataCommand &data){
             esp_err_t result=ESP_OK;
             // Potential I/O stays outside the snapshot lock. The data mutation
             // and its revision/result are published together under the lock.
             if(data.operation==DataOperation::reload){
                 result=load_dataset();
-            }else if(!store.status().loaded){
+            }else if(!runtime->store.status().loaded){
                 result=ESP_ERR_INVALID_STATE;
             }else if(data.operation==DataOperation::settings){
                 if(!storage::Store::valid_settings(data.settings)) result=ESP_ERR_INVALID_ARG;
-                else if(!same_radio(store.settings().radio,data.settings.radio)) result=radio.configure(data.settings.radio);
-                if(result==ESP_OK) radio.setCADEnabled(data.settings.cad_enabled);
+                else if(!same_radio(runtime->store.settings().radio,data.settings.radio)) result=runtime->radio.configure(data.settings.radio);
+                if(result==ESP_OK) runtime->radio.setCADEnabled(data.settings.cad_enabled);
             }
             const auto now=scheduler::now_us();
-            portENTER_CRITICAL(&lock);
+            take_state();
             if(result==ESP_OK){
                 switch(data.operation){
                     case DataOperation::reload: break; // already loaded outside lock
-                    case DataOperation::settings: result=store.set_settings(data.settings,now); break;
-                    case DataOperation::upsert_contact: result=store.upsert_contact(data.contact,now); break;
-                    case DataOperation::delete_contact: result=store.delete_contact(data.contact.public_key,now); break;
-                    case DataOperation::set_channel: result=store.set_channel(data.index,data.channel,now); break;
-                    case DataOperation::delete_channel: result=store.delete_channel(data.index,now); break;
+                    case DataOperation::settings: result=runtime->store.set_settings(data.settings,now); break;
+                    case DataOperation::upsert_contact: result=runtime->store.upsert_contact(data.contact,now); break;
+                    case DataOperation::delete_contact: result=runtime->store.delete_contact(data.contact.public_key,now); break;
+                    case DataOperation::set_channel: result=runtime->store.set_channel(data.index,data.channel,now); break;
+                    case DataOperation::delete_channel: result=runtime->store.delete_channel(data.index,now); break;
                     default: result=ESP_ERR_INVALID_ARG; break;
                 }
             }
             data_result=result; last_data_operation=data.operation; ++data_revision;
             copy_storage_status_locked();
-            portEXIT_CRITICAL(&lock);
+            give_state();return result;
+        }
+        esp_err_t owner_settings(const NodeSettings &s){detail::DataCommand d{};d.operation=DataOperation::settings;d.settings=s;return dispatch_data(d);}
+        esp_err_t owner_upsert(const ContactRecord &c){detail::DataCommand d{};d.operation=DataOperation::upsert_contact;d.contact=c;return dispatch_data(d);}
+        esp_err_t owner_delete(const uint8_t *key){detail::DataCommand d{};d.operation=DataOperation::delete_contact;std::memcpy(d.contact.public_key,key,32);return dispatch_data(d);}
+        esp_err_t owner_channel(size_t i,const ChannelConfig &c){detail::DataCommand d{};d.operation=DataOperation::set_channel;d.index=i;d.channel=c;const auto err=dispatch_data(d);meshcore_port::crypto::wipe(&d.channel,sizeof(d.channel));return err;}
+        esp_err_t owner_scope(const storage::ScopeConfig &scope){
+            const auto now=scheduler::now_us();take_state();
+            const auto err=runtime->store.set_scope(scope,now);
+            data_result=err;last_data_operation=DataOperation::settings;++data_revision;
+            copy_storage_status_locked();give_state();return err;
+        }
+        RadioStatus owner_radio_status(){return runtime->radio.status();}
+        esp_err_t owner_delete_channel(size_t i){detail::DataCommand d{};d.operation=DataOperation::delete_channel;d.index=i;return dispatch_data(d);}
+        void maybe_publish_ready(){
+            if(!runtime->store.status().loaded)return;
+            take_state();status.runtime_ready=true;give_state();
+            if(ready_notification_attempted)return;
+            ready_notification_attempted=true;
+            const bool queued=events::publish(events::MeshCoreReady{});
+            take_state();status.ready_event_queued=queued;give_state();
+            if(!queued) ESP_LOGW(tag,"MeshCoreReady notification not queued");
+            scheduler::wake();
         }
         void dispatch(const Command &command){
+            if(command.companion!=CompanionOperation::none){
+                if(command.companion==CompanionOperation::start&&!runtime->store.status().loaded){
+                    companion_result=ESP_ERR_INVALID_STATE;last_companion_operation=command.companion;++companion_revision;
+                }else activate_companion(command.companion);
+                return;
+            }
             if(command.data.operation!=DataOperation::none){
                 dispatch_data(command.data);
                 return;
@@ -160,22 +234,22 @@ namespace meshcore {
             esp_err_t result = ESP_ERR_INVALID_ARG;
             switch(command.operation){
                 case RadioOperation::configure: {
-                    if(!store.status().loaded){ result=ESP_ERR_INVALID_STATE; break; }
+                    if(!runtime->store.status().loaded){ result=ESP_ERR_INVALID_STATE; break; }
                     // Preserve explicit configure semantics even for the same profile.
-                    result=radio.configure(command.config);
+                    result=runtime->radio.configure(command.config);
                     if(result==ESP_OK){
-                        auto settings=store.settings(); settings.radio=command.config;
+                        auto settings=runtime->store.settings(); settings.radio=command.config;
                         const auto now=scheduler::now_us();
-                        portENTER_CRITICAL(&lock);
-                        result=store.set_settings(settings,now);
+                        take_state();
+                        result=runtime->store.set_settings(settings,now);
                         copy_storage_status_locked();
-                        portEXIT_CRITICAL(&lock);
+                        give_state();
                     }
                     break;
                 }
-                case RadioOperation::start: result = store.status().loaded ? radio.start() : ESP_ERR_INVALID_STATE; break;
-                case RadioOperation::stop: result = radio.stop(); break;
-                case RadioOperation::restart: result = store.status().loaded ? radio.restart() : ESP_ERR_INVALID_STATE; break;
+                case RadioOperation::start: result = runtime->store.status().loaded ? runtime->radio.start() : ESP_ERR_INVALID_STATE; break;
+                case RadioOperation::stop: result = runtime->radio.stop(); break;
+                case RadioOperation::restart: result = runtime->store.status().loaded ? runtime->radio.restart() : ESP_ERR_INVALID_STATE; break;
                 case RadioOperation::none: break;
             }
             ++operation_revision;
@@ -185,24 +259,23 @@ namespace meshcore {
 
         void worker_main(void *){
             startup::wait();
-            portENTER_CRITICAL(&lock);
+            take_state();
             status.state = State::initializing;
-            portEXIT_CRITICAL(&lock);
-            // No Wi-Fi/BLE/ADC consumer is active during 4.4 startup. Seed once,
-            // then use only the RAM DRBG; preserve startup ordering in 4.6.
-            rng.seed();
+            give_state();
+            // Seed before any RF/ADC consumer is active; use only the RAM DRBG afterward.
+            runtime->rng.seed();
             IdentityInfo info{};
-            const auto identity_error=storage::load_or_create_identity(identity,rng,info);
-            portENTER_CRITICAL(&lock);
+            const auto identity_error=storage::load_or_create_identity(runtime->identity,runtime->rng,info);
+            take_state();
             identity_snapshot=info;
-            portEXIT_CRITICAL(&lock);
+            give_state();
             if(identity_error!=ESP_OK){
                 ESP_LOGE(tag,"Identity unavailable: %s; existing NVS retained",esp_err_to_name(identity_error));
                 const auto watermark=uxTaskGetStackHighWaterMark(nullptr);
-                portENTER_CRITICAL(&lock);
+                take_state();
                 status.state=State::fault; status.last_error=identity_error;
                 status.stack_high_watermark_bytes=watermark;
-                portEXIT_CRITICAL(&lock);
+                give_state();
                 scheduler::wake();
                 for(;;) ulTaskNotifyTake(pdTRUE,portMAX_DELAY);
             }
@@ -210,70 +283,77 @@ namespace meshcore {
             const auto storage_error=load_dataset();
             publish_storage_status();
             publish_radio_status();
-            if(storage_error!=ESP_OK) ESP_LOGW(tag,"SD unavailable; radio inactive until successful reload");
+            publish_companion_status();
+            if(storage_error!=ESP_OK) ESP_LOGW(tag,"SD unavailable; LoRa and BLE inactive until successful reload");
             const auto watermark = uxTaskGetStackHighWaterMark(nullptr);
-            portENTER_CRITICAL(&lock);
+            take_state();
             status.state = State::ready;
+            status.runtime_ready=runtime->store.status().loaded;
             status.stack_high_watermark_bytes = watermark;
-            portEXIT_CRITICAL(&lock);
-            const bool queued = events::publish(events::MeshCoreReady{});
-            portENTER_CRITICAL(&lock);
-            status.ready_event_queued = queued;
-            portEXIT_CRITICAL(&lock);
-            if(!queued) ESP_LOGW(tag, "MeshCoreReady notification not queued");
-            ESP_LOGI(tag, "Task ready (identity valid, SD loaded=%u; radio off)", unsigned(store.status().loaded));
-            scheduler::wake(); // readiness remains visible even if EventBus was full
+            give_state();
+            maybe_publish_ready();
+            ESP_LOGI(tag,"Task ready (identity valid, SD loaded=%u; LoRa=%u BLE=%u)",unsigned(runtime->store.status().loaded),
+                unsigned(runtime->radio.status().available),unsigned(runtime->companion.status().active));
+            scheduler::wake();
+            CompanionHost host{runtime->store,identity_snapshot,platform,owner_settings,owner_upsert,owner_delete,owner_channel,owner_delete_channel,owner_scope,owner_radio_status};
 
             for(;;){
                 for(size_t i = 0; i < command_budget; ++i){
                     Command command{};
-                    portENTER_CRITICAL(&lock);
-                    const bool available = commands.pop(command);
-                    status.commands_pending = commands.size();
-                    portEXIT_CRITICAL(&lock);
+                    take_state();
+                    const bool available = runtime->commands.pop(command);
+                    status.commands_pending = runtime->commands.size();
+                    give_state();
                     if(!available) break;
                     dispatch(command);
                     meshcore_port::crypto::wipe(&command.data, sizeof(command.data));
-                    portENTER_CRITICAL(&lock);
+                    take_state();
                     ++status.commands_processed;
-                    portEXIT_CRITICAL(&lock);
+                    give_state();
                     publish_radio_status();
                     publish_storage_status();
+                    publish_companion_status();
+                    maybe_publish_ready();
                     scheduler::wake(); // lifecycle completion; not per-packet data
                 }
-                // Raw stage: drain a bounded number of frames. 4.5 replaces
+                // Raw stage: drain a bounded number of frames. 4.6 replaces
                 // this drain with the upstream engine (which calls recvRaw).
-                radio.loop();
-                if(radio.tx_terminal()){
-                    (void)radio.isSendComplete(); // never equate terminal failure with success
-                    radio.onSendFinished();
+                runtime->radio.loop();
+                if(runtime->radio.tx_terminal()){
+                    (void)runtime->radio.isSendComplete(); // never equate terminal failure with success
+                    runtime->radio.onSendFinished();
                 }
                 uint8_t raw[MAX_TRANS_UNIT]{};
-                for(size_t i = 0; i < 4 && radio.isInRecvMode() && radio.irq_pending(); ++i){
-                    (void)radio.recvRaw(raw, sizeof(raw));
+                for(size_t i = 0; i < 4 && runtime->radio.isInRecvMode() && runtime->radio.irq_pending(); ++i){
+                    (void)runtime->radio.recvRaw(raw, sizeof(raw));
                 }
                 publish_radio_status();
+                const bool ble_work=runtime->companion.service(host,scheduler::now_us());
+                publish_companion_status();
+                publish_radio_status(); // companion may have applied radio parameters
                 // Avoid blocking on SD while TX or a pending RX needs the owner.
                 // Storage deadlines are absolute; no clean-data polling.
                 const auto now=scheduler::now_us();
-                auto sd_deadline=store.deadline_us();
-                if(sd_deadline>=0 && now>=sd_deadline && !radio.irq_pending() && radio.deadline_us()<0){
-                    store.service(now);
+                auto sd_deadline=runtime->store.deadline_us();
+                if(sd_deadline>=0 && now>=sd_deadline && !runtime->radio.irq_pending() && runtime->radio.deadline_us()<0){
+                    runtime->store.service(now);
                     publish_storage_status();
                     scheduler::wake();
-                    sd_deadline=store.deadline_us();
+                    sd_deadline=runtime->store.deadline_us();
                 }
-                const auto tx_deadline = radio.deadline_us();
+                const auto tx_deadline = runtime->radio.deadline_us();
                 int64_t deadline = tx_deadline >= 0 ? tx_deadline : no_deadline;
                 // A due storage write during TX waits on TX IRQ/driver deadline,
                 // not a one-tick spin. Future writes are considered normally.
                 if(sd_deadline>=0 && !(tx_deadline>=0 && sd_deadline<=scheduler::now_us())) deadline=std::min(deadline,sd_deadline);
+                const auto companion_deadline=runtime->companion.deadline_us();
+                if(companion_deadline>=0)deadline=std::min(deadline,companion_deadline);
                 const auto free_stack = uxTaskGetStackHighWaterMark(nullptr);
-                portENTER_CRITICAL(&lock);
+                take_state();
                 status.stack_high_watermark_bytes = free_stack;
-                const bool pending = commands.size() != 0;
-                portEXIT_CRITICAL(&lock);
-                if(pending || radio.irq_pending()){
+                const bool pending = runtime->commands.size() != 0;
+                give_state();
+                if(pending || ble_work || runtime->radio.irq_pending()){
                     // A sustained backlog must not monopolize the CPU. No idle polling.
                     vTaskDelay(1);
                     continue;
@@ -286,25 +366,44 @@ namespace meshcore {
     }
 
     namespace detail {
-        void init_task(){
-            portENTER_CRITICAL(&lock);
+        void init_task(const CompanionPlatform &callbacks){
+            if(!state_mutex)state_mutex=xSemaphoreCreateMutexStatic(&state_mutex_storage);
+            if(!state_mutex){status.state=State::fault;status.last_error=ESP_ERR_NO_MEM;return;}
+            take_state();
             if(status.state != State::off){
-                portEXIT_CRITICAL(&lock);
+                give_state();
                 return;
             }
             status.state = State::waiting_for_startup;
-            portEXIT_CRITICAL(&lock);
+            give_state();
+            // Allocate once, before the worker can run. No internal-RAM fallback.
+            void *memory=heap_caps_malloc(sizeof(Runtime),MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT);
+            if(!memory){take_state();status.state=State::fault;status.last_error=ESP_ERR_NO_MEM;give_state();
+                ESP_LOGE(tag,"PSRAM runtime allocation failed; MeshCore disabled");return;}
+            runtime=new(memory) Runtime{};platform=callbacks;
+            take_state();status.runtime_psram_bytes=sizeof(Runtime);give_state();
+            log_memory("Runtime allocated");
             const auto created = xTaskCreateStatic(worker_main, "MeshCore", stack_bytes, nullptr, priority, stack_storage, &task_storage);
-            portENTER_CRITICAL(&lock);
+            take_state();
             worker = created;
             if(created == nullptr){
                 status.state = State::fault;
                 status.last_error = ESP_ERR_NO_MEM;
             }
-            portEXIT_CRITICAL(&lock);
-            if(created == nullptr) ESP_LOGE(tag, "Task creation failed; MeshCore disabled");
+            give_state();
+            if(created == nullptr){runtime->~Runtime();heap_caps_free(runtime);runtime=nullptr;
+                take_state();status.runtime_psram_bytes=0;give_state();
+                ESP_LOGE(tag,"Task creation failed; MeshCore disabled");}
             else ESP_LOGI(tag, "Task created (unpinned, stack=%u bytes, priority=%u)", static_cast<unsigned>(stack_bytes), static_cast<unsigned>(priority));
         }
+        esp_err_t configure_platform(const CompanionPlatform &callbacks){
+            take_state();
+            if(status.state!=State::waiting_for_startup){give_state();return ESP_ERR_INVALID_STATE;}
+            platform=callbacks;give_state();return ESP_OK;
+        }
+        void wake_worker(){wake_owner();}
+        esp_err_t submit_companion(CompanionOperation op){Command command{};command.companion=op;return submit_command(command);}
+        CompanionStatus companion_status(){take_state();const auto copy=companion_snapshot;give_state();return copy;}
         esp_err_t submit_radio(RadioOperation operation, const RadioConfig &config){
             Command command{}; command.operation=operation; command.config=config;
             return submit_command(command);
@@ -316,37 +415,37 @@ namespace meshcore {
             return result;
         }
         IdentityInfo identity_info(){
-            portENTER_CRITICAL(&lock); const auto copy=identity_snapshot; portEXIT_CRITICAL(&lock); return copy;
+            take_state(); const auto copy=identity_snapshot; give_state(); return copy;
         }
         StorageStatus storage_status(){
-            portENTER_CRITICAL(&lock); const auto copy=storage_snapshot; portEXIT_CRITICAL(&lock); return copy;
+            take_state(); const auto copy=storage_snapshot; give_state(); return copy;
         }
         bool settings_snapshot(NodeSettings &out){
-            portENTER_CRITICAL(&lock);
+            take_state();
             const bool valid=storage_snapshot.loaded;
-            if(valid) out=store.settings();
-            portEXIT_CRITICAL(&lock); return valid;
+            if(valid) out=runtime->store.settings();
+            give_state(); return valid;
         }
         bool contact_snapshot(size_t index,uint32_t revision,ContactRecord &out){
-            portENTER_CRITICAL(&lock);
-            const bool valid=storage_snapshot.loaded && storage_snapshot.contact_revision==revision && store.contact_at(index,out);
-            portEXIT_CRITICAL(&lock); return valid;
+            take_state();
+            const bool valid=storage_snapshot.loaded && storage_snapshot.contact_revision==revision && runtime->store.contact_at(index,out);
+            give_state(); return valid;
         }
         bool channel_snapshot(size_t index,uint32_t revision,ChannelInfo &out){
-            portENTER_CRITICAL(&lock);
-            const bool valid=storage_snapshot.loaded && storage_snapshot.channel_revision==revision && store.channel_info(index,out);
-            portEXIT_CRITICAL(&lock); return valid;
+            take_state();
+            const bool valid=storage_snapshot.loaded && storage_snapshot.channel_revision==revision && runtime->store.channel_info(index,out);
+            give_state(); return valid;
         }
         RadioStatus radio_status(){
-            portENTER_CRITICAL(&lock);
+            take_state();
             const RadioStatus copy = radio_snapshot;
-            portEXIT_CRITICAL(&lock);
+            give_state();
             return copy;
         }
         Status task_status(){
-            portENTER_CRITICAL(&lock);
+            take_state();
             const Status copy = status;
-            portEXIT_CRITICAL(&lock);
+            give_state();
             return copy;
         }
     }

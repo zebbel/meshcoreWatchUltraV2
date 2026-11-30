@@ -3,6 +3,8 @@
 #include "SD.h"
 #include "esp_log.h"
 #include "esp_timer.h"
+#include "esp_vfs_fat.h"
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
 #include <cerrno>
@@ -17,7 +19,7 @@ namespace meshcore::storage {
         constexpr char settings_path[] = "/sdcard/meshCore/settings.bin";
         constexpr char contacts_path[] = "/sdcard/meshCore/contacts.bin";
         constexpr char channels_path[] = "/sdcard/meshCore/channels.bin";
-        constexpr uint8_t format_version = 1;
+        constexpr uint8_t format_version = 1, settings_version = 2;
         constexpr int64_t interval_us = int64_t(storage_config::write_interval_seconds) * 1000000;
         constexpr size_t max_contacts = storage_config::max_contacts, max_channels = storage_config::max_channels;
         static_assert(max_contacts <= 65535 && max_channels <= 255);
@@ -44,7 +46,13 @@ namespace meshcore::storage {
         }
         bool same_settings(const NodeSettings &a, const NodeSettings &b){
             return std::strcmp(a.node_name,b.node_name)==0 && same_radio(a.radio,b.radio) && a.cad_enabled==b.cad_enabled &&
-                a.repeating==b.repeating && a.share_position==b.share_position;
+                a.repeating==b.repeating && a.share_position==b.share_position &&
+                a.gps_source==b.gps_source && a.manual_position_valid==b.manual_position_valid &&
+                a.latitude_e6==b.latitude_e6 && a.longitude_e6==b.longitude_e6 &&
+                a.rx_delay_milli==b.rx_delay_milli && a.airtime_factor_milli==b.airtime_factor_milli &&
+                a.manual_add_contacts==b.manual_add_contacts && a.telemetry_modes==b.telemetry_modes &&
+                a.multi_acks==b.multi_acks && a.autoadd_config==b.autoadd_config &&
+                a.autoadd_max_hops==b.autoadd_max_hops && a.path_hash_mode==b.path_hash_mode;
         }
         bool same_contact(const ContactRecord &a, const ContactRecord &b){
             return std::memcmp(a.public_key,b.public_key,32)==0 && std::strcmp(a.name,b.name)==0 && a.type==b.type &&
@@ -122,7 +130,26 @@ namespace meshcore::storage {
                 f.p32(uint32_t(c.gps_lon)) && f.p32(c.sync_since);
         }
     }
-    bool Store::valid_settings(const NodeSettings &value){ return text_valid(value.node_name) && RadioAdapter::valid_config(value.radio); }
+    bool Store::valid_settings(const NodeSettings &v){
+        return text_valid(v.node_name) && RadioAdapter::valid_config(v.radio) &&
+            v.latitude_e6>=-90000000 && v.latitude_e6<=90000000 &&
+            v.longitude_e6>=-180000000 && v.longitude_e6<=180000000 &&
+            v.manual_add_contacts<=1 && !(v.telemetry_modes&0xc0) &&
+            (v.telemetry_modes&3)<=2 && ((v.telemetry_modes>>2)&3)<=2 && ((v.telemetry_modes>>4)&3)<=2 &&
+            !(v.autoadd_config&~0x1f) && v.autoadd_max_hops<=64 && v.path_hash_mode<=2;
+    }
+    esp_err_t Store::set_scope(const ScopeConfig &value,int64_t now){
+        if(!status_.loaded)return ESP_ERR_INVALID_STATE;
+        const auto *end=static_cast<const char*>(std::memchr(value.name,0,sizeof(value.name)));
+        if(!end)return ESP_ERR_INVALID_ARG;
+        ScopeConfig next{};
+        if(value.name[0]){
+            std::memcpy(next.name,value.name,size_t(end-value.name));
+            std::memcpy(next.key,value.key,sizeof(next.key));
+        }
+        if(std::memcmp(next.name,scope_.name,sizeof(next.name))==0 && std::memcmp(next.key,scope_.key,sizeof(next.key))==0)return ESP_OK;
+        scope_=next;++status_.settings_revision;mark(settings_dirty,now);return ESP_OK;
+    }
     void Store::mark(uint8_t files,int64_t now){
         status_.dirty_files |= files;
         if(status_.next_write_us<0) status_.next_write_us=next_deadline(now);
@@ -146,7 +173,7 @@ namespace meshcore::storage {
     }
     esp_err_t Store::load(int64_t now){
         if(status_.loaded) return ESP_ERR_INVALID_STATE;
-        settings_=NodeSettings{}; status_.contact_count=0; status_.channel_count=0;
+        settings_=NodeSettings{}; scope_=ScopeConfig{}; status_.contact_count=0; status_.channel_count=0;
         for(auto &c:channels_) c=ChannelSlot{};
         uint8_t missing=0;
         auto err=request_sd();
@@ -159,7 +186,7 @@ namespace meshcore::storage {
                     err=hardware::sd::get_card_info(info);
                     if(err==ESP_OK) err=ensure_directory();
                     if(err==ESP_OK) err=load_files(missing);
-                    if(err==ESP_OK){ status_.card_serial=info.serial; status_.card_known=true; }
+                    if(err==ESP_OK){ status_.card_serial=info.serial; status_.card_known=true; update_space(); }
                 }
             }
             release_sd(now);
@@ -196,14 +223,28 @@ namespace meshcore::storage {
     esp_err_t Store::load_settings(){
         File f(settings_path,false);
         if(f.error()!=ESP_OK) return f.error();
-        NodeSettings next{}; uint8_t tx=0,flags=0;
-        if(!f.header() || !f.bytes(next.node_name,32) || !f.u32(next.radio.frequency_hz) || !f.u32(next.radio.bandwidth_hz) ||
+        NodeSettings next{}; ScopeConfig scope{}; uint8_t tx=0,flags=0,version=0;
+        if(!f.u8(version))return f.error();
+        if(version!=format_version && version!=settings_version)return ESP_ERR_NOT_SUPPORTED;
+        if(!f.bytes(next.node_name,32) || !f.u32(next.radio.frequency_hz) || !f.u32(next.radio.bandwidth_hz) ||
             !f.u8(next.radio.spreading_factor) || !f.u8(next.radio.coding_rate) || !f.u8(tx) || !f.u8(flags)) return f.error();
         std::memcpy(&next.radio.tx_power_dbm,&tx,1);
         next.cad_enabled=flags&1; next.repeating=flags&2; next.share_position=flags&4;
-        if((flags&~7) || !valid_settings(next)) return ESP_ERR_INVALID_ARG;
+        if(flags&~7)return ESP_ERR_INVALID_ARG;
+        if(version==settings_version){
+            uint8_t position_flags=0;
+            if(!f.u8(position_flags)||!f.i32(next.latitude_e6)||!f.i32(next.longitude_e6)||
+                !f.u32(next.rx_delay_milli)||!f.u32(next.airtime_factor_milli)||
+                !f.u8(next.manual_add_contacts)||!f.u8(next.telemetry_modes)||!f.u8(next.multi_acks)||
+                !f.u8(next.autoadd_config)||!f.u8(next.autoadd_max_hops)||!f.u8(next.path_hash_mode)||
+                !f.bytes(scope.name,sizeof(scope.name))||!f.bytes(scope.key,sizeof(scope.key)))return f.error();
+            if((position_flags&~3)||!std::memchr(scope.name,0,sizeof(scope.name)))return ESP_ERR_INVALID_ARG;
+            next.gps_source=position_flags&1;next.manual_position_valid=position_flags&2;
+            if(!scope.name[0])scope=ScopeConfig{};
+        }
+        if(!valid_settings(next))return ESP_ERR_INVALID_ARG;
         const auto err=f.finish();
-        if(err==ESP_OK){ normalize_name(next.node_name); settings_=next; }
+        if(err==ESP_OK){ normalize_name(next.node_name); settings_=next;scope_=scope; }
         return err;
     }
     esp_err_t Store::load_contacts(){
@@ -238,9 +279,15 @@ namespace meshcore::storage {
     esp_err_t Store::save_settings() const {
         File f(settings_path,true);
         const uint8_t flags=(settings_.cad_enabled?1:0)|(settings_.repeating?2:0)|(settings_.share_position?4:0);
-        (void)(f.p8(format_version) && f.put(settings_.node_name,32) && f.p32(settings_.radio.frequency_hz) &&
+        (void)(f.p8(settings_version) && f.put(settings_.node_name,32) && f.p32(settings_.radio.frequency_hz) &&
             f.p32(settings_.radio.bandwidth_hz) && f.p8(settings_.radio.spreading_factor) && f.p8(settings_.radio.coding_rate) &&
-            f.p8(uint8_t(settings_.radio.tx_power_dbm)) && f.p8(flags));
+            f.p8(uint8_t(settings_.radio.tx_power_dbm)) && f.p8(flags) &&
+            f.p8((settings_.gps_source?1:0)|(settings_.manual_position_valid?2:0)) &&
+            f.p32(uint32_t(settings_.latitude_e6)) && f.p32(uint32_t(settings_.longitude_e6)) &&
+            f.p32(settings_.rx_delay_milli) && f.p32(settings_.airtime_factor_milli) &&
+            f.p8(settings_.manual_add_contacts) && f.p8(settings_.telemetry_modes) && f.p8(settings_.multi_acks) &&
+            f.p8(settings_.autoadd_config) && f.p8(settings_.autoadd_max_hops) && f.p8(settings_.path_hash_mode) &&
+            f.put(scope_.name,sizeof(scope_.name)) && f.put(scope_.key,sizeof(scope_.key)));
         return f.finish();
     }
     esp_err_t Store::save_contacts() const {
@@ -284,6 +331,7 @@ namespace meshcore::storage {
                         save(settings_dirty,&Store::save_settings);
                         save(contacts_dirty,&Store::save_contacts);
                         save(channels_dirty,&Store::save_channels);
+                        update_space();
                     }
                 }
             }
@@ -328,6 +376,14 @@ namespace meshcore::storage {
     bool Store::contact_at(size_t index,ContactRecord &out) const {
         if(!status_.loaded || index>=status_.contact_count) return false;
         out=contacts_[index]; return true;
+    }
+    void Store::update_space(){
+        uint64_t total=0,free=0;
+        status_.storage_space_valid=esp_vfs_fat_info(hardware::sd::mount_point,&total,&free)==ESP_OK && free<=total;
+        if(status_.storage_space_valid){
+            status_.storage_total_kib=uint32_t(std::min<uint64_t>(total/1024,UINT32_MAX));
+            status_.storage_used_kib=uint32_t(std::min<uint64_t>((total-free)/1024,UINT32_MAX));
+        }
     }
     void Store::recount_channels(){ status_.channel_count=0; for(const auto &slot:channels_) if(slot.used) ++status_.channel_count; }
     esp_err_t Store::set_channel(size_t index,const ChannelConfig &value,int64_t now){

@@ -1,0 +1,62 @@
+#include "CompanionPlatformBridge.h"
+#include "MeshCoreApp.h"
+#include "TimeService.h"
+#include "AXP2101.h"
+#include "MIA_M10Q.h"
+#include "MCUTemperature.h"
+#include "Scheduler.h"
+#include "freertos/FreeRTOS.h"
+
+namespace companion_platform {
+    namespace {
+        namespace clock=services::time_service;
+        portMUX_TYPE lock=portMUX_INITIALIZER_UNLOCKED;
+        // Exactly one time request in flight. All callbacks return bounded copies.
+        uint32_t serial=0, pending_ticket=0, requested_utc=0, done_ticket=0;
+        esp_err_t done_result=ESP_OK;
+        bool pending=false, running=false;
+        uint32_t before_updates=0, running_utc=0, running_ticket=0;
+        esp_err_t submit_result=ESP_OK;
+        esp_err_t request(uint32_t utc,uint32_t &ticket){
+            // Same supported UTC range as the TimeService/RTC.
+            if(utc<946684800U||utc>4102444799U)return ESP_ERR_INVALID_ARG;
+            portENTER_CRITICAL(&lock);
+            if(pending||running){portEXIT_CRITICAL(&lock);return ESP_ERR_INVALID_STATE;}
+            if(++serial==0)++serial;
+            pending_ticket=serial;requested_utc=utc;ticket=serial;pending=true;
+            portEXIT_CRITICAL(&lock);
+            scheduler::wake();return ESP_OK;
+        }
+        bool result(uint32_t ticket,esp_err_t &out){
+            portENTER_CRITICAL(&lock);const bool complete=ticket&&done_ticket==ticket;
+            if(complete)out=done_result;
+            portEXIT_CRITICAL(&lock);return complete;
+        }
+        uint16_t battery(){const auto s=hardware::axp2101::get_battery_state();return s.valid&&s.voltage_valid?s.voltage_mv:0;}
+        meshcore::CompanionPosition position(){
+            const auto fix=hardware::gps::get_snapshot().position;
+            if(!fix.available||!fix.current)return {};
+            return {true,fix.altitude_valid,fix.latitude_e7/10,fix.longitude_e7/10,fix.altitude_msl_mm};
+        }
+        bool temperature(float &out){return hardware::mcu_temperature::read_celsius(out)==ESP_OK;}
+    }
+    meshcore::CompanionPlatform callbacks(){return {clock::read_utc,request,result,battery,position,temperature};}
+    void before_time_service(){
+        portENTER_CRITICAL(&lock);
+        const bool start=pending&&!running;
+        if(start){running=true;pending=false;running_utc=requested_utc;running_ticket=pending_ticket;}
+        portEXIT_CRITICAL(&lock);
+        if(start){before_updates=clock::get_status().external_updates;submit_result=clock::synchronize_from_phone(running_utc);}
+    }
+    void after_time_service(){
+        // Main is the only writer of running_* and calls this after its regular
+        // TimeService pass; no polling or additional hardware clock access.
+        portENTER_CRITICAL(&lock);const bool complete=running;portEXIT_CRITICAL(&lock);
+        if(!complete)return;
+        const auto status=clock::get_status();
+        const bool applied=status.external_updates!=before_updates&&status.source==clock::Source::smartphone&&status.last_external_sync_utc==running_utc;
+        const auto err=submit_result!=ESP_OK?submit_result:applied?ESP_OK:ESP_FAIL;
+        portENTER_CRITICAL(&lock);done_ticket=running_ticket;done_result=err;running=false;portEXIT_CRITICAL(&lock);
+        meshcore::notify_companion_platform();
+    }
+}

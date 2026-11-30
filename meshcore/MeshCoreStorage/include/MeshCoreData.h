@@ -14,6 +14,14 @@ namespace meshcore {
         char node_name[32] = "MeshCore Watch";
         RadioConfig radio{869618000, 62500, 8, 8, 10};
         bool cad_enabled = true, repeating = false, share_position = false;
+        // Location policy: share_position=false disables sharing; when enabled,
+        // gps_source selects cached GNSS rather than configured manual coordinates.
+        bool gps_source = false, manual_position_valid = false;
+        int32_t latitude_e6 = 0, longitude_e6 = 0;
+        uint32_t rx_delay_milli = 0, airtime_factor_milli = 1000;
+        uint8_t manual_add_contacts = 1, telemetry_modes = 0, multi_acks = 0;
+        uint8_t autoadd_config = 0, autoadd_max_hops = 0, path_hash_mode = 0;
+
     };
     // Native value representation of upstream persistent ContactInfo fields.
     // out_path_len is the encoded hash-size/count, not a byte count; 0xff unknown.
@@ -39,6 +47,8 @@ namespace meshcore {
     struct StorageStatus {
         bool loaded = false, card_known = false;
         bool release_pending = false;
+        bool storage_space_valid = false; // cached at last SD access
+        uint32_t storage_used_kib = 0, storage_total_kib = 0;
         uint8_t dirty_files = 0;
         uint32_t card_serial = 0, contact_revision = 0, channel_revision = 0, settings_revision = 0;
         size_t contact_count = 0, channel_count = 0;

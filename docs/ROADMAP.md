@@ -1,6 +1,6 @@
 # Development roadmap
 
-**Current milestone:** 4.4 — hybrid identity and SD batch persistence target verification passed (43/43 reported checks across three runs); cleanup documentation prepared, fixture-free production startup regression and publication pending. 4.1–4.3 completed and published by user. Independent RF/busy-channel testing deferred to 4.5, disconnected sleep to 4.6, USB reconnection unresolved, SD bulk stress deferred.
+**Current milestone:** 4.5 — native BLE companion, PSRAM, automatic LoRa/BLE, expanded configuration/telemetry and layer-only Main verified on target; final cleanup consolidated, production regression and publication pending. 4.1–4.4 completed and published (4.4 tree `18ea67f4`). 4.6 protocol engine/messaging, 4.7 public application API, 4.8 headless regression follow.
 **Baseline:** New ESP-IDF project exists in `zebbel/meshcoreWatchUltraV2`, branch `main`. Foundation source verified in GitHub; user confirmed successful target build and watch execution. User supplied a successful ESP-IDF v6.1.1 boot log for V2 with EventBus initialization (64 events, 32 subscriptions) and all five layers. Runtime POWER-key event delivery verified on target; broader concurrency tests pending. On 2026-11-29 the user verified the SD implementation and cleaned radio RX on local firmware based on `7d9bff4-dirty`; SD source and updated documentation verified in GitHub baseline `1fd883c`. RTC read-only target verification subsequently passed on local `1fd883c-dirty`; RTC source and documentation published by user; GitHub baseline `b24cda0` verified. User subsequently updated GitHub with Bluetooth cleanup; main tree `2c3f444664d6fe37cdb364b3d2070e2a25f64b6e` verified as GPS delivery baseline. Cleanup build is not inferred from publication.
 
 ## First major goal — headless MeshCore
@@ -283,9 +283,9 @@ User approved the staged plan and 4.1/4.2 architecture decisions, including futu
 | 4.1 | Native upstream port | Pinned dependencies, target build, crypto/identity/packet known answers, foundation startup, memory footprint | Target passed (28/28); cleanup published |
 | 4.2 | Unpinned MeshCore task and scheduling | Startup barrier, bounded commands, wake/deadline behavior, overflow, cross-task events, stack | Target passed (16/16 + 5/5 cleanup); published |
 | 4.3 | SX1262 adapter | RX/TX/CAD, airtime, IRQ wake, TX timeout and recovery, restart | Non-deferred target tests and production startup passed; published |
-| 4.4 | Identity and persistence | NVS retained key, secure entropy, SD settings/contacts/channels and batch retry, radio coexistence | Target 43/43 across three runs; production regression pending; first-use generation and RF contention not demonstrated |
-| 4.5 | Protocol and messaging | Advertisements, direct/channel messaging, ACK/retries, multi-hop, duplicate handling, clock integration without BLE | Pending |
-| 4.6 | BLE companion | Official app pairing, security, binary commands, messaging, offline queue, time updates and reconnect; disconnected battery sleep/IRQ wake verification | Pending |
+| 4.4 | Identity and persistence | NVS retained key, secure entropy, SD settings/contacts/channels and batch retry, radio coexistence | Target 43/43 and production startup passed; published; first-use generation and RF contention not demonstrated |
+| 4.5 | Native BLE companion/configuration | Automatic LoRa/BLE, PSRAM runtime, official app discovery/pairing, configuration, contacts/channels, time, restart, battery sleep | Initial target 9/9; corrected target and app save/telemetry passed; restart, persistence and battery/USB functional tests user-confirmed; final production regression pending |
+| 4.6 | Protocol engine and messaging | Real advertisements/direct/channel messaging, ACK/retries, paths, clock integration, offline queue and official app messaging; independent RF and busy-channel tests | Pending |
 | 4.7 | Public application API | Owner commands, coherent snapshots, message events and simultaneous consumers | Pending |
 | 4.8 | Headless regression | Sustained radio/BLE/storage, GPS/RTC, task and sleep/wake, fault isolation | Pending |
 
@@ -419,3 +419,42 @@ Initial load cycle: power enabled at 1288 ms, mounted at 1558 ms, powered down a
 Worker minimum reported free stack: 12976 B (initial and no-card), 13120 B (restart), from a 16384 B stack. Initial main heap region 257 KiB and 8 MiB PSRAM memory test passed; the region is not total free heap or peak runtime usage. No new stack-sizing decision. The benign SD CMD5 unsupported response occurred during successful mounts. No target verification of the full 30-minute elapsed interval or disconnected sleep is inferred.
 
 Cleanup delivery preserves all 18 non-documentation files of the tested revised overlay, including the optional fixture and CMake selection. Documentation only is changed. Do not delete HardwareVerification.cpp, erase NVS or use the disposable verification dataset as the real configuration. The user must explicitly rebuild with verification OFF, write fixture OFF, and interval 1800, flash and supply the startup log before publication. No repository write.
+
+
+### 4.4 production completion — 2026-11-30
+
+User supplied fixture-free ESP-IDF 6.1.1 build `883e9a8-dirty`, ELF `f050da506...`, compile 16:31:06: identity loaded from NVS; same SD serial, one request/release; contacts=1 channels=2 dirty=0x00; worker ready at 1578 ms, radio off, no fixture logs. Initial main heap region 227 KiB (4.4 verification 257 KiB, 4.3 production 298 KiB; not whole-heap measurement). User published, tree `18ea67f4e8d97403d06f680ea4ef60ca0545bc19`. Preserve identity and format. No target first-use key generation, runtime reload or actual packet contention evidence.
+
+## 4.5 — Native BLE companion configuration (D036)
+
+- [x] Revised order, automatic startup and PSRAM policy approved by user.
+- [x] Owner runtime explicit PSRAM allocation with fault on failure; static internal task/lock, existing radio and BLE callbacks retained; automatically start both on successful load/reload, independent status/commands.
+- [x] BLE adapter and upstream configuration frame subset; hardware-only authentication/PIN, generation-bound transfer, one outstanding submission, contact streaming, bounded waits, time bridge, cached FAT capacity; no messaging yet.
+- [x] Isolated verification entry point adapted for auto-start, PIN display, optional one restart, storage regression and PM profiling observation. No test hooks in production.
+- [x] Host interface-stub compilation with GCC C++17 warnings-as-errors: companion, adapter, worker, storage, Main bridge, main and both verification modes; 25/25 storage/identity scenarios at 1800 and 15 s; 27 companion scenarios, six worker modes, five actual BluetoothTransport queue/session scenarios (NimBLE stubs), three time bridge scenarios. Host simulated heap/clock/radio and BLE, not ESP-IDF target or actual phone/RF/SD/sleep evidence.
+- [x] ESP-IDF target build and auto-start; PSRAM/internal heap/stack measurements, actual BLE discovery/authentication/subscription/MTU 517 and correct app data.
+- [x] App settings/channel edits, reconnect, independent BLE stop/restart and extended settings persistence (last two user-confirmed; detailed logs unavailable).
+- [ ] Dedicated contact edits, applied phone clock, actual TX-power change, corrected missing SD/runtime reload and target malformed-frame testing.
+- [x] Battery-powered disconnected/reconnect operation and USB re-enumeration user-confirmed.
+- [ ] Actual successful sleep counts/residency, specific IRQ/POWER wake and battery RF reception remain unverified.
+- [ ] Production build with fixture flags OFF and interval 1800; user publication after verification and cleanup.
+
+See MeshCoreCompanion.md for exact commands, test procedure and limitations. Actual LoRa message handling, shared-secret cache, packet pool, offline messages and independent RF verification remain 4.6. No repository write.
+
+### 4.5 expanded configuration correction (D037)
+
+- [x] User-reported app latitude/longitude save unsupported and telemetry request failed. Compare pinned upstream 59 IDs; add 14 local IDs (14,21,38,39,40,41,43,56,58,59,60,61,63,64). Retain previous 16 recognized IDs; 20 network commands deferred, four signing/CLI optional, five disabled. Remote telemetry and full network stats remain deferred.
+- [x] Settings v1 read, v2 write on ordinary dirty batch; scope secret owner-only; no identity/contact/channel migration.
+- [x] Services owns platform bridge; restore five-layer Main init/loop; no new task/poll.
+- [x] Host regressions recorded in MeshCoreCompanion.md, including 30/30 storage at both intervals, 40 companion scenarios, worker/transport/time and radio/temperature checks.
+- [x] Corrected target build/startup, complete settings save and telemetry (user-confirmed), v2 persistence/reboot and independent Bluetooth stop/start (user-confirmed).
+- [x] Final cleanup: preserve corrected functional sources and isolated fixture; consolidate build-wiring fix and update documentation.
+- [ ] Final normal build/startup after cleanup; publication only with explicit authorization. Dedicated contact edit, actual radio reconfiguration/phone clock and PM profiling counts remain deferred checks.
+
+4.6 command backlog: 2,3,7,16,17,18,25,26,27,28,29,36,42,50,52,54,55,57,62,65; implement real message sync, remote telemetry, mesh packet stats, discovery, repeating, path/hash, scopes, tuning, ACK and location advertisement behavior. Optional signing 33–35 and CLI 66 require approval; 19,23,24,37,51 remain disabled.
+
+### 4.5 final cleanup evidence
+
+See MeshCoreCompanion.md for the two target logs and later user-confirmed tests. The corrected build used ESP-IDF 6.1.1, ELF `c791dd82f...`; the final overlay adds no functional changes to the corrected source plus applied build-wiring fix. Default build excludes verification (OFF/OFF/OFF; 1800 s). Final target regression remains pending. Earlier host suites are historical evidence, not rerun in this cleanup; the cleanup uses source identity checks and CMake configuration selection checks. No GitHub write.
+
+Cleanup checks performed: eight combinations of verification/storage-write/restart flags using actual CMake scripts with stub IDF registration (five permitted, three rejected); six interval override cases (15 and 1800 accepted, zero/negative/non-numeric/out-of-range rejected); baseline storage config header compiled with 1800 default and 15 override; all 35 non-documentation files byte-identical to corrected overlay plus build-wiring fix; source scan confines fixture markers/PIN output to alternate entry point and confirms layer-only Main; eight documentation files updated. No target build or earlier host simulation rerun during this documentation-only cleanup.

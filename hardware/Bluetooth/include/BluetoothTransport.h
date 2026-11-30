@@ -13,6 +13,8 @@ namespace hardware::bluetooth {
         bool registered = false;
         bool active = false;
         bool ready = false;
+        uint32_t session_generation = 0; // changes on queue/session invalidation
+        uint16_t mtu = 23;
         size_t rx_pending = 0;
         size_t tx_pending = 0;
         uint32_t tx_failed = 0; // Accepted frames discarded on failure, disconnect, unsubscribe or release.
@@ -22,6 +24,9 @@ namespace hardware::bluetooth {
     esp_err_t unregister_transport(const char *consumer); // Off only.
     TransportStatus get_transport_status(const char *consumer);
     bool receive(const char *consumer, Frame &frame);
+    // Atomically bind frame operations to an authenticated, subscribed session.
+    bool receive_for_session(const char *consumer, uint32_t generation, Frame &frame);
+    esp_err_t send_for_session(const char *consumer, uint32_t generation, const uint8_t *data, size_t length);
     bool can_send(const char *consumer, size_t length);
     // Nonblocking queue acceptance, not delivery. No silent overwrite.
     esp_err_t send(const char *consumer, const uint8_t *data, size_t length);

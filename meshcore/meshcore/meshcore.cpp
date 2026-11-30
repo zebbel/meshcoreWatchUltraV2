@@ -5,13 +5,18 @@
 #include <cstring>
 
 namespace meshcore {
-    void init(){
-        detail::init_task();
+    void init(const CompanionPlatform &platform){
+        detail::init_task(platform);
         ESP_LOGI("meshcore", "Foundation initialized");
     }
     void loop(){}
     Status get_status(){ return detail::task_status(); }
-    bool is_ready(){ return get_status().state == State::ready; }
+    bool is_ready(){ return get_status().runtime_ready; }
+    esp_err_t configure_companion_platform(const CompanionPlatform &platform){return detail::configure_platform(platform);}
+    void notify_companion_platform(){ detail::wake_worker(); }
+    esp_err_t start_companion(){ return detail::submit_companion(CompanionOperation::start); }
+    esp_err_t stop_companion(){ return detail::submit_companion(CompanionOperation::stop); }
+    CompanionStatus get_companion_status(){ return detail::companion_status(); }
     esp_err_t configure_radio(const RadioConfig &config){ return detail::submit_radio(RadioOperation::configure, config); }
     esp_err_t start_radio(){ return detail::submit_radio(RadioOperation::start, {}); }
     esp_err_t stop_radio(){ return detail::submit_radio(RadioOperation::stop, {}); }

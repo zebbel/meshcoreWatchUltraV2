@@ -23,6 +23,8 @@ namespace meshcore {
         bool signal_valid = false;
         float last_rssi_dbm = 0, last_snr_db = 0;
         uint32_t packets_received = 0, packets_transmitted = 0;
+        // Calculated airtime of completed packets only, not measured RF occupancy.
+        uint64_t rx_airtime_ms = 0, tx_airtime_ms = 0;
         uint32_t receive_errors = 0, transmit_errors = 0, transmit_timeouts = 0;
         uint32_t transmit_aborted = 0, cad_scans = 0, cad_busy = 0, cad_errors = 0;
         TxResult last_tx_result = TxResult::none;

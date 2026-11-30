@@ -1,7 +1,11 @@
 #pragma once
 #include "MeshCoreApp.h"
 namespace meshcore::detail {
-    void init_task();
+    void init_task(const CompanionPlatform &platform);
+    esp_err_t configure_platform(const CompanionPlatform &platform);
+    void wake_worker();
+    esp_err_t submit_companion(CompanionOperation operation);
+    CompanionStatus companion_status();
     Status task_status();
     esp_err_t submit_radio(RadioOperation operation, const RadioConfig &config);
     RadioStatus radio_status();

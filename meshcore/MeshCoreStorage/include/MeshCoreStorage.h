@@ -4,6 +4,7 @@
 namespace meshcore::storage {
     // Single owner. Public application snapshots are coordinated by MeshCoreTask.
     // No locks, tasks, timers, events or radio calls inside filesystem sessions.
+    struct ScopeConfig { char name[31]{}; uint8_t key[16]{}; };
     class Store {
     public:
         esp_err_t load(int64_t now_us); // first load or explicit retry, never replaces live data
@@ -11,6 +12,8 @@ namespace meshcore::storage {
         StorageStatus status() const { return status_; }
         int64_t deadline_us() const { return status_.next_write_us; }
         const NodeSettings &settings() const { return settings_; }
+        const ScopeConfig &scope() const { return scope_; } // owner only
+        esp_err_t set_scope(const ScopeConfig &value, int64_t now_us);
         bool contact_at(size_t index, ContactRecord &out) const;
         bool channel_at(size_t index, ChannelConfig &out) const; // owner only
         bool channel_info(size_t index, ChannelInfo &out) const;
@@ -23,6 +26,7 @@ namespace meshcore::storage {
     private:
         struct ChannelSlot { bool used = false; ChannelConfig config{}; };
         NodeSettings settings_{};
+        ScopeConfig scope_{};
         ContactRecord contacts_[storage_config::max_contacts]{};
         ChannelSlot channels_[storage_config::max_channels]{};
         StorageStatus status_{};
@@ -38,6 +42,7 @@ namespace meshcore::storage {
         esp_err_t save_contacts() const;
         esp_err_t save_channels() const;
         void recount_channels();
+        void update_space(); // only in an open SD session
         size_t find_contact(const uint8_t key[32]) const;
     };
 }
