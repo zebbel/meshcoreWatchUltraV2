@@ -2,7 +2,7 @@
 
 **Project:** `meshcoreWatchUltraV2` — LilyGO T-Watch Ultra, ESP32-S3, native ESP-IDF v6.1.1  
 **Repository:** [zebbel/meshcoreWatchUltraV2](https://github.com/zebbel/meshcoreWatchUltraV2), `main`  
-**Status:** Core and headless hardware prerequisites implemented, native MeshCore port target-verified; dedicated MeshCore task and scheduling infrastructure target-verified in 4.2 (16/16 checks); cleanup startup regression pending. Radio/protocol/companion integration and watch UI remain future work.
+**Status:** Core and headless hardware prerequisites implemented; native MeshCore port and dedicated worker target-verified (4.1: 28/28; 4.2: 16/16 plus 5/5 cleanup). Stage 4.3 radio lifecycle, RX, local TX/abort, timeout recovery, restart and basic SD coexistence target-verified; fixture-free cleanup prepared, target startup regression pending. Full protocol/companion integration and WatchUI remain future work.
 
 This document describes the current design and its agreed extension boundaries. See [DECISIONS.md](DECISIONS.md) for rationale/history, [ROADMAP.md](ROADMAP.md) for actual verification results and remaining work, and [DEVELOPMENT.md](DEVELOPMENT.md) for development rules. The original `meshcoreWatchUltra` repository is a read-only reference, not the basis for wholesale migration.
 
@@ -22,7 +22,7 @@ This document describes the current design and its agreed extension boundaries. 
 | Services | TimeService, future GPS policy, position synchronization and notifications | Core, Hardware, MeshCore |
 | WatchUI | Future LVGL screens, rendering, UI state and input/display policy | Core, Hardware, MeshCore, Services |
 
-Dependencies are downward only. Service-to-MeshCore integrations needing a reverse call must use an agreed injected interface rather than a circular dependency. Application-specific dependencies remain to be agreed in the appropriate milestone. The optional manual verification source in the hardware coordinator is a build-only exception: it may use public interfaces of other layers. ESP-IDF requires verification dependencies to be declared during early discovery even when the verification translation unit is absent. Production hardware does not call MeshCore or Services.
+Dependencies are downward only. Service-to-MeshCore integrations needing a reverse call must use an agreed injected interface rather than a circular dependency. Application-specific dependencies remain to be agreed in the appropriate milestone. Hardware coordinator has no verification dependency on MeshCore, Services or optional peripherals in the production source.
 
 ## 2. Source organization
 
@@ -50,7 +50,7 @@ meshcoreWatchUltraV2/
 │   └── MIA_M10Q/
 ├── meshcore/
 │   ├── meshcore/                  # Coordinator, MeshCoreTask, CommandQueue
-│   └── MeshCorePort/              # Explicit upstream source list, compat/ and crypto/
+│   └── MeshCorePort/              # Upstream sources, compat/, crypto/, radio adapter
 ├── services/
 │   ├── services/
 │   └── TimeService/
@@ -82,7 +82,7 @@ The 4.2 MeshCore worker has independent `off`, `waiting_for_startup`, `initializ
 | Application task | Lifetime / configuration | Owns |
 |---|---|---|
 | Main (`app_main`) | ESP-IDF main task, no requested affinity in defaults | Layer init/loops, AXP2101 processing, TimeService, EventBus dispatch, Main Scheduler |
-| MeshCore | Permanent; unpinned; static 16 KiB internal stack, priority 5 initially | 4.2 task and mailbox; future MeshCore engine, radio, companion commands, MeshCore data and persistence |
+| MeshCore | Permanent; unpinned; static 16 KiB internal stack, priority 5 initially | Task, mailbox, SX1262 and radio adapter; future protocol engine, companion commands and data/persistence |
 | GPS | On demand; core 1, 5120-byte stack, priority 4 | MIA_M10Q UART, UBX processing, receiver resources and snapshots |
 | WatchUI | Planned; no task yet | All LVGL operations, rendering, UI state and input interpretation |
 
@@ -98,7 +98,7 @@ Cached getters return value copies or fill caller-owned bounded buffers. They do
 
 ### Commands: request owner actions
 
-Actions modifying MeshCore state execute in the MeshCore task, whether requested by Main, Services, UI or the BLE companion. The 4.2 private mailbox uses a fixed 16-entry typed value-copy FIFO and drains at most four commands per pass. Submission is nonblocking, reports invalid state or queue full, and signals the owner only after successful enqueue. Acceptance means queued, not executed or delivered. The queue/state lock protects only bounded memory operations. There are no production command opcodes in 4.2; later milestones add real command types and public wrappers. Large future payloads require explicit ownership and lifetime, not temporary pointers. Command execution results and persistent-write failure policy will be defined with the actual commands.
+Actions modifying MeshCore state execute in the MeshCore task, whether requested by Main, Services, UI or the BLE companion. The 4.2 private mailbox uses a fixed 16-entry typed value-copy FIFO and drains at most four commands per pass. Submission is nonblocking, reports invalid state or queue full, and signals the owner only after successful enqueue. Acceptance means queued, not executed or delivered. The queue/state lock protects only bounded memory operations. 4.3 adds configure/start/stop/restart radio commands and public status/configuration getters. The radio snapshot distinguishes selected vs applied profile, runtime state, raw RX/TX/CAD statistics and last executed lifecycle operation with a monotonically incremented revision and result. This last-result snapshot is not a per-client completion queue; future concurrent clients need correlated command results. Larger payloads require explicit ownership and lifetime, not temporary pointers. Persistent-write policy remains open.
 
 ### Events: discrete occurrences
 
@@ -112,7 +112,7 @@ All deadlines use the monotonic `scheduler::now_us()` (`esp_timer_get_time`). UT
 
 MeshCore has a separate owner loop and wait: drain bounded commands, execute bounded owner work, evaluate deadlines, check remaining work, then wait using the default FreeRTOS task notification index. Producers enqueue before notifying; the signal is retained across the check-to-wait race and coalescing is safe because the mailbox/status remains authoritative. If commands remain, yield for one tick and continue. Absolute 64-bit deadlines convert to finite ticks with ceiling and saturation, reserving `portMAX_DELAY` for indefinite waits. Re-evaluate the absolute deadline after every wake; unrelated notifications never postpone it. The worker does not use Main's wait/deadline API. No periodic fallback or permanent PM guard is introduced. `meshcore::loop()` stays empty.
 
-Future: SX1262 DIO1 already supports owner-task notifications; check asserted level before waiting and retain TX deadline. BLE wake callbacks will notify the same owner without invoking the engine. Reserve the default notification slot for the worker wake mechanism; other adapters may not consume it. Upstream MeshCore's `MillisecondClock` must derive wrapping 32-bit milliseconds from the monotonic clock. Upstream Dispatcher contains private TX/CAD/calibration and delayed packet deadlines; companion code adds ACK and deferred writes. `hasPendingWork()` is not a complete deadline interface. A bounded protocol polling cadence or a deliberate upstream deadline API decision remains open for 4.5. No claim of full event-driven protocol timing until that decision and tests.
+4.3: SX1262 DIO1 uses the default owner-task notification. The worker drains at most four RX frames per pass, checks asserted DIO1 before waiting and retains the absolute driver TX deadline. Raw-stage TX is finalized on terminal success/failure, RX restored, and failures counted separately. No periodic RX status query or idle CAD scan. Full protocol execution will replace the raw-stage drain in 4.5. BLE wake callbacks will notify the same owner without invoking the engine. Reserve the default notification slot for the worker wake mechanism; other adapters may not consume it. Upstream MeshCore's `MillisecondClock` must derive wrapping 32-bit milliseconds from the monotonic clock. Upstream Dispatcher contains private TX/CAD/calibration and delayed packet deadlines; companion code adds ACK and deferred writes. `hasPendingWork()` is not a complete deadline interface. A bounded protocol polling cadence or a deliberate upstream deadline API decision remains open for 4.5. No claim of full event-driven protocol timing until that decision and tests.
 
 ## 7. Hardware architecture
 
@@ -123,7 +123,7 @@ Future: SX1262 DIO1 already supports owner-task notifications; check asserted le
 | board | Pin assignments, I2C0, SPI2, shared SPI gate, global GPIO ISR service |
 | AXP2101 | PMU registers, rails, cached battery, charger/POWER IRQ processing in Main |
 | XL9555 | Named expander functions, antenna select, SD detect, safe display/haptic defaults |
-| SX1262 | Single-owner driver, continuous RX, async TX and bounded CAD; MeshCore task will own lifecycle in 4.3; currently inactive unless requested |
+| SX1262 | Single-owner driver, continuous RX, async TX and bounded CAD; MeshCore task owns lifecycle; inactive until an explicit configuration/start request |
 | SD | Named request/release, on-demand mount/power, exclusive filesystem sessions |
 | PCF85063A | RTC read/write and calendar validity; TimeService controls clock policy |
 | Bluetooth | Shared native NimBLE stack, named consumer lifecycle, bounded per-transport binary queues |
@@ -148,7 +148,7 @@ GNSS has up to eight named consumers; first request powers the receiver, sets UA
 
 Compatibility headers adapt AES-128, SHA-256 and HMAC to ESP-IDF PSA Crypto. Bundled upstream Ed25519 performs generation, signing and shared-secret calculation; Monocypher verifies signatures. Preserve wire format and private-key representation. Minimal `Stream` compatibility is scoped to the port. Unexpected backend failures abort rather than returning incorrect crypto results; secure entropy and production recovery remain to be agreed. Upstream header paths are SYSTEM PUBLIC for consumer warning isolation; application warnings remain enabled. Do not use the broken upstream signature verification alternative. See [MeshCorePort.md](MeshCorePort.md).
 
-The `meshcore` layer owns the worker and application boundary, separate from upstream compatibility. No real engine object, radio adapter, permanent identity, companion transport or MeshCore database is active in 4.2. Future adapter responsibilities are radio/CAD/airtime/timeout handling, monotonic clock and injected UTC, RNG and platform operations, persistent data and companion protocol. Validate untrusted packet lengths before upstream APIs that assume sufficient buffers. Actual routing, messaging, radio settings, identity/storage schema and full protocol scheduling will be agreed separately. The official companion wire protocol is an external interface, not the internal UI API.
+The `meshcore` layer owns the worker and application boundary, separate from upstream compatibility. `MeshCorePort/RadioAdapter` implements `mesh::Radio` using the existing SX1262 driver. MeshCore owns radio profile, lifecycle, CAD, airtime and raw TX outcome handling. No radio is activated by production startup; an explicit configured profile and start request are required. No real protocol engine object, permanent identity, companion transport or MeshCore database is active yet. Optional noise-floor/AGC interfaces are unsupported, and CAD does not provide reliable mid-packet detection. Future adapters supply monotonic clock and injected UTC, RNG and platform operations, persistence and companion protocol. See [RadioAdapter.md](RadioAdapter.md). Validate untrusted packet lengths before upstream APIs that assume sufficient buffers. Actual routing, messaging, radio settings, identity/storage schema and full protocol scheduling will be agreed separately. The official companion wire protocol is an external interface, not the internal UI API.
 
 ## 9. Background services
 
@@ -168,13 +168,13 @@ MeshCore persistent identity, contacts, channels, settings and future history sc
 
 ## 11. Power management
 
-System configures 80–160 MHz DFS, ESP-IDF tickless idle and automatic light sleep, with USB Serial/JTAG connection protection. USB connection prevents automatic light sleep during development; eligibility is not proof of actual sleep. Main and MeshCore block when idle, permitting the RTOS to idle. Drivers manage their own necessary PM locks and physical wake sources, not a blanket application lock. PMU GPIO7 is active-low natural wake, SX1262 DIO1 supports wake on high, GNSS UART worker holds a no-light-sleep guard only while needed. BLE uses its validated modem-sleep configuration with main XTAL retained during light sleep. Preserve the existing power configuration and evaluate actual disconnected behavior and radio/BLE/GPS coexistence in integration. No current measurement requirement or artificial wake timer. Future UI owns display inactivity, not global system sleep.
+System configures 80–160 MHz DFS, ESP-IDF tickless idle and automatic light sleep, retaining USB Serial/JTAG connection protection. System owns one additional `ESP_PM_NO_LIGHT_SLEEP` lock (`usb_vbus`), acquired before enabling automatic sleep at boot. The hardware coordinator passes the initial and subsequent cached AXP2101 `BatteryState.valid` and `charger_connected` samples to System, immediately after PMU initialization and each existing PMU loop pass. Valid USB power or unknown power state holds the lock; a valid battery-only state releases it. No dependence on EventBus delivery, additional physical sampling, artificial timer or task. The driver reports valid charger/VBUS input, not USB host enumeration. DFS remains enabled on USB; power-only chargers also prevent sleep. This protects the enumeration window after VBUS detection but does not itself reset or re-enumerate USB Serial/JTAG. USB reconnection after battery sleep remains unresolved; use the BLE companion in 4.6 for disconnected verification. Eligibility is not proof of actual sleep. Main and MeshCore block when idle, permitting the RTOS to idle. Drivers manage their own necessary PM locks and physical wake sources, not a blanket application lock. The VBUS lock is a System power policy, not a radio dependency. PMU GPIO7 is active-low natural wake, SX1262 DIO1 supports wake on high, GNSS UART worker holds a no-light-sleep guard only while needed. BLE uses its validated modem-sleep configuration with main XTAL retained during light sleep. Preserve the existing power configuration and evaluate actual disconnected behavior and radio/BLE/GPS coexistence in integration. No current measurement requirement or artificial wake timer. Future UI owns display inactivity, not global system sleep.
 
 ## 12. Failure handling and verification boundary
 
 Critical foundation initialization failure (Core/EventBus, System, NVS, board, AXP2101, XL9555) prevents normal startup. Optional failures disable their feature, report explicit state and preserve unrelated functionality: MeshCore task creation, radio, SD, BLE, RTC, GNSS and future UI/peripherals. Storage and radio recovery specifics remain driver/consumer contracts. Do not hide queue overflow, silently replace identity, erase storage or suppress SDK assertions to recover.
 
-The retained `hardware/hardware/HardwareVerification.cpp` is a single manual test invoked from Main after Startup release. It is compiled automatically when present. The 4.2 cleanup retains only a bounded, public-status startup check; the worker no longer contains any test commands, gate, instrumentation or special CMake selection. The check relies on the genuine readiness wake and a single absolute timeout, then becomes inert. No extra test task, permanent simulated events or persistent test data. Remove/move the verification source locally and reconfigure for production; retain it in GitHub. Results and open regressions belong in ROADMAP, not this architecture document. See [DEVELOPMENT.md](DEVELOPMENT.md).
+Temporary milestone verification is confined to local development builds and removed before any GitHub upload. Production has no verification translation unit, conditional build integration, private test hooks, test commands, simulated events, persistent test data or test polling. Radio shutdown retains the dedicated reset output low. A TX IRQ invalid-response failure may perform one STDBY_RC transition and validated IRQ reread without clearing flags; only confirmed timeout resolves the original error. No RF retry or fabricated success. Results and open regressions belong in ROADMAP; see [DEVELOPMENT.md](DEVELOPMENT.md).
 
 ## 13. Future architecture and headless exit criteria
 

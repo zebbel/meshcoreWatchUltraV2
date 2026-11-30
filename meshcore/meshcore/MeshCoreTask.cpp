@@ -1,5 +1,6 @@
 #include "MeshCoreTask.h"
 #include "CommandQueue.h"
+#include "RadioAdapter.h"
 #include "Startup.h"
 #include "Scheduler.h"
 #include "EventBus.h"
@@ -23,12 +24,15 @@ namespace meshcore {
         portMUX_TYPE lock = portMUX_INITIALIZER_UNLOCKED;
         TaskHandle_t worker = nullptr;
         Status status{};
-        // No real commands exist until the later integration milestones. Keep the
-        // mailbox and wait path, not a production test opcode or callback hook.
-        enum class Command : uint8_t {};
+        struct Command { RadioOperation operation; RadioConfig config; };
+        RadioStatus radio_snapshot{};
+        RadioAdapter radio;
+        uint32_t operation_revision = 0;
+        RadioOperation last_operation = RadioOperation::none;
+        esp_err_t operation_result = ESP_OK;
         detail::CommandQueue<Command, queue_capacity> commands;
 
-        [[maybe_unused]] esp_err_t submit_command(const Command &command){
+        esp_err_t submit_command(const Command &command){
             TaskHandle_t target = nullptr;
             esp_err_t result = ESP_OK;
             portENTER_CRITICAL(&lock);
@@ -62,9 +66,27 @@ namespace meshcore {
             return static_cast<TickType_t>(ticks > max_ticks ? max_ticks : ticks);
         }
 
-        void dispatch(const Command &command, int64_t &deadline){
-            (void)command;
-            (void)deadline;
+        void publish_radio_status(){
+            auto copy = radio.status();
+            copy.operation_revision = operation_revision;
+            copy.last_operation = last_operation;
+            copy.operation_result = operation_result;
+            portENTER_CRITICAL(&lock);
+            radio_snapshot = copy;
+            portEXIT_CRITICAL(&lock);
+        }
+        void dispatch(const Command &command){
+            esp_err_t result = ESP_ERR_INVALID_ARG;
+            switch(command.operation){
+                case RadioOperation::configure: result = radio.configure(command.config); break;
+                case RadioOperation::start: result = radio.start(); break;
+                case RadioOperation::stop: result = radio.stop(); break;
+                case RadioOperation::restart: result = radio.restart(); break;
+                case RadioOperation::none: break;
+            }
+            ++operation_revision;
+            last_operation = command.operation;
+            operation_result = result;
         }
 
         void worker_main(void *){
@@ -86,7 +108,6 @@ namespace meshcore {
             ESP_LOGI(tag, "Task ready (infrastructure only)");
             scheduler::wake(); // readiness remains visible even if EventBus was full
 
-            int64_t deadline = no_deadline;
             for(;;){
                 for(size_t i = 0; i < command_budget; ++i){
                     Command command{};
@@ -95,28 +116,39 @@ namespace meshcore {
                     status.commands_pending = commands.size();
                     portEXIT_CRITICAL(&lock);
                     if(!available) break;
-                    dispatch(command, deadline);
+                    dispatch(command);
                     portENTER_CRITICAL(&lock);
                     ++status.commands_processed;
                     portEXIT_CRITICAL(&lock);
+                    publish_radio_status();
+                    scheduler::wake(); // lifecycle completion; not per-packet data
                 }
-                // Future radio/protocol processing: bounded owner work, before waiting.
-                const int64_t now = scheduler::now_us();
-                if(deadline != no_deadline && now >= deadline){
-                    deadline = no_deadline;
+                // Raw stage: drain a bounded number of frames. 4.5 replaces
+                // this drain with the upstream engine (which calls recvRaw).
+                radio.loop();
+                if(radio.tx_terminal()){
+                    (void)radio.isSendComplete(); // never equate terminal failure with success
+                    radio.onSendFinished();
                 }
+                uint8_t raw[MAX_TRANS_UNIT]{};
+                for(size_t i = 0; i < 4 && radio.isInRecvMode() && radio.irq_pending(); ++i){
+                    (void)radio.recvRaw(raw, sizeof(raw));
+                }
+                publish_radio_status();
+                const auto tx_deadline = radio.deadline_us();
+                const int64_t deadline = tx_deadline >= 0 ? tx_deadline : no_deadline;
                 const auto free_stack = uxTaskGetStackHighWaterMark(nullptr);
                 portENTER_CRITICAL(&lock);
                 status.stack_high_watermark_bytes = free_stack;
                 const bool pending = commands.size() != 0;
                 portEXIT_CRITICAL(&lock);
-                if(pending){
+                if(pending || radio.irq_pending()){
                     // A sustained backlog must not monopolize the CPU. No idle polling.
                     vTaskDelay(1);
                     continue;
                 }
                 const TickType_t ticks = wait_ticks(deadline);
-                if(ticks == 0) continue; // absolute deadline now due
+                if(ticks == 0){ vTaskDelay(1); continue; } // due work with fairness
                 ulTaskNotifyTake(pdTRUE, ticks);
             }
         }
@@ -141,6 +173,15 @@ namespace meshcore {
             portEXIT_CRITICAL(&lock);
             if(created == nullptr) ESP_LOGE(tag, "Task creation failed; MeshCore disabled");
             else ESP_LOGI(tag, "Task created (unpinned, stack=%u bytes, priority=%u)", static_cast<unsigned>(stack_bytes), static_cast<unsigned>(priority));
+        }
+        esp_err_t submit_radio(RadioOperation operation, const RadioConfig &config){
+            return submit_command(Command{operation, config});
+        }
+        RadioStatus radio_status(){
+            portENTER_CRITICAL(&lock);
+            const RadioStatus copy = radio_snapshot;
+            portEXIT_CRITICAL(&lock);
+            return copy;
         }
         Status task_status(){
             portENTER_CRITICAL(&lock);

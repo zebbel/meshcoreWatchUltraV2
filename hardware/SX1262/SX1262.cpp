@@ -286,12 +286,17 @@ namespace hardware::sx1262 {
         owner.store(xTaskGetCurrentTaskHandle()); irq_wake.store(wake);
         esp_err_t err = ESP_OK;
         do{
-            gpio_config_t reset{};
-            reset.pin_bit_mask = 1ULL << board::pins::lora_rst; reset.mode = GPIO_MODE_OUTPUT;
+            // Shutdown keeps the dedicated reset output configured and low.
+            // Reuse it instead of reserving GPIO47 a second time on restart.
             err = gpio_set_level(board::pins::lora_rst, 0);
-            if(err == ESP_OK) err = gpio_config(&reset);
             if(err != ESP_OK) break;
-            reset_configured = true;
+            if(!reset_configured){
+                gpio_config_t reset{};
+                reset.pin_bit_mask = 1ULL << board::pins::lora_rst; reset.mode = GPIO_MODE_OUTPUT;
+                err = gpio_config(&reset);
+                if(err != ESP_OK) break;
+                reset_configured = true;
+            }
             gpio_config_t input{};
             input.pin_bit_mask = (1ULL << board::pins::lora_busy) | (1ULL << board::pins::lora_dio1);
             input.mode = GPIO_MODE_INPUT; input.intr_type = GPIO_INTR_DISABLE;
@@ -504,10 +509,34 @@ namespace hardware::sx1262 {
         if(tx_finished){ completed=true; return tx_result; }
         if(!irq_pending() && esp_timer_get_time()<tx_deadline) return ESP_OK;
         uint16_t flags=0; auto err=get_irq(flags);
-        if(err!=ESP_OK) tx_result=err;
-        else if(flags&timeout_irq) tx_result=ESP_ERR_TIMEOUT;
-        else if(flags&tx_done) tx_result=ESP_OK;
-        else if(esp_timer_get_time()>=tx_deadline) tx_result=ESP_ERR_TIMEOUT;
+        if(err == ESP_ERR_INVALID_RESPONSE){
+            // A radio timeout can leave the next SPI command in an invalid
+            // status state. Stop RF with one STDBY_RC transition, without
+            // clearing the latched IRQ. Keep strict validation on the reread.
+            // This is a terminal recovery, never a retry of the RF transmission.
+            ESP_LOGW(tag,"TX IRQ invalid response; trying STDBY_RC before reread");
+            const uint8_t rc[] = {0x80, 0x00};
+            auto recovery = command(rc);
+            uint16_t recovered = 0;
+            if(recovery == ESP_OK) recovery = get_irq(recovered);
+            if(recovery == ESP_OK){
+                // Only a validated timeout flag can resolve the original error.
+                // Standby may have aborted TX; never report success or resume
+                // waiting based on a missing or ambiguous terminal flag.
+                if(recovered & timeout_irq){ flags = recovered; err = ESP_OK; }
+            }else ESP_LOGW(tag,"TX IRQ standby/reread failed: %s",esp_err_to_name(recovery));
+        }
+        if(err!=ESP_OK){
+            ESP_LOGW(tag,"TX IRQ read failed: %s",esp_err_to_name(err));
+            tx_result=err;
+        }else if(flags&timeout_irq){
+            ESP_LOGW(tag,"TX hardware timeout IRQ (flags=0x%04X)",static_cast<unsigned>(flags));
+            tx_result=ESP_ERR_TIMEOUT;
+        }else if(flags&tx_done) tx_result=ESP_OK;
+        else if(esp_timer_get_time()>=tx_deadline){
+            ESP_LOGW(tag,"TX software deadline expired");
+            tx_result=ESP_ERR_TIMEOUT;
+        }
         else{
             err=clear_irq(flags);
             if(err==ESP_OK) err=gpio_intr_enable(board::pins::lora_dio1);

@@ -1,6 +1,6 @@
 # Development roadmap
 
-**Current milestone:** 4.2 — MeshCore worker, mailbox and deadline infrastructure target-verified (16/16); cleanup prepared, startup regression and publication pending. 4.1 cleanup published by user, verified main baseline `8dc9bebe4beccbcb8399dbdd525b2b641ca2d21c` including both pinned gitlinks. GNSS diagnostics optional.
+**Current milestone:** 4.3 — all agreed non-deferred functional target tests passed; production cleanup prepared, target startup regression and publication pending. Independent RF/busy-channel testing deferred to 4.5, disconnected sleep to 4.6, USB reconnection unresolved, SD bulk stress deferred. 4.1 and 4.2 published by user; 4.2 target 16/16 plus cleanup 5/5.
 **Baseline:** New ESP-IDF project exists in `zebbel/meshcoreWatchUltraV2`, branch `main`. Foundation source verified in GitHub; user confirmed successful target build and watch execution. User supplied a successful ESP-IDF v6.1.1 boot log for V2 with EventBus initialization (64 events, 32 subscriptions) and all five layers. Runtime POWER-key event delivery verified on target; broader concurrency tests pending. On 2026-11-29 the user verified the SD implementation and cleaned radio RX on local firmware based on `7d9bff4-dirty`; SD source and updated documentation verified in GitHub baseline `1fd883c`. RTC read-only target verification subsequently passed on local `1fd883c-dirty`; RTC source and documentation published by user; GitHub baseline `b24cda0` verified. User subsequently updated GitHub with Bluetooth cleanup; main tree `2c3f444664d6fe37cdb364b3d2070e2a25f64b6e` verified as GPS delivery baseline. Cleanup build is not inferred from publication.
 
 ## First major goal — headless MeshCore
@@ -16,7 +16,7 @@ The user prioritizes operational MeshCore before watch-specific hardware. Comple
 | 9 | 3.9 | Bluetooth | Initial target verification passed; user updated GitHub; cleanup build and integration checks not confirmed |
 | 10 | 3.10 | MIA_M10Q | Target UBX stream, 3D fix, UTC and last-release cleanup passed; restart and integration checks open |
 | 11 | 3.11 | TimeService | Timeout and successful opportunistic GNSS sync, RTC write/readback and cleanup passed; final report cleanup published by user; specific report replay regression remains open |
-| 12 | 4 | MeshCore | In progress; 4.1 verified and published; 4.2 target passed (16/16), cleanup regression pending |
+| 12 | 4 | MeshCore | In progress; 4.1 verified and published; 4.2 verified (16/16 + 5/5 cleanup); 4.3 non-deferred functional target tests passed, fixture-free target regression pending |
 
 Headless exit criteria: send and receive MeshCore messages over LoRa, connect and communicate with the smartphone companion app over BLE, and retain identity, contacts and settings across restarts. Verify radio/storage coexistence, RTC/time integration and relevant regression behavior. Preserve automatic sleep configuration; actual disconnected sleep/wake remains a functional integration check. Task handoff architecture agreed in 4.2; pairing procedure, storage layout and radio adapter API remain open. No display, touchscreen, Buttons, motion, haptics, NFC or audio implementation is required before this goal. Resume those deferred components after headless MeshCore is operational; agree their exact order later.
 
@@ -66,6 +66,7 @@ The EventBus and startup barrier are milestone 2, not required as fully function
 - [x] System source prepared: DFS 80–160 MHz and automatic light sleep, USB host protection.
 - [x] Required options enabled; user boot log confirms successful power management configuration and startup. GitHub baseline `771ccfd` includes sleep log suppression; cleaned output verified by subsequent boot log.
 - [ ] Verify natural wake behavior as peripherals are introduced.
+- [ ] D033: System VBUS sleep-lock policy built on target; user reports USB reconnection still fails. Retain policy; enumeration remains open; actual disconnected sleep deferred to 4.6.
 
 No artificial wake or power measurement requirements.
 
@@ -280,11 +281,11 @@ User approved the staged plan and 4.1/4.2 architecture decisions, including futu
 | Step | Scope | Acceptance gate | Status |
 |---|---|---|---|
 | 4.1 | Native upstream port | Pinned dependencies, target build, crypto/identity/packet known answers, foundation startup, memory footprint | Target passed (28/28); cleanup published |
-| 4.2 | Unpinned MeshCore task and scheduling | Startup barrier, bounded commands, wake/deadline behavior, overflow, cross-task events, stack | Target passed (16/16); cleanup regression pending |
-| 4.3 | SX1262 adapter | RX/TX/CAD, airtime, IRQ wake, TX timeout and recovery, restart | Pending |
+| 4.2 | Unpinned MeshCore task and scheduling | Startup barrier, bounded commands, wake/deadline behavior, overflow, cross-task events, stack | Target passed (16/16 + 5/5 cleanup); published |
+| 4.3 | SX1262 adapter | RX/TX/CAD, airtime, IRQ wake, TX timeout and recovery, restart | Functional target tests passed; cleanup source prepared, production regression/publication pending |
 | 4.4 | Identity and persistence | Retained key, entropy, settings/contacts/channels, missing/corrupt storage and radio coexistence | Pending |
 | 4.5 | Protocol and messaging | Advertisements, direct/channel messaging, ACK/retries, multi-hop, duplicate handling, clock integration without BLE | Pending |
-| 4.6 | BLE companion | Official app pairing, security, binary commands, messaging, offline queue, time updates and reconnect | Pending |
+| 4.6 | BLE companion | Official app pairing, security, binary commands, messaging, offline queue, time updates and reconnect; disconnected battery sleep/IRQ wake verification | Pending |
 | 4.7 | Public application API | Owner commands, coherent snapshots, message events and simultaneous consumers | Pending |
 | 4.8 | Headless regression | Sustained radio/BLE/storage, GPS/RTC, task and sleep/wake, fault isolation | Pending |
 
@@ -329,4 +330,58 @@ User supplied successful ESP-IDF v6.1.1 build/boot (`8dc9beb-dirty`, build 19:06
 
 Accepted 18, processed 18, rejected 2 (intentional pre-ready and full queue), pending 0. Minimum free worker stack 15280 B of 16384 B (1104 B observed use); internal heap free 334607 B at completion. Foundation PSRAM, power configuration, EventBus, NVS, Board, AXP2101, XL9555 and valid RTC/TimeService startup observed. No full workload stack claim, precise deadline latency measurement, long-duration idle claim or disconnected light-sleep proof. No source changes indicated by the original target run; cleanup removes the temporary test path and must be recompiled on target. See D031 follow-up and MeshCoreTask.md.
 
-No actual MeshCore engine, radio, BLE or identity activation is part of 4.2. Full upstream deadline integration remains open in 4.5; functional disconnected sleep/IRQ wake in 4.3 and later. See [MeshCoreTask.md](MeshCoreTask.md), ARCHITECTURE and D031.
+No actual MeshCore engine, radio, BLE or identity activation is part of 4.2. Full upstream deadline integration remains open in 4.5; functional disconnected sleep/IRQ wake deferred to 4.6. See [MeshCoreTask.md](MeshCoreTask.md), ARCHITECTURE and D031.
+
+
+### 4.2 cleanup target record — 2026-11-29
+
+User supplied successful ESP-IDF v6.1.1 boot, `8dc9beb-dirty`, compile 19:13:20, ELF prefix `172258b7e`. All five public-status startup regression checks passed: ready, no initialization error, readiness event queued, zero commands, stack reserve. Stack minimum free 15680 B; internal heap free 335119 B. User confirmed publication. This is not a repeat of the original 16 instrumented checks or a disconnected sleep test.
+
+## 4.3 — SX1262 radio adapter
+
+Approved 2026-11-30. Implement owner-only `mesh::Radio` adapter over existing SX1262, functional asynchronous configure/start/stop/restart mailbox commands and synchronized radio snapshots. Preserve existing driver and SPI timing. No production boot activation, raw-packet application API or protocol engine. Stage-specific raw drain, IRQ wake and hardware TX deadline; bounded CAD and explicit fault isolation. Target fixture uses real lifecycle APIs and temporary weak owner hook (remove at cleanup); default RX-only. See D032 and RadioAdapter.md for verification procedure and constraints.
+
+Host verification: GCC C++17 `-Wall -Wextra -Werror` adapter tests with driver/interface stubs passed configuration, RX/CRC, pending RX, CAD cache/busy/error, TX completion/failure/timeout/abort, rollback and restart. Worker, coordinator and fixture translation units compiled against interface stubs. Weak reference and strong fixture symbol inspected. No real ESP-IDF compilation, RTOS timing, RF output, hardware sleep or coexistence tested here. Target gates: lifecycle, reference airtime/score, raw byte comparison on isolated peer, CAD busy/free and timeout/abort, extended RX, actual disconnected light sleep wake, POWER/RTC and shared SD coexistence. Full upstream dispatcher failure deadline policy, reliable mid-packet indication and optional noise-floor/AGC remain open. No repository write.
+
+
+### 4.3 target evidence and D033 follow-up (2026-11-30)
+
+Windows build passed after Fix1 header rename (`63d5560-dirty`, ESP-IDF 6.1.1, compile 13:09:09, ELF `a0f258700...`). Lifecycle 10/10; owner airtime/score/invalid-TX/CAD checks separately passed. CAD free, zero CAD errors, RX restored. Minimum free worker stack 14592 B of 16384 B. Restart logged GPIO47 conflict (reset GPIO configured again); separate correction pending. User log through 367.016 s: ten raw packets, 46–158 bytes, RSSI -97 to -90 dBm, SNR 8.75–12.50 dB, three POWER events, RX errors=0, TX=0. No GPIO wake evidence: last wake mask 0x1 (undefined). Extended RX beyond this sample, strict controlled byte comparison, actual TX/abort/timeout/busy-channel tests and SD coexistence remain pending.
+
+USB reconnection with automatic light sleep enabled failed on Windows, even after POWER-key workaround. User confirms disabling automatic light sleep restores reconnection. D033 restores automatic light sleep and adds a System lock driven by cached PMU charger state. Host GCC C++17 `-Wall -Wextra -Werror` compilation and simulated Main/PMU/PM lock checks passed with and without verification: USB, battery and invalid startup states, ten successive transitions/repeated samples per run, balanced acquire/release and no pre-Startup loop execution. Actual ESP-IDF build, VBUS wake, USB enumeration and sleep residency remain unverified. No SDK USB reset/re-enumeration or persistent test data introduced. See DEVELOPMENT and D033. No repository write.
+
+### 4.3 local TX/abort target record and remaining gates (2026-11-30)
+
+- [x] Local TX: user log ESP-IDF 6.1.1 `63d5560-dirty`, ELF `704b4b51e...`; lifecycle 10/10, free CAD; TX start 1685 ms, success with RX restored 2015 ms; sent=1/errors=0/timeouts=0, two subsequent RX packets (57 and 60 B).
+- [x] Explicit abort: ELF `86decf484...`; lifecycle 10/10, free CAD; abort/restored RX at 1697 ms, two subsequent RX packets. Minimum free worker stack 14592 B.
+- [x] GPIO47 redundant output reservation correction, target restart/no-warning (POWER regression passed in earlier RX run).
+- [x] Forced 10 ms hardware TX timeout after correction, actual timeout IRQ, accounting and RX restoration; software-deadline fallback remains simulated.
+- [x] Shared SD read-only sessions and release; 13 actual RX during mounted window, zero reported RX errors. Bulk reads/precise simultaneous SPI contention still unverified.
+- [x] Cleanup source prepared: removal of all temporary test paths; delete obsolete files in the local checkout when applying overlay.
+- [ ] Final fixture-free target startup regression.
+
+D033 target build passed (VBUS guard startup log), but user confirmed USB device recognition still fails after disconnected sleep. Retain System VBUS policy; USB enumeration is open, not a 4.3 gate. User approved postponing disconnected battery light-sleep/IRQ verification to 4.6 using the official BLE app and independent evidence of actual sleep; raw peer-byte verification and busy-channel tests defer to 4.5 when suitable RF peer available.
+
+Final verification package host checks: reconstructed SX1262 source matched published Git blob `2fa6af03c0add363b85560c7a738385991623ed6` at `63d5560...`. GCC C++17 `-Wall -Wextra -Werror` compiled actual changed driver, adapter, worker and verification source with temporary interface stubs. Driver/adapter simulated SPI tests exercised initial reset configuration failure/retry, repeated stop/restart with one reset-output reservation, normal airtime-derived TX, success/abort and busy rejection. Full fixture host simulation exposed restart-observation race; corrected by one-shot arm/wake after Main verifies restart. Post-fix runs covered RX-only, hardware timeout flag, absent flag/software deadline, busy CAD skip, SD 16 rounds and 1 MiB pattern, absent card/file, no traffic, corrupt file and one retained release retry. Host tests use synchronous mocked mailbox, virtual clock/SPI/SD APIs and real host file reads, not target RTOS, hardware SPI, SD card or RF proof. No host files in package. Target tests pending.
+
+### 4.3 final target evidence and timeout retest (2026-11-30)
+
+- [x] ESP-IDF 6.1.1 build `72ba0ed61...` and lifecycle 10/10, worker free stack 14624 B.
+- [x] GPIO47 correction: restart without redundant reservation warning.
+- [x] Basic SD coexistence: 16/16 root-only sessions, 13 raw RX, 0 reported RX errors, clean release/unmount/power-off. Bulk file absent; sustained data/precise simultaneous SPI contention not established.
+- [x] Hardware TX timeout correction target retest and normal TX regression passed.
+
+The 10 ms forced TX retest on ESP-IDF 6.1.1 returned `A6 A6 02 00` on all three original IRQ reads. One STDBY_RC transition allowed the strictly validated reread to return 0x0200. TX terminal=4, RX restored=1, sent=0, errors=1, timeouts=1; later a 46 B packet was received. The subsequent normal TX regression started at 1688 ms, completed/restored RX at 2018 ms, terminal=2, sent=1/errors=0/timeouts=0, followed by a 92 B packet. Both runs passed lifecycle 10/10 with 14624 B free worker stack and no GPIO47 conflict. Local TX completion is not independent peer reception.
+
+### 4.3 production cleanup (2026-11-30)
+
+The production cleanup removes `hardware/hardware/HardwareVerification.cpp`, the weak owner hook, the one-shot test wake, fixture friend and forced-timeout helper, temporary SD checks, conditional CMake selection/definitions and test-only dependencies, and raw IRQ-byte diagnostics. Preserve dedicated GPIO47 reset configuration, bounded STDBY_RC/validated timeout recovery, useful terminal-error logs, ordinary airtime-derived TX, owner mailbox/notification/deadline behavior, raw RX drain/statistics, and System VBUS policy. No automatic radio/SD activation, test TX, simulated events or test polling at startup. The raw-stage drain deliberately discards frame contents after updating statistics; full protocol handling comes in 4.5.
+
+Cleanup host regression: actual production driver, adapter, worker, application coordinator, System and hardware coordinator compiled with GCC C++17 `-Wall -Wextra -Werror` against temporary interface stubs. Driver simulation passed 12 terminal scenarios plus abort/CAD/restart/RX assertions. Adapter checks passed off/unconfigured startup, select, reset failure/retry, four restarts, invalid send, busy CAD rejection, unchanged airtime-derived timeout, successful TX, RX, abort, software-deadline accounting and stop. Actual worker/coordinator code under synchronous simulated scheduling passed radio-off startup, indefinite idle wait, mailbox configure/start, raw RX drain, restart and stop. VBUS guard passed USB, battery and invalid startup and ten repeated/transition samples per run. Symbol/source scans found no temporary owner verification path. These are host control-flow/interface checks only; no ESP-IDF target build or actual RTOS, RF, SD or sleep evidence for the cleanup build. No host files are included.
+
+- [x] Cleanup source and documentation prepared; no test source or test-only integration in overlay.
+- [ ] Apply overlay and explicitly delete obsolete local fixture/header files.
+- [ ] ESP-IDF full clean build and fixture-free startup regression on watch; production radio intentionally remains off until requested.
+- [ ] Explicit authorization and user publication; no repository write.
+
+Deferred: actual peer payload verification and busy-channel RF in 4.5, disconnected sleep via BLE in 4.6, USB re-enumeration open, sustained SD stress when storage requires it. See RadioAdapter.md and D034.

@@ -1,6 +1,6 @@
 #include "core.h"
 #include "hardware.h"
-#include "meshcore.h"
+#include "MeshCoreApp.h"
 #include "services.h"
 #include "watch_ui.h"
 

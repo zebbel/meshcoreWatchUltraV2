@@ -23,10 +23,12 @@ idf_component_register(
         "${MONOCYPHER_ROOT}/src/monocypher.c"
         "${MONOCYPHER_ROOT}/src/optional/monocypher-ed25519.c"
         "crypto/Ed25519.cpp"
-    INCLUDE_DIRS "compat" "${MESHCORE_ROOT}/src"
+        "adapters/RadioAdapter.cpp"
+    INCLUDE_DIRS "include" "compat" "${MESHCORE_ROOT}/src"
     PRIV_INCLUDE_DIRS "${MESHCORE_ROOT}/lib/ed25519"
         "${MONOCYPHER_ROOT}/src" "${MONOCYPHER_ROOT}/src/optional"
-    REQUIRES mbedtls log
+    REQUIRES mbedtls log esp_common
+    PRIV_REQUIRES SX1262 esp_timer
     WHOLE_ARCHIVE
 )
 # Mark only the upstream public headers as third-party/system headers, including

@@ -8,16 +8,20 @@
 
 #include "esp_log.h"
 
-#ifdef HARDWARE_VERIFICATION_ENABLED
-namespace hardware::verification { void loop(); }
-#endif
-
 namespace hardware {
+    namespace {
+        void update_usb_sleep_policy(){
+            const auto power = axp2101::get_battery_state();
+            system::update_usb_power(power.valid, power.charger_connected);
+        }
+    }
+
     void init(){
         system::init();
         nvs::init();
         board::init();
         axp2101::init();
+        update_usb_sleep_policy();
         xl9555::init();
         ESP_LOGI("hardware", "Foundation initialized");
     }
@@ -25,8 +29,6 @@ namespace hardware {
     void loop(){
         if(!startup::is_ready()) return;
         axp2101::loop();
-#ifdef HARDWARE_VERIFICATION_ENABLED
-        verification::loop();
-#endif
+        update_usb_sleep_policy();
     }
 }
