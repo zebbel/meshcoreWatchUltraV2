@@ -1,6 +1,7 @@
 #pragma once
 #include "esp_err.h"
 #include "RadioConfig.h"
+#include "MeshCoreData.h"
 #include <stdint.h>
 #include <stddef.h>
 
@@ -17,7 +18,8 @@ namespace meshcore {
     // Main-only initialization; no wait for the worker. loop does not run protocol work.
     void init();
     void loop();
-    // Task-safe bounded copies. Ready means task infrastructure, not radio/network readiness.
+    // Task-safe bounded copies. Ready means identity and task infrastructure;
+    // SD readiness is separate (get_storage_status().loaded), not network readiness.
     Status get_status();
     bool is_ready();
     // Queue acceptance only. Check RadioStatus.operation_revision/result after execution.
@@ -28,6 +30,22 @@ namespace meshcore {
     RadioStatus get_radio_status();
     // Returns false if no profile is currently applied to hardware.
     bool get_radio_config(RadioConfig &config);
+    // Queue acceptance only. StorageStatus records latest executed data command.
+    // A card missing at startup requires explicit reload after insertion. No live
+    // dataset replacement or SD write occurs until successful initial load.
+    esp_err_t reload_storage();
+    IdentityInfo get_identity();
+    StorageStatus get_storage_status();
+    bool get_settings(NodeSettings &settings);
+    esp_err_t set_settings(const NodeSettings &settings);
+    esp_err_t upsert_contact(const ContactRecord &contact);
+    esp_err_t delete_contact(const uint8_t public_key[32]);
+    esp_err_t set_channel(size_t index, const ChannelConfig &channel);
+    esp_err_t delete_channel(size_t index);
+    // Read a bounded copy at the supplied collection revision. Contacts use a
+    // dense list; channel slots are stable. No private identity/channel secrets.
+    bool get_contact(size_t index, uint32_t revision, ContactRecord &contact);
+    bool get_channel(size_t index, uint32_t revision, ChannelInfo &channel);
     // Publishes events::MeshCoreReady (events/MeshCoreEvents.h) once from the worker
     // after Startup release and initialization. EventBus dispatches in Main; on overflow
     // the persistent state remains authoritative. No ISR publication or automatic retry.

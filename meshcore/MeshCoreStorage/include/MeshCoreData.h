@@ -1,0 +1,52 @@
+#pragma once
+#include "MeshCoreStorageConfig.h"
+#include "RadioConfig.h"
+#include <stdint.h>
+#include <stddef.h>
+
+namespace meshcore {
+    struct IdentityInfo {
+        bool valid = false, created_on_boot = false;
+        uint8_t public_key[32]{};
+        esp_err_t last_error = ESP_OK;
+    };
+    struct NodeSettings {
+        char node_name[32] = "MeshCore Watch";
+        RadioConfig radio{869618000, 62500, 8, 8, 10};
+        bool cad_enabled = true, repeating = false, share_position = false;
+    };
+    // Native value representation of upstream persistent ContactInfo fields.
+    // out_path_len is the encoded hash-size/count, not a byte count; 0xff unknown.
+    // Shared-secret caches are deliberately not part of this record.
+    struct ContactRecord {
+        uint8_t public_key[32]{};
+        char name[32]{};
+        uint8_t type = 1, flags = 0, out_path_len = 0xff;
+        uint8_t out_path[64]{};
+        uint32_t last_advert_timestamp = 0, lastmod = 0;
+        int32_t gps_lat = 0, gps_lon = 0;
+        uint32_t sync_since = 0;
+    };
+    struct ChannelConfig {
+        char name[32]{};
+        uint8_t secret[32]{};
+        uint8_t key_length = 16;
+    };
+    // No channel key in public read snapshots.
+    struct ChannelInfo { bool used = false; char name[32]{}; };
+    enum class DataOperation : uint8_t { none, reload, settings, upsert_contact, delete_contact, set_channel, delete_channel };
+    enum DirtyFile : uint8_t { settings_dirty = 1, contacts_dirty = 2, channels_dirty = 4 };
+    struct StorageStatus {
+        bool loaded = false, card_known = false;
+        bool release_pending = false;
+        uint8_t dirty_files = 0;
+        uint32_t card_serial = 0, contact_revision = 0, channel_revision = 0, settings_revision = 0;
+        size_t contact_count = 0, channel_count = 0;
+        int64_t next_write_us = -1; // absolute monotonic deadline; -1 no pending work
+        uint32_t batches_attempted = 0, batches_succeeded = 0;
+        esp_err_t last_error = ESP_OK, cleanup_error = ESP_OK;
+        uint32_t operation_revision = 0;
+        DataOperation last_operation = DataOperation::none;
+        esp_err_t operation_result = ESP_OK;
+    };
+}

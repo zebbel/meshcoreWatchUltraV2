@@ -1,6 +1,6 @@
 # Development roadmap
 
-**Current milestone:** 4.3 — all agreed non-deferred functional target tests passed; production cleanup prepared, target startup regression and publication pending. Independent RF/busy-channel testing deferred to 4.5, disconnected sleep to 4.6, USB reconnection unresolved, SD bulk stress deferred. 4.1 and 4.2 published by user; 4.2 target 16/16 plus cleanup 5/5.
+**Current milestone:** 4.4 — hybrid identity and SD batch persistence target verification passed (43/43 reported checks across three runs); cleanup documentation prepared, fixture-free production startup regression and publication pending. 4.1–4.3 completed and published by user. Independent RF/busy-channel testing deferred to 4.5, disconnected sleep to 4.6, USB reconnection unresolved, SD bulk stress deferred.
 **Baseline:** New ESP-IDF project exists in `zebbel/meshcoreWatchUltraV2`, branch `main`. Foundation source verified in GitHub; user confirmed successful target build and watch execution. User supplied a successful ESP-IDF v6.1.1 boot log for V2 with EventBus initialization (64 events, 32 subscriptions) and all five layers. Runtime POWER-key event delivery verified on target; broader concurrency tests pending. On 2026-11-29 the user verified the SD implementation and cleaned radio RX on local firmware based on `7d9bff4-dirty`; SD source and updated documentation verified in GitHub baseline `1fd883c`. RTC read-only target verification subsequently passed on local `1fd883c-dirty`; RTC source and documentation published by user; GitHub baseline `b24cda0` verified. User subsequently updated GitHub with Bluetooth cleanup; main tree `2c3f444664d6fe37cdb364b3d2070e2a25f64b6e` verified as GPS delivery baseline. Cleanup build is not inferred from publication.
 
 ## First major goal — headless MeshCore
@@ -16,9 +16,9 @@ The user prioritizes operational MeshCore before watch-specific hardware. Comple
 | 9 | 3.9 | Bluetooth | Initial target verification passed; user updated GitHub; cleanup build and integration checks not confirmed |
 | 10 | 3.10 | MIA_M10Q | Target UBX stream, 3D fix, UTC and last-release cleanup passed; restart and integration checks open |
 | 11 | 3.11 | TimeService | Timeout and successful opportunistic GNSS sync, RTC write/readback and cleanup passed; final report cleanup published by user; specific report replay regression remains open |
-| 12 | 4 | MeshCore | In progress; 4.1 verified and published; 4.2 verified (16/16 + 5/5 cleanup); 4.3 non-deferred functional target tests passed, fixture-free target regression pending |
+| 12 | 4 | MeshCore | In progress; 4.1 verified and published; 4.2 verified (16/16 + 5/5 cleanup); 4.3 non-deferred functional target tests and fixture-free startup passed; user published; 4.4 target checks 43/43; production startup regression pending |
 
-Headless exit criteria: send and receive MeshCore messages over LoRa, connect and communicate with the smartphone companion app over BLE, and retain identity, contacts and settings across restarts. Verify radio/storage coexistence, RTC/time integration and relevant regression behavior. Preserve automatic sleep configuration; actual disconnected sleep/wake remains a functional integration check. Task handoff architecture agreed in 4.2; pairing procedure, storage layout and radio adapter API remain open. No display, touchscreen, Buttons, motion, haptics, NFC or audio implementation is required before this goal. Resume those deferred components after headless MeshCore is operational; agree their exact order later.
+Headless exit criteria: send and receive MeshCore messages over LoRa, connect and communicate with the smartphone companion app over BLE, and retain identity, contacts and settings across restarts. Verify radio/storage coexistence, RTC/time integration and relevant regression behavior. Preserve automatic sleep configuration; actual disconnected sleep/wake remains a functional integration check. Task handoff architecture agreed in 4.2, radio adapter API in 4.3 and storage layout in 4.4; companion pairing procedure remains to be integrated. No display, touchscreen, Buttons, motion, haptics, NFC or audio implementation is required before this goal. Resume those deferred components after headless MeshCore is operational; agree their exact order later.
 
 Work on one milestone at a time. Agree requirements before implementing that milestone. Keep every completed milestone buildable and test on hardware where appropriate. Update this file with actual results, not expected outcomes.
 
@@ -111,7 +111,7 @@ Board startup and I2C communication verified during AXP2101 integration.
 
 | 2026-11-29 | 3.8 | Target compilation, RTC probe, status, invalid timestamp rejection, shutdown/reinit and progression | Passed; write test disabled; four five-second progression checks passed |
 
-Verification uses target builds, serial logs and real hardware behavior. No permanent automated test files or frameworks are to be included in the repository. The current manual verification source and guarded CMake integration remain tracked under D027; verification is included and executed automatically when its source exists.
+Verification uses target builds, serial logs and real hardware behavior. No permanent automated test files or frameworks are to be included in the repository. Clarified D034: retain the isolated manual verification source and optional build integration; explicit CMake opt-in is required. Remove test-only code from production components.
 
 ## Release gate
 
@@ -282,8 +282,8 @@ User approved the staged plan and 4.1/4.2 architecture decisions, including futu
 |---|---|---|---|
 | 4.1 | Native upstream port | Pinned dependencies, target build, crypto/identity/packet known answers, foundation startup, memory footprint | Target passed (28/28); cleanup published |
 | 4.2 | Unpinned MeshCore task and scheduling | Startup barrier, bounded commands, wake/deadline behavior, overflow, cross-task events, stack | Target passed (16/16 + 5/5 cleanup); published |
-| 4.3 | SX1262 adapter | RX/TX/CAD, airtime, IRQ wake, TX timeout and recovery, restart | Functional target tests passed; cleanup source prepared, production regression/publication pending |
-| 4.4 | Identity and persistence | Retained key, entropy, settings/contacts/channels, missing/corrupt storage and radio coexistence | Pending |
+| 4.3 | SX1262 adapter | RX/TX/CAD, airtime, IRQ wake, TX timeout and recovery, restart | Non-deferred target tests and production startup passed; published |
+| 4.4 | Identity and persistence | NVS retained key, secure entropy, SD settings/contacts/channels and batch retry, radio coexistence | Target 43/43 across three runs; production regression pending; first-use generation and RF contention not demonstrated |
 | 4.5 | Protocol and messaging | Advertisements, direct/channel messaging, ACK/retries, multi-hop, duplicate handling, clock integration without BLE | Pending |
 | 4.6 | BLE companion | Official app pairing, security, binary commands, messaging, offline queue, time updates and reconnect; disconnected battery sleep/IRQ wake verification | Pending |
 | 4.7 | Public application API | Owner commands, coherent snapshots, message events and simultaneous consumers | Pending |
@@ -358,7 +358,7 @@ USB reconnection with automatic light sleep enabled failed on Windows, even afte
 - [x] Forced 10 ms hardware TX timeout after correction, actual timeout IRQ, accounting and RX restoration; software-deadline fallback remains simulated.
 - [x] Shared SD read-only sessions and release; 13 actual RX during mounted window, zero reported RX errors. Bulk reads/precise simultaneous SPI contention still unverified.
 - [x] Cleanup source prepared: removal of all temporary test paths; delete obsolete files in the local checkout when applying overlay.
-- [ ] Final fixture-free target startup regression.
+- [x] Final fixture-free target startup regression.
 
 D033 target build passed (VBUS guard startup log), but user confirmed USB device recognition still fails after disconnected sleep. Retain System VBUS policy; USB enumeration is open, not a 4.3 gate. User approved postponing disconnected battery light-sleep/IRQ verification to 4.6 using the official BLE app and independent evidence of actual sleep; raw peer-byte verification and busy-channel tests defer to 4.5 when suitable RF peer available.
 
@@ -380,8 +380,42 @@ The production cleanup removes `hardware/hardware/HardwareVerification.cpp`, the
 Cleanup host regression: actual production driver, adapter, worker, application coordinator, System and hardware coordinator compiled with GCC C++17 `-Wall -Wextra -Werror` against temporary interface stubs. Driver simulation passed 12 terminal scenarios plus abort/CAD/restart/RX assertions. Adapter checks passed off/unconfigured startup, select, reset failure/retry, four restarts, invalid send, busy CAD rejection, unchanged airtime-derived timeout, successful TX, RX, abort, software-deadline accounting and stop. Actual worker/coordinator code under synchronous simulated scheduling passed radio-off startup, indefinite idle wait, mailbox configure/start, raw RX drain, restart and stop. VBUS guard passed USB, battery and invalid startup and ten repeated/transition samples per run. Symbol/source scans found no temporary owner verification path. These are host control-flow/interface checks only; no ESP-IDF target build or actual RTOS, RF, SD or sleep evidence for the cleanup build. No host files are included.
 
 - [x] Cleanup source and documentation prepared; no test source or test-only integration in overlay.
-- [ ] Apply overlay and explicitly delete obsolete local fixture/header files.
-- [ ] ESP-IDF full clean build and fixture-free startup regression on watch; production radio intentionally remains off until requested.
-- [ ] Explicit authorization and user publication; no repository write.
+- [x] Applied overlay and deleted obsolete fixture/header files (user cleanup build).
+- [x] ESP-IDF clean production startup on watch, ELF `54802d076...`; no test logs or automatic radio activation.
+- [x] User published; GitHub tree `883e9a82a92352dbea187b7713b042fbdaebe308` verified, no assistant repository write.
 
 Deferred: actual peer payload verification and busy-channel RF in 4.5, disconnected sleep via BLE in 4.6, USB re-enumeration open, sustained SD stress when storage requires it. See RadioAdapter.md and D034.
+
+## 4.4 — Identity and persistent storage (D035)
+
+- [x] User approved NVS identity and all mutable SD records in `/meshCore/`, 30-minute compile-time shared batch, RAM-first changes, no temporary files/backups/checksums/recovery. Clarified D034 restore isolated verification file and remove production test logic only.
+- [x] Baseline tree `883e9a82a92352dbea187b7713b042fbdaebe308` inspected; local 4.3 source files matched published Git blobs; submodules unchanged.
+- [x] Prepared native RNG adapter, NVS identity store, SD serialization, 200 contacts, 16 channels, independent dirty flags and owner-only RAM mutation, worker deadline integration and revision-checked snapshots. No new task or production polling. Radio remains off until explicitly started.
+- [x] Restored opt-in `HardwareVerification.cpp`, excluded from normal build; disposable-card write test separately opt-in.
+- [x] Host C++17 `-Wall -Wextra -Werror` compilation of actual changed translation units against temporary interface stubs (read-only and write fixture modes). Actual storage source using host filesystem with simulated SD/NVS passed 25 scenarios: first-use NVS commit and repeat load, wrong-size/key mismatch/read/commit failures, missing SD/reload, default initialization, RAM-first updates, exact binary sizes and round-trip, no-op/clean idle, deletion, bounds, 200-contact capacity, card removal/replacement/retry, partial file failure and release retry, truncated file rejection. The identity implementation in this simulation is a mock, not real Ed25519. DRBG state/update output (80+32 bytes with deterministic simulated entropy) matched independent Python HMAC-SHA256 reference; no target entropy claim.
+- [x] Actual worker/coordinator synchronous host simulation: startup with card, missing card then explicit reload, corrupt identity fault; copied commands, revision checks, 16-entry queue bound, radio-off selection, explicit RX/stop, deadline and removed-card batch retry, indefinite clean idle. Mocked radio/RTOS, not real timing or RF evidence.
+- [x] Revised 4.4 before first installation: remove all MeshCore BLE PIN fields, commands, serialization and fixture checks. Hardware/Bluetooth retains authentication ownership; settings v1 now exactly 45 bytes. Host GCC C++17 warning-as-error compilation (including both fixture modes), all 25 storage/identity scenarios at each of 1800 s and 15 s, and worker simulations (normal, missing SD/reload, invalid identity) rerun successfully. Target build remains pending.
+- [x] ESP-IDF v6.1.1 build, actual identity signing/ECDH and committed-record match, 15-second SD batch, restart round-trip, missing-card startup (43/43 reported checks across three runs).
+- [x] Cleanup audit: the revised implementation already isolates verification in the alternate Main source, with no production test hooks found. Retain the fixture and all production source/build files byte-for-byte; update documentation only. Normal defaults are verification OFF, write fixture OFF and interval 1800 s.
+- [x] Cleanup host regression: reran the retained stub-based C++17 warning-as-error compilation, 25/25 storage/identity scenarios at 1800 s and 15 s, normal/missing-card/corrupt-identity worker simulations, three CMake entry-point selection configurations, and compile-time default/override interval assertions. These are host checks, not a second target run.
+- [ ] Fixture-free ESP-IDF production build and boot with explicit OFF/OFF/1800 flags. User publication pending.
+- [ ] Actual first-use identity generation, on-target corrupt identity/file handling, explicit runtime reload after reinsertion, failed SD save/retry and wrong-card behavior, actual received RF during SD activity and sustained contention, full 1800-second save observed on target. Host simulations are not hardware evidence; carry these forward as appropriate.
+
+Pending from earlier milestones: independent peer RF/busy-channel, actual disconnected light sleep/USB enumeration, sustained shared-SPI contention. NVS identity and unencrypted SD data have no new at-rest security. See MeshCoreStorage.md for target instructions and current limitations.
+
+### 4.4 target evidence — 2026-11-30
+
+All three user-supplied logs are from ESP-IDF v6.1.1, application `883e9a8-dirty`, compiled 16:05:05, ELF SHA256 prefix `339a73f25`. The hardware verification fixture was selected with the shortened 15-second interval and writes enabled. The watch identity was already present in NVS on all three observed boots; no actual first-use key creation is established by these logs.
+
+| Run | Reported checks | Evidence |
+|---|---:|---|
+| Initial dataset and write batch | 31/31 | Identity loaded, actual signing and nonzero matching ECDH, committed public-key match; clean radio-off startup, selected profile; continuous RX started, settings/contact/channel commands and first dirty deadline retained; one shared batch, dirty=0x00, RAM retained and RX state active afterward |
+| Reset, same card | 7/7 | Same public identity, signing/ECDH and NVS match; contacts=1, channels=2, dirty=0x00, fixture restored settings marker and contact/channel fields; radio off |
+| Boot without SD | 5/5 | Same NVS identity and crypto checks; ESP_ERR_NOT_FOUND reported, ready with SD loaded=0; rejected radio start and settings edit; no SD mount/power-on log |
+| Total | 43/43 | Zero reported failures; repeated assertions across separate runs, not 43 independent features |
+
+Initial load cycle: power enabled at 1288 ms, mounted at 1558 ms, powered down at 1588 ms. Initially contacts=0, channels=1, dirty=0x07. RX started before RAM edits at 2098–2698 ms. The batch ran from SD power-on at 16298 ms to power-off/dirty=0x00 at 16648 ms (350 ms total; 70 ms from mount/request to release, not isolated write throughput). RX observed=0 during the observation window. RX state continuity passed, actual RF reception during SD activity and simultaneous SPI contention did not. Restart loaded contacts=1, channels=2, dirty=0x00 by 1587 ms; summary at 1857 ms. Without card, worker ready at 1286 ms and summary at 1556 ms. All three runs reached foundation and valid RTC/TimeService startup.
+
+Worker minimum reported free stack: 12976 B (initial and no-card), 13120 B (restart), from a 16384 B stack. Initial main heap region 257 KiB and 8 MiB PSRAM memory test passed; the region is not total free heap or peak runtime usage. No new stack-sizing decision. The benign SD CMD5 unsupported response occurred during successful mounts. No target verification of the full 30-minute elapsed interval or disconnected sleep is inferred.
+
+Cleanup delivery preserves all 18 non-documentation files of the tested revised overlay, including the optional fixture and CMake selection. Documentation only is changed. Do not delete HardwareVerification.cpp, erase NVS or use the disposable verification dataset as the real configuration. The user must explicitly rebuild with verification OFF, write fixture OFF, and interval 1800, flash and supply the startup log before publication. No repository write.
