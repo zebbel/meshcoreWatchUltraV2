@@ -5,6 +5,18 @@ if(NOT EXISTS "${MESHCORE_ROOT}/src/Mesh.cpp" OR
     message(FATAL_ERROR "Initialize the pinned MeshCore and Monocypher submodules; see docs/MeshCorePort.md")
 endif()
 
+# Compile upstream chat helpers directly, not a local copy.
+set(CHAT_SOURCES
+    "${MESHCORE_ROOT}/src/helpers/BaseChatMesh.cpp"
+    "${MESHCORE_ROOT}/src/helpers/AdvertDataHelpers.cpp"
+    "${MESHCORE_ROOT}/src/helpers/TxtDataHelpers.cpp"
+)
+foreach(chat_source IN LISTS CHAT_SOURCES)
+    if(NOT EXISTS "${chat_source}")
+        message(FATAL_ERROR "Upstream chat helper missing: ${chat_source}")
+    endif()
+endforeach()
+
 idf_component_register(
     SRCS
         "${MESHCORE_ROOT}/src/Packet.cpp"
@@ -13,6 +25,7 @@ idf_component_register(
         "${MESHCORE_ROOT}/src/Utils.cpp"
         "${MESHCORE_ROOT}/src/Identity.cpp"
         "${MESHCORE_ROOT}/src/helpers/StaticPoolPacketManager.cpp"
+        ${CHAT_SOURCES}
         "${MESHCORE_ROOT}/lib/ed25519/fe.c"
         "${MESHCORE_ROOT}/lib/ed25519/ge.c"
         "${MESHCORE_ROOT}/lib/ed25519/sc.c"
@@ -25,7 +38,7 @@ idf_component_register(
         "crypto/Ed25519.cpp"
         "adapters/RadioAdapter.cpp"
         "adapters/RandomAdapter.cpp"
-    INCLUDE_DIRS "include" "compat" "${MESHCORE_ROOT}/src"
+    INCLUDE_DIRS "include" "compat" "compat/chat" "${MESHCORE_ROOT}/src"
     PRIV_INCLUDE_DIRS "${MESHCORE_ROOT}/lib/ed25519"
         "${MONOCYPHER_ROOT}/src" "${MONOCYPHER_ROOT}/src/optional"
     REQUIRES mbedtls log esp_common
@@ -39,3 +52,10 @@ target_include_directories(${COMPONENT_LIB} SYSTEM PUBLIC "${MESHCORE_ROOT}/src"
 target_compile_options(${COMPONENT_LIB} PRIVATE $<$<COMPILE_LANGUAGE:CXX>:-Wno-error=reorder>)
 target_compile_definitions(${COMPONENT_LIB} PUBLIC MESH_DEBUG=0 MESH_PACKET_LOGGING=0 BRIDGE_DEBUG=0)
 target_compile_definitions(${COMPONENT_LIB} PRIVATE ED25519_NO_SEED=1)
+
+# BaseChatMesh contains fixed-size arrays. Keep class layout identical in every
+# translation unit that includes it, including consumers of this component.
+target_compile_definitions(${COMPONENT_LIB} PUBLIC MAX_CONTACTS=400 MAX_GROUP_CHANNELS=40)
+# Scope compatibility warnings to upstream chat helpers, not native application code.
+set_source_files_properties(${CHAT_SOURCES} PROPERTIES COMPILE_OPTIONS
+    "-Wno-error=class-memaccess;-Wno-error=sign-compare;-Wno-error=format;-Wno-error=unused-parameter;-Wno-error=unused-variable")

@@ -3,6 +3,7 @@
 #include "core.h"
 #include "hardware.h"
 #include "MeshCoreApp.h"
+#include "PacketPool.h"
 #include "services.h"
 #include "watch_ui.h"
 #include "MeshIdentityStore.h"
@@ -15,8 +16,12 @@
 #include "esp_heap_caps.h"
 #include "sdkconfig.h"
 #include "esp_log.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+#include "freertos/semphr.h"
 #include <cstring>
 #include <cstdio>
+#include <new>
 
 namespace {
     using namespace meshcore;
@@ -30,7 +35,7 @@ namespace {
     class FixtureRng final : public mesh::RNG {
         void random(uint8_t *dest,size_t n) override { for(size_t i=0;i<n;++i) dest[i]=uint8_t(i+1); }
     };
-    enum class Phase : uint8_t { startup, issue, wait_command, wait_batch, finished };
+    enum class Phase : uint8_t { startup, identity_pending, issue, wait_command, wait_batch, finished };
     Phase phase=Phase::startup;
     unsigned passed=0, failed=0, step=0;
     int64_t limit=0, first_deadline=-1;
@@ -38,42 +43,104 @@ namespace {
     ContactRecord contact{};
     NodeSettings updated{};
     ChannelConfig channel{};
+    // Crypto routines have substantial stack requirements. Keep this one-shot
+    // verification worker out of production Main and the live MeshCore owner.
+    constexpr uint32_t identity_stack_bytes=24*1024;
+    struct IdentityResult {
+        bool matches=false, signature=false, shared_secret=false;
+        uint8_t peer_public_key[32]{};
+    };
+    IdentityInfo identity_request{};
+    IdentityResult identity_result{};
+    StaticSemaphore_t identity_done_storage{};
+    SemaphoreHandle_t identity_done=nullptr;
     void check(bool result,const char *label){
         if(result){ ++passed; ESP_LOGI(tag,"PASS: %s",label); }
         else{ ++failed; ESP_LOGE(tag,"FAIL: %s",label); }
     }
     void finish(){
         phase=Phase::finished;
-        ESP_LOGI(tag,"FINISHED passed=%u failed=%u; worker stack free=%lu bytes",passed,failed,
-            static_cast<unsigned long>(get_status().stack_high_watermark_bytes));
+        ESP_LOGI(tag,"FINISHED passed=%u failed=%u; worker stack free=%lu bytes; main stack free=%lu bytes",passed,failed,
+            static_cast<unsigned long>(get_status().stack_high_watermark_bytes),
+            static_cast<unsigned long>(uxTaskGetStackHighWaterMark(nullptr)));
+    }
+    void verify_engine_pool(){
+        // Independent, verification-only pool; never touch the live owner's pool.
+        using Pool = meshcore::engine::PacketPool;
+        void *memory=heap_caps_malloc(sizeof(Pool),MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT);
+        check(memory!=nullptr,"verification pool allocated in PSRAM");
+        if(!memory) return;
+        auto *pool=new(memory) Pool{};
+        mesh::Packet *packets[Pool::capacity]{};
+        bool all=true;
+        for(auto &packet:packets){ packet=pool->allocNew(); all=all && packet!=nullptr; }
+        check(all && pool->getFreeCount()==0 && pool->allocNew()==nullptr && pool->exhaustions()==1,"packet pool exhaustion is bounded");
+        if(all){
+            pool->queueOutbound(packets[0],3,100);
+            pool->queueOutbound(packets[1],1,100);
+            pool->queueOutbound(packets[2],1,100);
+            pool->queueInbound(packets[3],2);
+            const bool early=pool->getNextOutbound(99)==nullptr && pool->getNextInbound(UINT32_MAX)==nullptr;
+            check(early,"packet queue deadlines including wraparound");
+            auto *first=pool->getNextOutbound(100);
+            auto *second=pool->getNextOutbound(100);
+            auto *third=pool->getNextOutbound(100);
+            auto *inbound=pool->getNextInbound(2);
+            check(first==packets[1] && second==packets[2] && third==packets[0] && inbound==packets[3],"packet priority and FIFO order");
+        }
+        for(auto *packet:packets) pool->free(packet);
+        check(pool->getFreeCount()==static_cast<int>(Pool::capacity) && pool->invalid_operations()==0,"all packet slots returned without ownership errors");
+        pool->~Pool();heap_caps_free(memory);
     }
     void poll_again(int64_t now){ scheduler::request_deadline(now+100000); }
-    bool verify_identity(const IdentityInfo &info){
-        if(!info.valid) return false;
+    IdentityResult verify_identity(const IdentityInfo &info){
+        IdentityResult result{};
+        if(!info.valid) return result;
         char hex[65]{};
         for(size_t i=0;i<32;++i) std::snprintf(hex+i*2,3,"%02X",unsigned(info.public_key[i]));
         ESP_LOGI(tag,"Identity %s public=%s",info.created_on_boot?"created":"loaded",hex);
         mesh::LocalIdentity local;
         const auto err=storage::load_identity(local); // read-only NVS verification, independent copy
-        bool result=err==ESP_OK && std::memcmp(local.pub_key,info.public_key,32)==0;
-        if(result){
+        result.matches=err==ESP_OK && std::memcmp(local.pub_key,info.public_key,32)==0;
+        if(result.matches){
+            ESP_LOGI(tag,"Identity fixture: signature verification");
             constexpr uint8_t message[]={0x4d,0x43,0x34,0x34};
             uint8_t sig[SIGNATURE_SIZE]{};
             local.sign(sig,message,sizeof(message));
-            check(local.verify(sig,message,sizeof(message)),"NVS identity signs and verifies");
+            result.signature=local.verify(sig,message,sizeof(message));
+            ESP_LOGI(tag,"Identity fixture: shared-secret verification");
             FixtureRng test_rng;
             mesh::LocalIdentity peer(&test_rng);
             uint8_t first[32]{},second[32]{};
             local.calcSharedSecret(first,peer.pub_key); peer.calcSharedSecret(second,local.pub_key);
             uint8_t nonzero=0; for(auto byte:first) nonzero|=byte;
-            check(nonzero!=0 && std::memcmp(first,second,32)==0,"derived shared secrets agree (not persisted)");
-            std::memcpy(contact.public_key,peer.pub_key,32);
+            result.shared_secret=nonzero!=0 && std::memcmp(first,second,32)==0;
+            std::memcpy(result.peer_public_key,peer.pub_key,32);
             meshcore_port::crypto::wipe(first,sizeof(first)); meshcore_port::crypto::wipe(second,sizeof(second));
             meshcore_port::crypto::wipe(&peer,sizeof(peer));
             meshcore_port::crypto::wipe(sig,sizeof(sig));
         }
         meshcore_port::crypto::wipe(&local,sizeof(local));
         return result;
+    }
+    void identity_worker(void *){
+        // Request and semaphore have static lifetime, including on fixture timeout.
+        // Publish only booleans and the fixture peer's public key; no secrets.
+        identity_result=verify_identity(identity_request);
+        ESP_LOGI(tag,"Identity fixture stack free=%lu bytes (allocated=%lu bytes)",
+            static_cast<unsigned long>(uxTaskGetStackHighWaterMark(nullptr)),
+            static_cast<unsigned long>(identity_stack_bytes));
+        xSemaphoreGive(identity_done);
+        scheduler::wake();
+        vTaskDelete(nullptr); // FreeRTOS idle task reclaims the temporary stack/TCB.
+    }
+    bool start_identity_verification(const IdentityInfo &info){
+        identity_request=info;
+        identity_done=xSemaphoreCreateBinaryStatic(&identity_done_storage);
+        if(!identity_done) return false;
+        // ESP-IDF xTaskCreate takes stack size in bytes and uses internal RAM.
+        return xTaskCreate(identity_worker,"VerifyIdentity",identity_stack_bytes,nullptr,
+            tskIDLE_PRIORITY+1,nullptr)==pdPASS;
     }
     bool restored_dataset(const StorageStatus &s){
         ContactRecord c{}; ChannelInfo ch{};
@@ -121,9 +188,23 @@ namespace {
             const auto state=get_status();
             if(state.state==State::fault){ check(false,"identity/worker initialization"); finish(); return; }
             if(state.state!=State::ready){ poll_again(now); return; }
+            const bool started=start_identity_verification(get_identity());
+            check(started,"temporary identity verification task created");
+            if(!started){ finish(); return; }
+            phase=Phase::identity_pending;
+        }else if(phase==Phase::identity_pending){
+            // Nonblocking: Main continues servicing layer loops during crypto.
+            if(xSemaphoreTake(identity_done,0)!=pdTRUE){ poll_again(now); return; }
+            check(identity_result.matches,"public identity matches committed NVS record");
+            if(identity_result.matches){
+                check(identity_result.signature,"NVS identity signs and verifies");
+                check(identity_result.shared_secret,"derived shared secrets agree (not persisted)");
+            }
+            if(!identity_result.matches || !identity_result.signature || !identity_result.shared_secret){ finish(); return; }
+            std::memcpy(contact.public_key,identity_result.peer_public_key,32);
+            const auto state=get_status();
             const auto s=get_storage_status();
-            const auto info=get_identity();
-            check(verify_identity(info),"public identity matches committed NVS record");
+            const auto info=identity_request;
             check(state.runtime_psram_bytes>0,"explicit PSRAM runtime allocation");
             if(!s.loaded){
                 check(info.valid && !is_ready() && !get_companion_status().active && get_radio_status().state==RadioState::off &&
@@ -133,6 +214,13 @@ namespace {
                 finish(); return;
             }
             check(is_ready(),"dataset ready after automatic startup attempts");
+            check(state.engine.initialized && state.engine.last_error==ESP_OK && !state.engine.messaging_ready,
+                "native BaseChatMesh initialized in passive mode");
+            check(state.engine.contact_count==s.contact_count && state.engine.channel_count==s.channel_count,
+                "native contact/channel projection matches the stored dataset");
+            check(state.engine.psram_bytes>0 && state.engine.pool_capacity==32 && state.engine.pool_free==32 &&
+                state.engine.pool_invalid_operations==0 && state.engine.blocked_tx==0,"native engine and idle packet pool status");
+            verify_engine_pool();
             check(get_radio_status().state==RadioState::receiving,"automatic continuous RX startup");
             check(get_companion_status().active,"automatic Bluetooth request");
             check(get_settings(updated),"settings snapshot available");
@@ -206,6 +294,16 @@ namespace {
                 static_cast<unsigned long>(c.responses_failed),static_cast<unsigned long>(c.transport_tx_failed),unsigned(s.contact_count),unsigned(s.channel_count),unsigned(s.dirty_files),static_cast<unsigned long>(r.packets_received));
             previous_received=c.frames_received;previous_submitted=c.transport_tx_submitted;next_summary=now+1000000;
         }
+        static uint32_t previous_engine_rx=UINT32_MAX,previous_engine_invalid=UINT32_MAX,previous_engine_revision=UINT32_MAX;
+        static int64_t next_engine_summary=0;
+        const auto e=get_status().engine;
+        if(now>=next_engine_summary && (e.valid_rx!=previous_engine_rx || e.malformed_rx!=previous_engine_invalid || e.dataset_revision!=previous_engine_revision)){
+            ESP_LOGI("ENGINE_TEST","initialized=%u messaging=%u rev=%lu contacts=%u channels=%u valid=%lu duplicate=%lu malformed=%lu pool_free=%u high=%u exhausted=%lu invalid=%lu blocked_tx=%lu",
+                unsigned(e.initialized),unsigned(e.messaging_ready),static_cast<unsigned long>(e.dataset_revision),unsigned(e.contact_count),unsigned(e.channel_count),
+                static_cast<unsigned long>(e.valid_rx),static_cast<unsigned long>(e.duplicate_rx),static_cast<unsigned long>(e.malformed_rx),unsigned(e.pool_free),unsigned(e.pool_high_water),
+                static_cast<unsigned long>(e.pool_exhaustions),static_cast<unsigned long>(e.pool_invalid_operations),static_cast<unsigned long>(e.blocked_tx));
+            previous_engine_rx=e.valid_rx;previous_engine_invalid=e.malformed_rx;previous_engine_revision=e.dataset_revision;next_engine_summary=now+1000000;
+        }
         if(b.valid&&(!have_usb||usb!=last_usb)){
             if(usb){
                 ESP_LOGI(ble_tag,"USB/VBUS present; wake mask=0x%08lx; internal free=%u largest=%u PSRAM free=%u",
@@ -222,7 +320,7 @@ namespace {
         }
 #ifdef MESHCORE_VERIFY_BLE_RESTART
         static unsigned restart_phase=0;static uint32_t revision=0;
-        if(phase==Phase::finished && !exercise_writes){
+        if(phase==Phase::finished && failed==0 && !exercise_writes){
             if(restart_phase==0&&c.ready&&c.frames_received>=2){
                 revision=c.operation_revision;if(stop_companion()==ESP_OK)restart_phase=1;
             }else if(restart_phase==1&&c.operation_revision!=revision){

@@ -5,6 +5,7 @@
 #include "MeshIdentityStore.h"
 #include "MeshCoreStorage.h"
 #include "CompanionProtocol.h"
+#include "MeshCoreEngine.h"
 #include "esp_heap_caps.h"
 #include <new>
 #include <cstdlib>
@@ -66,6 +67,7 @@ namespace meshcore {
             RandomAdapter rng;
             mesh::LocalIdentity identity;
             storage::Store store;
+            engine::NativeEngine engine{radio,rng,store};
             CompanionProtocol companion;
             detail::CommandQueue<Command, queue_capacity> commands;
         };
@@ -130,6 +132,14 @@ namespace meshcore {
             storage_snapshot.last_operation=last_data_operation;
             storage_snapshot.operation_result=data_result;
         }
+        void publish_engine_status(){
+            const auto copy=runtime->engine.status();
+            take_state();status.engine=copy;give_state();
+        }
+        void refresh_engine(){
+            runtime->engine.refresh(runtime->identity,platform.read_utc);
+            publish_engine_status();
+        }
         void publish_storage_status(){
             take_state();
             copy_storage_status_locked();
@@ -161,6 +171,7 @@ namespace meshcore {
                 }
                 last_operation=RadioOperation::start;++operation_revision;
                 if(operation_result!=ESP_OK) ESP_LOGW(tag,"Automatic LoRa start failed: %s",esp_err_to_name(operation_result));
+                refresh_engine();
                 log_memory("Before BLE");
                 const auto ble_error=activate_companion(CompanionOperation::start);
                 if(ble_error!=ESP_OK) ESP_LOGW(tag,"Automatic companion start failed: %s",esp_err_to_name(ble_error));
@@ -284,6 +295,7 @@ namespace meshcore {
             publish_storage_status();
             publish_radio_status();
             publish_companion_status();
+            publish_engine_status();
             if(storage_error!=ESP_OK) ESP_LOGW(tag,"SD unavailable; LoRa and BLE inactive until successful reload");
             const auto watermark = uxTaskGetStackHighWaterMark(nullptr);
             take_state();
@@ -316,21 +328,27 @@ namespace meshcore {
                     maybe_publish_ready();
                     scheduler::wake(); // lifecycle completion; not per-packet data
                 }
-                // Raw stage: drain a bounded number of frames. 4.6 replaces
-                // this drain with the upstream engine (which calls recvRaw).
+                // Passive native engine owns RX when its projection is valid.
+                // Preserve previous raw path if native initialization fails.
+                refresh_engine();
                 runtime->radio.loop();
                 if(runtime->radio.tx_terminal()){
                     (void)runtime->radio.isSendComplete(); // never equate terminal failure with success
                     runtime->radio.onSendFinished();
                 }
-                uint8_t raw[MAX_TRANS_UNIT]{};
-                for(size_t i = 0; i < 4 && runtime->radio.isInRecvMode() && runtime->radio.irq_pending(); ++i){
-                    (void)runtime->radio.recvRaw(raw, sizeof(raw));
+                if(runtime->engine.initialized()) runtime->engine.service(scheduler::now_us());
+                else {
+                    uint8_t raw[MAX_TRANS_UNIT]{};
+                    for(size_t i = 0; i < 4 && runtime->radio.isInRecvMode() && runtime->radio.irq_pending(); ++i){
+                        (void)runtime->radio.recvRaw(raw, sizeof(raw));
+                    }
                 }
+                publish_engine_status();
                 publish_radio_status();
                 const bool ble_work=runtime->companion.service(host,scheduler::now_us());
                 publish_companion_status();
                 publish_radio_status(); // companion may have applied radio parameters
+                refresh_engine(); // companion may have changed the dataset
                 // Avoid blocking on SD while TX or a pending RX needs the owner.
                 // Storage deadlines are absolute; no clean-data polling.
                 const auto now=scheduler::now_us();
@@ -348,6 +366,8 @@ namespace meshcore {
                 if(sd_deadline>=0 && !(tx_deadline>=0 && sd_deadline<=scheduler::now_us())) deadline=std::min(deadline,sd_deadline);
                 const auto companion_deadline=runtime->companion.deadline_us();
                 if(companion_deadline>=0)deadline=std::min(deadline,companion_deadline);
+                const auto engine_deadline=runtime->engine.deadline_us();
+                if(engine_deadline>=0)deadline=std::min(deadline,engine_deadline);
                 const auto free_stack = uxTaskGetStackHighWaterMark(nullptr);
                 take_state();
                 status.stack_high_watermark_bytes = free_stack;

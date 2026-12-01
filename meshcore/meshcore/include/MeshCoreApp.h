@@ -4,6 +4,7 @@
 #include "MeshCoreData.h"
 #include "CompanionPlatform.h"
 #include "CompanionStatus.h"
+#include "EngineStatus.h"
 #include <stdint.h>
 #include <stddef.h>
 
@@ -18,6 +19,7 @@ namespace meshcore {
         bool ready_event_queued = false;
         bool runtime_ready = false; // identity, SD dataset, startup attempts complete
         size_t runtime_psram_bytes = 0;
+        EngineStatus engine{}; // passive native chat integration, not messaging readiness
     };
     // Main-only initialization; no wait for the worker. loop does not run protocol work.
     void init(const CompanionPlatform &platform = {});
