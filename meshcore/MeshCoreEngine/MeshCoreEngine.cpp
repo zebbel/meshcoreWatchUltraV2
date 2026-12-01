@@ -124,6 +124,9 @@ namespace meshcore::engine {
     void NativeEngine::activate(){
         if(status_.initialized || !chat_ || !store_.status().loaded)return;
         if(!channel_id_key_ready_){rng_.random(channel_id_key_,sizeof(channel_id_key_));channel_id_key_ready_=true;}
+        if(lock_)lock_();
+        inbox_.set_retention(store_.settings().message_retention_seconds);
+        if(publish_unlock_)publish_unlock_();
         chat_->begin();status_.initialized=true;status_.advertisements_ready=true;status_.messaging_ready=true;
         ESP_LOGI(tag,"Native BaseChatMesh ready (advertisements and messaging): contacts=%u channels=%u pool=%u PSRAM=%u bytes",
             unsigned(contact_count()),unsigned(store_.status().channel_count),unsigned(PacketPool::capacity),unsigned(sizeof(NativeEngine)));
@@ -345,7 +348,10 @@ namespace meshcore::engine {
         if(idx>=0 && chat_->getChannel(idx,details))copy_text(r.conversation_name,sizeof(r.conversation_name),details.name);
         meshcore_port::crypto::wipe(&details,sizeof(details));
         copy_text(r.text,sizeof(r.text),text);if(const char *sep=std::strstr(text,": "))std::memcpy(r.sender_name,text,std::min<size_t>(31,sep-text));
-        r.sender_timestamp=stamp;set_receive_metadata(r,p);retain_receive(r);
+        r.sender_timestamp=stamp;set_receive_metadata(r,p);
+        if(lock_)lock_();
+        retain_receive(r);
+        if(publish_unlock_)publish_unlock_();
     }
     void NativeEngine::Chat::onAdvertRecv(mesh::Packet *pkt,const mesh::Identity &id,uint32_t timestamp,const uint8_t *data,size_t len){
         // Upstream calls this only after signature verification. Unknown replay
@@ -393,9 +399,11 @@ namespace meshcore::engine {
     void NativeEngine::Chat::logTxFail(mesh::Packet *p,int){owner_.terminal(p,false);}
     void NativeEngine::terminal(mesh::Packet *p,bool success){
         if(p->getPayloadType()==PAYLOAD_TYPE_ADVERT){if(success)++status_.adverts_sent;else ++status_.adverts_failed;}
+        if(lock_)lock_();
         if(tracker_.terminal(p,success,esp_timer_get_time(),inbox_)){
             if(success)++status_.messages_sent;else ++status_.messages_failed;
         }
+        if(publish_unlock_)publish_unlock_();
     }
     bool NativeEngine::safe_tuning(){
         const uint64_t max_delay=uint64_t(radio_.getEstAirtimeFor(MAX_TRANS_UNIT))*(1000ULL+store_.settings().airtime_factor_milli)/1000ULL;
@@ -416,7 +424,7 @@ namespace meshcore::engine {
     esp_err_t NativeEngine::send_private(const uint8_t prefix[6],uint32_t timestamp,uint8_t attempt,const char *text,size_t len,uint32_t session,MessageSendResult &out){
         out={};if(!status_.messaging_ready || !radio_.status().available)return ESP_ERR_INVALID_STATE;
         if(!prefix || !timestamp || !valid_outgoing_text(text,len,attempt>3?message_text_max-2:message_text_max) || !safe_tuning())return ESP_ERR_INVALID_ARG;
-        const int64_t now=esp_timer_get_time();status_.ack_timeouts+=tracker_.expire(now,inbox_);
+        const int64_t now=esp_timer_get_time();expire_messages(now);
         if(!tracker_.can_queue(true) || !pool_.getFreeCount())return ESP_ERR_NO_MEM;
         // Companion uses a six-byte prefix. Reject ambiguous prefixes instead
         // of silently sending private text to the first matching contact.
@@ -444,11 +452,15 @@ namespace meshcore::engine {
         if(!token || packet->getRawLength()>MAX_TRANS_UNIT || tracker_.token_conflict(token,same)){
             chat_->releasePacket(pool_.removeOutboundByIdx(before));return ESP_ERR_INVALID_STATE;
         }
+        if(lock_)lock_();
         bool inserted=false;auto &record=inbox_.retain(r,inserted);
         if(!tracker_.queued(record,packet,true,token,timeout,session,now)){
-            cancel_new_outbound(before);if(record.delivery!=MessageDelivery::acknowledged)record.delivery=MessageDelivery::failed;return ESP_ERR_INVALID_STATE;
+            cancel_new_outbound(before);if(record.delivery!=MessageDelivery::acknowledged)record.delivery=MessageDelivery::failed;
+            inbox_.changed();if(publish_unlock_)publish_unlock_();return ESP_ERR_INVALID_STATE;
         }
-        out={sent==MSG_SEND_SENT_FLOOD,token,timeout,record.id};++status_.messages_queued;next_service_us_=now;return ESP_OK;
+        out={sent==MSG_SEND_SENT_FLOOD,token,timeout,record.id};inbox_.changed();
+        if(publish_unlock_)publish_unlock_();
+        ++status_.messages_queued;next_service_us_=now;return ESP_OK;
     }
     esp_err_t NativeEngine::send_channel(size_t index,uint32_t timestamp,const char *text,size_t len,uint32_t session){
         if(!status_.messaging_ready || !radio_.status().available)return ESP_ERR_INVALID_STATE;
@@ -466,10 +478,13 @@ namespace meshcore::engine {
         if(!ok || pool_.getOutboundTotal()!=before+1){cancel_new_outbound(before);return ESP_ERR_NO_MEM;}
         auto *packet=pool_.getOutboundByIdx(before);if(!packet)return ESP_ERR_INVALID_STATE;
         if(packet->getRawLength()>MAX_TRANS_UNIT){chat_->releasePacket(pool_.removeOutboundByIdx(before));return ESP_ERR_INVALID_SIZE;}
+        if(lock_)lock_();
         bool inserted=false;auto &record=inbox_.retain(r,inserted);
         if(!tracker_.queued(record,packet,false,0,0,session,r.local_us)){
-            cancel_new_outbound(before);if(record.delivery!=MessageDelivery::acknowledged)record.delivery=MessageDelivery::failed;return ESP_ERR_INVALID_STATE;
+            cancel_new_outbound(before);if(record.delivery!=MessageDelivery::acknowledged)record.delivery=MessageDelivery::failed;
+            inbox_.changed();if(publish_unlock_)publish_unlock_();return ESP_ERR_INVALID_STATE;
         }
+        inbox_.changed();if(publish_unlock_)publish_unlock_();
         ++status_.messages_queued;next_service_us_=r.local_us;return ESP_OK;
     }
     esp_err_t NativeEngine::advertise(bool flood,bool position_valid,int32_t lat,int32_t lon){
@@ -491,9 +506,17 @@ namespace meshcore::engine {
         if(flood)scoped_flood(pkt,0);else chat_->sendZeroHop(pkt);
         last_advert_time_=utc;++status_.adverts_queued;next_service_us_=esp_timer_get_time();return ESP_OK;
     }
+    void NativeEngine::expire_messages(int64_t now){
+        const auto ack=tracker_.deadline(), expiry=inbox_.deadline();
+        if((ack<0 || now<ack) && (expiry<0 || now<expiry))return;
+        if(lock_)lock_();
+        status_.ack_timeouts+=tracker_.expire(now,inbox_);
+        inbox_.expire(now);
+        if(publish_unlock_)publish_unlock_();
+    }
     void NativeEngine::service(int64_t now_us){
         if(!status_.initialized || !chat_){next_service_us_=-1;return;}
-        status_.ack_timeouts+=tracker_.expire(now_us,inbox_);
+        expire_messages(now_us);
         if(!radio_.status().available && !busy()){next_service_us_=tracker_.deadline();return;}
         // Dispatcher alone owns held TX until real completion or its timeout.
         // A held packet is pending even after it has left the outbound queue.
@@ -501,7 +524,7 @@ namespace meshcore::engine {
             chat_->loop();if(!radio_.isInRecvMode() || !radio_.irq_pending())break;
         }
         const int64_t now=std::max(now_us,esp_timer_get_time());
-        status_.ack_timeouts+=tracker_.expire(now,inbox_);
+        expire_messages(now);
         next_service_us_=tracker_.deadline();
         if(busy() && (next_service_us_<0 || next_service_us_>now+pending_service_us))next_service_us_=now+pending_service_us;
     }

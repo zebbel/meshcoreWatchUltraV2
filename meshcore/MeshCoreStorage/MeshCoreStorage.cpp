@@ -20,7 +20,7 @@ namespace meshcore::storage {
         constexpr char settings_path[] = "/sdcard/meshCore/settings.bin";
         constexpr char contacts_path[] = "/sdcard/meshCore/contacts.bin";
         constexpr char channels_path[] = "/sdcard/meshCore/channels.bin";
-        constexpr uint8_t format_version = 1, settings_version = 2;
+        constexpr uint8_t format_version = 1, previous_settings_version = 2, settings_version = 3;
         constexpr int64_t interval_us = int64_t(storage_config::write_interval_seconds) * 1000000;
         constexpr size_t max_contacts = storage_config::max_contacts, max_channels = storage_config::max_channels;
         static_assert(max_contacts <= 65535 && max_channels <= 255);
@@ -48,7 +48,7 @@ namespace meshcore::storage {
                 a.rx_delay_milli==b.rx_delay_milli && a.airtime_factor_milli==b.airtime_factor_milli &&
                 a.manual_add_contacts==b.manual_add_contacts && a.telemetry_modes==b.telemetry_modes &&
                 a.multi_acks==b.multi_acks && a.autoadd_config==b.autoadd_config &&
-                a.autoadd_max_hops==b.autoadd_max_hops && a.path_hash_mode==b.path_hash_mode;
+                a.autoadd_max_hops==b.autoadd_max_hops && a.path_hash_mode==b.path_hash_mode && a.message_retention_seconds==b.message_retention_seconds;
         }
         bool same_contact(const ContactRecord &a, const ContactRecord &b){
             return std::memcmp(a.public_key,b.public_key,32)==0 && std::strcmp(a.name,b.name)==0 && a.type==b.type &&
@@ -139,7 +139,7 @@ namespace meshcore::storage {
             v.longitude_e6>=-180000000 && v.longitude_e6<=180000000 &&
             v.manual_add_contacts<=1 && !(v.telemetry_modes&0xc0) &&
             (v.telemetry_modes&3)<=2 && ((v.telemetry_modes>>2)&3)<=2 && ((v.telemetry_modes>>4)&3)<=2 &&
-            !(v.autoadd_config&~0x1f) && v.autoadd_max_hops<=64 && v.path_hash_mode<=2;
+            !(v.autoadd_config&~0x1f) && v.autoadd_max_hops<=64 && v.path_hash_mode<=2 && v.message_retention_seconds>0 && v.message_retention_seconds<=max_message_retention_seconds;
     }
     esp_err_t Store::set_scope(const ScopeConfig &value,int64_t now){
         if(!status_.loaded)return ESP_ERR_INVALID_STATE;
@@ -226,13 +226,13 @@ namespace meshcore::storage {
         if(f.error()!=ESP_OK) return f.error();
         NodeSettings next{}; ScopeConfig scope{}; uint8_t tx=0,flags=0,version=0;
         if(!f.u8(version))return f.error();
-        if(version!=format_version && version!=settings_version)return ESP_ERR_NOT_SUPPORTED;
+        if(version!=format_version && version!=previous_settings_version && version!=settings_version)return ESP_ERR_NOT_SUPPORTED;
         if(!f.bytes(next.node_name,32) || !f.u32(next.radio.frequency_hz) || !f.u32(next.radio.bandwidth_hz) ||
             !f.u8(next.radio.spreading_factor) || !f.u8(next.radio.coding_rate) || !f.u8(tx) || !f.u8(flags)) return f.error();
         std::memcpy(&next.radio.tx_power_dbm,&tx,1);
         next.cad_enabled=flags&1; next.repeating=flags&2; next.share_position=flags&4;
         if(flags&~7)return ESP_ERR_INVALID_ARG;
-        if(version==settings_version){
+        if(version>=previous_settings_version){
             uint8_t position_flags=0;
             if(!f.u8(position_flags)||!f.i32(next.latitude_e6)||!f.i32(next.longitude_e6)||
                 !f.u32(next.rx_delay_milli)||!f.u32(next.airtime_factor_milli)||
@@ -243,6 +243,7 @@ namespace meshcore::storage {
             next.gps_source=position_flags&1;next.manual_position_valid=position_flags&2;
             if(!scope.name[0])scope=ScopeConfig{};
         }
+        if(version==settings_version && !f.u32(next.message_retention_seconds))return f.error();
         if(!valid_settings(next))return ESP_ERR_INVALID_ARG;
         const auto err=f.finish();
         if(err==ESP_OK){ normalize_name(next.node_name); settings_=next;scope_=scope; }
@@ -291,7 +292,7 @@ namespace meshcore::storage {
             f.p32(settings_.rx_delay_milli) && f.p32(settings_.airtime_factor_milli) &&
             f.p8(settings_.manual_add_contacts) && f.p8(settings_.telemetry_modes) && f.p8(settings_.multi_acks) &&
             f.p8(settings_.autoadd_config) && f.p8(settings_.autoadd_max_hops) && f.p8(settings_.path_hash_mode) &&
-            f.put(scope_.name,sizeof(scope_.name)) && f.put(scope_.key,sizeof(scope_.key)));
+            f.put(scope_.name,sizeof(scope_.name)) && f.put(scope_.key,sizeof(scope_.key)) && f.p32(settings_.message_retention_seconds));
         return f.finish();
     }
     esp_err_t Store::save_contacts() const {

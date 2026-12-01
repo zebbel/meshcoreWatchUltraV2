@@ -2,6 +2,7 @@
 #include "esp_err.h"
 #include "RadioConfig.h"
 #include "MeshCoreData.h"
+#include "MeshCoreMessage.h"
 #include "CompanionPlatform.h"
 #include "CompanionStatus.h"
 #include "EngineStatus.h"
@@ -64,6 +65,24 @@ namespace meshcore {
     // dense list; channel slots are stable. No private identity/channel secrets.
     bool get_contact(size_t index, uint32_t revision, ContactRecord &contact);
     bool get_channel(size_t index, uint32_t revision, ChannelInfo &channel);
+    // Volatile inbox. IDs/cursors and opaque channel IDs are valid only in this boot.
+    // Conversation order and pages are newest insertion first, not sender UTC.
+    // A stale revision returns false; empty valid pages return true with written=0.
+    // All copies are bounded; caller owns the output buffers (maximum 16 messages).
+    constexpr size_t message_page_capacity=16;
+    MessageInboxStatus get_inbox_status();
+    bool get_conversation(size_t index,uint32_t revision,ConversationInfo &out);
+    bool get_message(uint64_t message_id,MessageInfo &out);
+    bool get_messages(const ConversationId &conversation,uint64_t before_id,MessageInfo *out,size_t capacity,uint32_t revision,size_t &written);
+    // Queue acceptance only. See inbox operation revision/result for execution.
+    // Read changes never mark companion sync; reset never changes read state.
+    esp_err_t mark_message_read(uint64_t message_id);
+    esp_err_t mark_conversation_read(const ConversationId &conversation);
+    esp_err_t reset_new_message_counter();
+    esp_err_t set_message_retention(uint32_t seconds);
+    // events::MessageReceived carries a stable 64-bit ID for each new RX record.
+    // events::MessageInboxChanged carries the current revision, coalesced per owner pass.
+    // Best-effort publication outside the state lock; drops counted, getters authoritative.
     // Publishes events::MeshCoreReady (events/MeshCoreEvents.h) once from the worker
     // after initial dataset load and automatic radio/BLE startup attempts. EventBus dispatches in Main; on overflow
     // the persistent state remains authoritative. No ISR publication or automatic retry.

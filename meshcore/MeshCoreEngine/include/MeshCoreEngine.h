@@ -27,7 +27,23 @@ namespace meshcore::engine {
         esp_err_t send_channel(size_t index,uint32_t timestamp,const char *text,size_t len,uint32_t session);
         bool pop_confirmation(MessageConfirmation &out){return tracker_.pop_confirmation(out);}
         bool busy() const {return pool_.getFreeCount()!=static_cast<int>(PacketPool::capacity);}
-        int64_t deadline_us() const { return next_service_us_; }
+        int64_t deadline_us() const {
+            const auto d=inbox_.deadline();return d>=0 && (next_service_us_<0 || d<next_service_us_)?d:next_service_us_;
+        }
+        // Called only by the owner, or for const copies under the state mutex.
+        MessageInboxStatus inbox_status() const {return inbox_.status();}
+        bool message(uint64_t id,MessageInfo &out) const {return inbox_.read(id,out);}
+        bool conversation(size_t index,uint32_t revision,ConversationInfo &out) const {return inbox_.conversation_at(index,revision,out);}
+        bool messages(const ConversationId &id,uint64_t before,MessageInfo *out,size_t cap,uint32_t revision,size_t &written) const {return inbox_.page(id,before,out,cap,revision,written);}
+        // Owner must hold the snapshot lock for these mutations.
+        bool mark_message_read(uint64_t id){return inbox_.mark_read(id);}
+        bool mark_conversation_read(const ConversationId &id){return inbox_.mark_conversation_read(id);}
+        void reset_new_message_counter(){inbox_.reset_new_counter();}
+        bool set_retention_locked(uint32_t seconds){return inbox_.set_retention(seconds);}
+        bool mark_companion_synced_locked(uint64_t id){return inbox_.mark_synced(id);}
+        bool pop_received_notice_locked(uint64_t &id){return inbox_.pop_received_notice(id);}
+        void received_event_dropped_locked(){inbox_.received_event_dropped();}
+        void changed_event_dropped_locked(){inbox_.changed_event_dropped();}
         bool storage_safe() const {return !busy() && tracker_.deadline()<0;}
         EngineStatus status() const;
         bool initialized() const { return status_.initialized; }
@@ -160,6 +176,7 @@ namespace meshcore::engine {
         void record_channel(const mesh::GroupChannel &,mesh::Packet *,uint32_t,const char *);
         void retain_receive(const MessageRecord &);
         void terminal(mesh::Packet *,bool success);
+        void expire_messages(int64_t now);
         void set_receive_metadata(MessageRecord &,const mesh::Packet *);
         void push_discovery(const DiscoveryEvent &event);
         void record_discovery(ContactInfo &contact,bool is_new,uint8_t path_len,const uint8_t *path);

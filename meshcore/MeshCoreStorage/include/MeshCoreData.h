@@ -10,6 +10,8 @@ namespace meshcore {
         uint8_t public_key[32]{};
         esp_err_t last_error = ESP_OK;
     };
+    constexpr uint32_t default_message_retention_seconds = 24 * 60 * 60;
+    constexpr uint32_t max_message_retention_seconds = 365 * 24 * 60 * 60;
     struct NodeSettings {
         char node_name[32] = "MeshCore Watch";
         RadioConfig radio{869618000, 62500, 8, 8, 10};
@@ -21,7 +23,7 @@ namespace meshcore {
         uint32_t rx_delay_milli = 0, airtime_factor_milli = 1000;
         uint8_t manual_add_contacts = 1, telemetry_modes = 0, multi_acks = 0;
         uint8_t autoadd_config = 0, autoadd_max_hops = 0, path_hash_mode = 0;
-
+        uint32_t message_retention_seconds = default_message_retention_seconds;
     };
     // Native value representation of upstream persistent ContactInfo fields.
     // out_path_len is the encoded hash-size/count, not a byte count; 0xff unknown.

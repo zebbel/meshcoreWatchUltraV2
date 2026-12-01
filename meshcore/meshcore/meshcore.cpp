@@ -41,6 +41,24 @@ namespace meshcore {
     esp_err_t delete_channel(size_t index){ detail::DataCommand command{}; command.operation=DataOperation::delete_channel; command.index=index; return detail::submit_data(command); }
     bool get_contact(size_t index,uint32_t revision,ContactRecord &contact){ return detail::contact_snapshot(index,revision,contact); }
     bool get_channel(size_t index,uint32_t revision,ChannelInfo &channel){ return detail::channel_snapshot(index,revision,channel); }
+    MessageInboxStatus get_inbox_status(){return detail::inbox_status();}
+    bool get_message(uint64_t id,MessageInfo &out){return detail::message_snapshot(id,out);}
+    bool get_conversation(size_t index,uint32_t revision,ConversationInfo &out){return detail::conversation_snapshot(index,revision,out);}
+    bool get_messages(const ConversationId &id,uint64_t before,MessageInfo *out,size_t cap,uint32_t revision,size_t &written){
+        return detail::messages_snapshot(id,before,out,cap,revision,written);
+    }
+    esp_err_t mark_message_read(uint64_t id){
+        if(!id)return ESP_ERR_INVALID_ARG;
+        detail::InboxCommand c{};c.operation=InboxOperation::mark_message_read;c.message_id=id;return detail::submit_inbox(c);
+    }
+    esp_err_t mark_conversation_read(const ConversationId &id){
+        detail::InboxCommand c{};c.operation=InboxOperation::mark_conversation_read;c.conversation=id;return detail::submit_inbox(c);
+    }
+    esp_err_t reset_new_message_counter(){detail::InboxCommand c{};c.operation=InboxOperation::reset_new_counter;return detail::submit_inbox(c);}
+    esp_err_t set_message_retention(uint32_t seconds){
+        if(!seconds || seconds>max_message_retention_seconds)return ESP_ERR_INVALID_ARG;
+        detail::InboxCommand c{};c.operation=InboxOperation::set_retention;c.seconds=seconds;return detail::submit_inbox(c);
+    }
     bool get_radio_config(RadioConfig &config){
         const auto snapshot = get_radio_status();
         if(!snapshot.configured) return false;

@@ -429,7 +429,12 @@ namespace {
         expect(!engine::valid_encrypted_path_data(malformed,sizeof(malformed),PAYLOAD_TYPE_ACK) && engine::valid_encrypted_path_data(valid,sizeof(valid),PAYLOAD_TYPE_ACK),
             "malformed decrypted path length rejected before upstream parser");
         MessageRecord filler{};filler.conversation[0]=0xfa;std::strcpy(filler.text,"Capacity fixture");bool inserted=false;
-        for(size_t i=0;i<engine::MessageInbox::capacity;++i){filler.sender_timestamp=uint32_t(i+4000);b->inbox.retain(filler,inserted);}
+        // Yield CPU time to the idle task during the synthetic burst. These are
+        // isolated objects: no live engine lock or hardware session is held.
+        for(size_t i=0;i<engine::MessageInbox::capacity;++i){
+            filler.sender_timestamp=uint32_t(i+4000);b->inbox.retain(filler,inserted);
+            if((i+1)%16==0)vTaskDelay(2);
+        }
         expect(b->inbox.size()==engine::MessageInbox::capacity && b->inbox.find(received_id)==nullptr && b->inbox.unsynced_evictions()>0,
             "full 1000-message inbox evicts oldest even if unsynchronized");
         a->tracker.expire(int64_t(a->ms.now+1000000)*1000,a->inbox);
@@ -442,6 +447,52 @@ namespace {
         heap_caps_free(am);heap_caps_free(bm);return result;
     }
     AdvertResult message_result{};
+
+    constexpr unsigned inbox_check_count=15;
+    AdvertResult inbox_result{};
+    AdvertResult verify_inbox(){
+        AdvertResult result{};constexpr char inbox_tag[]="INBOX_TEST";
+        auto expect=[&](bool ok,const char *label){
+            if(ok){++result.passed;ESP_LOGI(inbox_tag,"PASS: %s",label);}
+            else{++result.failed;ESP_LOGE(inbox_tag,"FAIL: %s",label);}
+        };
+        using Inbox=engine::MessageInbox;
+        void *memory=heap_caps_malloc(sizeof(Inbox),MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT);
+        expect(memory!=nullptr,"isolated repository allocated in PSRAM");
+        if(!memory)return result;
+        auto *in=new(memory) Inbox{};
+        expect(in->status().retention_seconds==86400 && in->deadline()<0 && in->size()==0,"default retention and no empty-inbox deadline");
+        MessageRecord r{};r.conversation[0]=1;r.sender_timestamp=1;r.local_us=1000000;std::strcpy(r.text,"private");
+        bool inserted=false;const auto first=in->retain(r,inserted).id;const auto dm=Inbox::conversation_id(r);
+        uint64_t notice=0;expect(inserted && in->status().new_messages==1 && in->status().unread_count==1 && in->pop_received_notice(notice) && notice==first && in->deadline()<0,"new incoming ID, unread and notification; unsynced has no deadline");
+        const auto initial_revision=in->revision();r.local_us+=1000;
+        expect(in->retain(r,inserted).id==first && !inserted && in->revision()==initial_revision && !in->pop_received_notice(notice),"logical retry does not change inbox or notification");
+        r.kind=MessageKind::signed_direct;r.sender_timestamp=2;const auto second=in->retain(r,inserted).id;
+        r.kind=MessageKind::channel;r.sender_timestamp=3;r.local_us=3000000;r.companion_synced=true;r.outgoing=true;r.watch_read=true;
+        const auto third=in->retain(r,inserted).id;const auto group=Inbox::conversation_id(r);ConversationInfo c{};
+        expect(in->status().conversation_count==2 && in->conversation_at(0,in->revision(),c) && c.id.channel && c.latest_message_id==third && c.message_count==1,"private and channel identity separate; latest activity first");
+        expect(in->conversation_at(1,in->revision(),c) && !c.id.channel && c.message_count==2 && c.unread_count==2 && c.latest_message_id==second,"plain and signed private messages share conversation");
+        MessageInfo page[2]{};size_t written=0;const auto rev=in->revision();
+        expect(in->page(dm,0,page,1,rev,written) && written==1 && page[0].id==second && in->page(dm,second,page,1,rev,written) && written==1 && page[0].id==first,"bounded newest-first cursor pages");
+        in->reset_new_counter();expect(in->status().new_messages==0 && in->status().unread_count==2 && !in->page(dm,0,page,1,rev,written),"reset counter independent of read state; stale revision rejected");
+        expect(in->mark_read(first) && in->status().unread_count==1 && in->status().unsynced_count==2 && in->mark_conversation_read(dm) && in->status().unread_count==0 && in->status().unsynced_count==2,"read individual/conversation does not synchronize");
+        expect(!in->set_retention(0) && !in->set_retention(max_message_retention_seconds+1) && in->set_retention(2) && in->deadline()==5000000 && in->expire(4999999)==0,"validated retention and exact monotonic deadline");
+        expect(in->expire(5000000)==1 && !in->find(third) && in->find(first) && in->find(second) && in->status().conversation_count==1 && in->deadline()<0,"synchronized expiry removes empty conversation and preserves old unsynced messages");
+        expect(in->mark_synced(second) && in->deadline()==3001000 && in->expire(5000000)==1 && !in->find(second) && in->find(first),"late synchronization of already old message becomes immediately eligible");
+        expect(in->conversation_at(0,in->revision(),c) && c.latest_message_id==first && c.message_count==1 && in->page(group,0,page,1,in->revision(),written) && written==0,"latest-summary fallback and empty page after expiry");
+        r={};r.outgoing=true;r.watch_read=true;r.companion_synced=true;r.local_us=6000000;r.kind=MessageKind::channel;
+        // The target watchdog observed idle starvation in this tight PSRAM
+        // stress loop. Block periodically, rather than disable the watchdog or
+        // change production insertion behavior. Two ticks allow idle to run
+        // even when a delay begins immediately before a tick boundary.
+        for(unsigned n=0;n<1000;++n){
+            r.sender_timestamp=100+n;r.conversation[0]=uint8_t(n);r.conversation[1]=uint8_t(n>>8);in->retain(r,inserted);
+            if((n+1)%16==0)vTaskDelay(2);
+        }
+        expect(in->size()==1000 && in->status().conversation_count==1000 && !in->find(first) && in->evictions()==1 && in->unsynced_evictions()==1,"1000 distinct conversations; oldest unsynced eviction and slot reuse");
+        expect(in->expire(8000000)==1000 && in->size()==0 && in->status().conversation_count==0 && in->deadline()<0 && in->status().expired==1002 && in->status().unsynced_count==0,"bulk expiry and index/deadline recovery");
+        in->~Inbox();meshcore_port::crypto::wipe(memory,sizeof(Inbox));heap_caps_free(memory);return result;
+    }
 
     void verify_engine_pool(){
         // Independent, verification-only pool; never touch the live owner's pool.
@@ -530,6 +581,8 @@ namespace {
             ESP_LOGI("ADVERT_TEST","FINISHED passed=%u failed=%u (isolated; no RF or SD access)",advert_result.passed,advert_result.failed);
             message_result=verify_messages();
             ESP_LOGI("MESSAGE_TEST","FINISHED passed=%u failed=%u (isolated; no RF or SD access)",message_result.passed,message_result.failed);
+            inbox_result=verify_inbox();
+            ESP_LOGI("INBOX_TEST","FINISHED passed=%u failed=%u (isolated; no RF or SD access)",inbox_result.passed,inbox_result.failed);
         }
         ESP_LOGI(tag,"Identity fixture stack free=%lu bytes (allocated=%lu bytes)",
             static_cast<unsigned long>(uxTaskGetStackHighWaterMark(nullptr)),
@@ -547,8 +600,8 @@ namespace {
             tskIDLE_PRIORITY+1,nullptr)==pdPASS;
     }
     bool restored_dataset(const StorageStatus &s){
-        ContactRecord c{}; ChannelInfo ch{};
-        return s.contact_count==1 && s.channel_count==2 &&
+        ContactRecord c{}; ChannelInfo ch{};NodeSettings settings{};
+        return get_settings(settings) && settings.message_retention_seconds==3600 && get_inbox_status().retention_seconds==3600 && s.contact_count==1 && s.channel_count==2 &&
             get_contact(0,s.contact_revision,c) && std::memcmp(c.public_key,contact.public_key,32)==0 &&
             std::strcmp(c.name,"MC44-Contact")==0 && c.gps_lat==-123456 && c.lastmod==42 &&
             get_channel(3,s.channel_revision,ch) && ch.used && std::strcmp(ch.name,channel_name)==0;
@@ -556,12 +609,13 @@ namespace {
     esp_err_t issue_step(){
         switch(step){
             case 0: return set_settings(updated);
-            case 1: return upsert_contact(contact);
-            case 2: return delete_contact(contact.public_key);
-            case 3: return upsert_contact(contact);
-            case 4: return set_channel(3,channel);
-            case 5: return delete_channel(3);
-            case 6: return set_channel(3,channel);
+            case 1: return set_message_retention(3600);
+            case 2: return upsert_contact(contact);
+            case 3: return delete_contact(contact.public_key);
+            case 4: return upsert_contact(contact);
+            case 5: return set_channel(3,channel);
+            case 6: return delete_channel(3);
+            case 7: return set_channel(3,channel);
             default: return ESP_ERR_INVALID_STATE;
         }
     }
@@ -574,14 +628,15 @@ namespace {
         ContactRecord c{}; ChannelInfo ch{}; NodeSettings settings{};
         switch(step){
             case 0: check(get_settings(settings) && std::strcmp(settings.node_name,marker)==0,"settings immediately visible in RAM"); break;
-            case 1: case 3: check(s.contact_count==1 && get_contact(0,s.contact_revision,c) && std::memcmp(c.public_key,contact.public_key,32)==0,"contact added in RAM"); break;
-            case 2: check(s.contact_count==0 && !get_contact(0,s.contact_revision,c),"contact removed in RAM"); break;
-            case 4: case 6: check(get_channel(3,s.channel_revision,ch) && ch.used && std::strcmp(ch.name,channel_name)==0,"stable channel slot set in RAM"); break;
-            case 5: check(get_channel(3,s.channel_revision,ch) && !ch.used,"channel removed in RAM"); break;
+            case 1: {const auto inbox=get_inbox_status();check(get_settings(settings) && settings.message_retention_seconds==3600 && inbox.retention_seconds==3600 && inbox.last_operation==InboxOperation::set_retention && inbox.operation_result==ESP_OK,"retention command updates settings and repository");break;}
+            case 2: case 4: check(s.contact_count==1 && get_contact(0,s.contact_revision,c) && std::memcmp(c.public_key,contact.public_key,32)==0,"contact added in RAM"); break;
+            case 3: check(s.contact_count==0 && !get_contact(0,s.contact_revision,c),"contact removed in RAM"); break;
+            case 5: case 7: check(get_channel(3,s.channel_revision,ch) && ch.used && std::strcmp(ch.name,channel_name)==0,"stable channel slot set in RAM"); break;
+            case 6: check(get_channel(3,s.channel_revision,ch) && !ch.used,"channel removed in RAM"); break;
             default: break;
         }
         ++step;
-        phase=step==7?Phase::wait_batch:Phase::issue;
+        phase=step==8?Phase::wait_batch:Phase::issue;
     }
     void verification_loop(){
         if(phase==Phase::finished) return;
@@ -609,6 +664,8 @@ namespace {
             if(advert_result.failed || advert_result.passed!=advert_check_count){finish();return;}
             check(message_result.failed==0 && message_result.passed==message_check_count,"isolated encrypted messaging verification (see MESSAGE_TEST)");
             if(message_result.failed || message_result.passed!=message_check_count){finish();return;}
+            check(inbox_result.failed==0 && inbox_result.passed==inbox_check_count,"isolated message repository verification (see INBOX_TEST)");
+            if(inbox_result.failed || inbox_result.passed!=inbox_check_count){finish();return;}
             std::memcpy(contact.public_key,identity_result.peer_public_key,32);
             const auto state=get_status();
             const auto s=get_storage_status();
@@ -633,6 +690,13 @@ namespace {
             check(get_radio_status().state==RadioState::receiving,"automatic continuous RX startup");
             check(get_companion_status().active,"automatic Bluetooth request");
             check(get_settings(updated),"settings snapshot available");
+            const auto inbox=get_inbox_status();
+            check(inbox.ready && inbox.capacity==1000 && inbox.count<=inbox.capacity && inbox.conversation_count<=inbox.count &&
+                inbox.unread_count<=inbox.count && inbox.unsynced_count<=inbox.count && inbox.retention_seconds==updated.message_retention_seconds,
+                "public inbox status and loaded retention preference");
+            MessageInfo one{};size_t written=0;
+            check(!get_message(0,one) && !get_messages(ConversationId{},0,&one,message_page_capacity+1,inbox.revision,written) && written==0 &&
+                mark_message_read(0)==ESP_ERR_INVALID_ARG && set_message_retention(0)==ESP_ERR_INVALID_ARG,"public inbox invalid ID/page/retention guards");
             check(get_radio_status().profile_selected,"persisted/default radio profile selected");
             std::strcpy(contact.name,"MC44-Contact"); contact.gps_lat=-123456; contact.lastmod=42;
             std::strcpy(channel.name,channel_name); channel.key_length=16;
@@ -663,7 +727,11 @@ namespace {
             phase=Phase::wait_command;
         }else if(phase==Phase::wait_command){
             const auto s=get_storage_status();
-            if(s.operation_revision!=previous_revision) verify_command(s);
+            if(s.operation_revision!=previous_revision){
+                // The retention command publishes both storage and inbox completion.
+                if(step==1 && get_inbox_status().last_operation!=InboxOperation::set_retention){poll_again(now);return;}
+                verify_command(s);
+            }
         }else if(phase==Phase::wait_batch){
             const auto s=get_storage_status();
             if(s.batches_attempted>batches_before && s.dirty_files==0 && !s.release_pending){
@@ -723,6 +791,15 @@ namespace {
                 static_cast<unsigned long>(e.inbox_evictions),static_cast<unsigned long>(e.inbox_unsynced_evictions),static_cast<unsigned long>(e.confirmation_dropped));
             previous_engine_rx=e.valid_rx;previous_engine_invalid=e.malformed_rx;previous_engine_revision=e.dataset_revision;
             previous_tx=tx_change;previous_rejected=e.adverts_rejected;previous_drops=e.discovery_dropped;next_engine_summary=now+1000000;
+        }
+        static uint32_t previous_inbox_revision=UINT32_MAX;static bool previous_inbox_ready=false;
+        const auto inbox=get_inbox_status();
+        if(inbox.revision!=previous_inbox_revision || inbox.ready!=previous_inbox_ready){
+            ESP_LOGI("INBOX_TEST","ready=%u revision=%lu count=%u conversations=%u unread=%u unsynced=%u new=%lu expired=%lu evicted=%lu retention=%lu next_expiry_us=%lld drops=%lu/%lu",
+                unsigned(inbox.ready),static_cast<unsigned long>(inbox.revision),unsigned(inbox.count),unsigned(inbox.conversation_count),unsigned(inbox.unread_count),unsigned(inbox.unsynced_count),
+                static_cast<unsigned long>(inbox.new_messages),static_cast<unsigned long>(inbox.expired),static_cast<unsigned long>(inbox.evictions),static_cast<unsigned long>(inbox.retention_seconds),
+                static_cast<long long>(inbox.next_expiry_us),static_cast<unsigned long>(inbox.received_event_drops),static_cast<unsigned long>(inbox.changed_event_drops));
+            previous_inbox_revision=inbox.revision;previous_inbox_ready=inbox.ready;
         }
         if(b.valid&&(!have_usb||usb!=last_usb)){
             if(usb){

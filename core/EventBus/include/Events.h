@@ -15,7 +15,7 @@ namespace events {
         WristTilt,
         ChargerConnected, ChargerDisconnected,
         PowerKeyShortPressed,
-        MessageReceived,
+        MessageReceived, MessageInboxChanged,
         GpsFixAcquired, GpsFixLost,
         SystemReady, MeshCoreReady
     >;

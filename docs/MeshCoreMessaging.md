@@ -1,4 +1,6 @@
-# MeshCore messaging — milestone 4.6.3
+# MeshCore messaging — milestones 4.6.3 and 4.6.4
+
+**Current consolidated 4.6.4 checkpoint:** The basic inbox has been extended with retention, conversation indexing, read/counter operations, revision-aware retrieval and best-effort events. See [MeshCoreInbox.md](MeshCoreInbox.md) for the current API, test gates and v3 settings policy. Phone synchronization remains 4.6.5. The 4.6.3 sections below are preserved as historical implementation and verification evidence. The user published tree `362bea06de6755f2f84c8b48f39314a9a5df7b44`; no final fixture-free 4.6.3 log was supplied.
 
 Status: consolidated 4.6.3 development checkpoint. ESP-IDF 6.1.1 target build, all three hardware fixture suites, live local transmission, phone-controlled private-message retries, ACK expiry and live message reception passed. Fresh simulated host regression passed during cleanup. Final fixture-free production startup and user GitHub update remain pending. Baseline: main tree `a24fbe8fe85ef71948bc63ed2a532863899a19a0` in `zebbel/meshcoreWatchUltraV2`. MeshCore remains pinned at `75b04ef06def54b348400cb1b138afb6749ffd4f`. No upstream modifications, release or GitHub publication by the assistant. The user publishes the verified checkpoint.
 
@@ -8,7 +10,7 @@ The user approved 1:A (basic inbox now) and 2:A (phone-owned retries; autonomous
 
 Supported incoming payloads: advertisements, private text (including upstream signed/room text), channel text, path returns, ACK and ACK multipart. Outgoing text supports ordinary private and channel messages from the smartphone. Other remote operations, including CLI, telemetry, generic requests/responses and channel binary data remain out of scope. An upstream signed/room message records the known room/contact full key and the wire sender prefix; this prefix is not an independently authenticated full sender identity. Unknown peers do not become contacts merely by sending messages. No automatic self advertisement. Valid incoming private messages can generate a response ACK and path return.
 
-## Basic volatile inbox
+## Basic volatile inbox (historical 4.6.3 implementation)
 
 `MeshCoreStorage/include/MeshCoreMessage.h` defines internal owner-only records; `MeshCoreEngine/include/MessageInbox.h` is a fixed 1,000-entry ring constructed with the existing PSRAM Runtime. No dynamic allocation on receipt. For a validated incoming private message, the BaseChatMesh callback stores or recognizes the message before its automatic ACK is constructed. If the record is already present, a valid distinct retry packet can still receive an ACK. Exact packet duplicates follow upstream duplicate handling. Oldest insertion is evicted globally when full, even if unsynchronized; count all evictions and unsynchronized evictions separately. No persistent inbox, no message SD writes, no surviving message IDs after reboot. IDs are monotonic within one boot, not physical slot indexes.
 
@@ -16,7 +18,7 @@ Record fields: complete contact key or boot-stable opaque channel ID, message ID
 
 Channel identity derives from a boot-random secret, HMAC domain separation and the complete padded channel secret. A renamed or relocated channel with the same PSK preserves its conversation ID during that boot; a changed PSK creates a new conversation. Identical PSKs intentionally share one conversation. The ID does not expose a raw key or provide a reusable offline key verifier. Reboot stability is unnecessary because the entire inbox is volatile. The channel name and sender name are stored as historical snapshots.
 
-The full repository interface is reserved for 4.6.4: default 24-hour age retention configurable later in the UI; synchronized messages expire independently of local read state, while unsynchronized messages are protected from age expiry until capacity eviction. Expiry, conversation enumeration, retrieval, read and notification-counter operations are not yet implemented. Phone inbox synchronization and waiting pushes belong to 4.6.5. No public watch-originated send API or autonomous retransmission yet.
+The original 4.6.3 plan reserved the full repository interface for 4.6.4: default 24-hour age retention configurable later in the UI; synchronized messages expire independently of local read state, while unsynchronized messages are protected from age expiry until capacity eviction. Expiry, conversation enumeration, retrieval, read and notification-counter operations are not yet implemented. Phone inbox synchronization and waiting pushes belong to 4.6.5. No public watch-originated send API or autonomous retransmission yet.
 
 ## Receive validation and path learning
 
@@ -133,3 +135,5 @@ idf.py flash monitor
 ```
 
 Expect the same valid NVS identity and loaded contact/channel dataset, normal SX1262 RX, `MeshEngine: Native BaseChatMesh ready (advertisements and messaging)`, LoRa/BLE ready, no ADVERT_TEST/MESSAGE_TEST/STORAGE_TEST/ENGINE_TEST/BLE_TEST fixture output, and a quiet NimBLE host at the user's chosen log level. Confirm phone reconnect and ordinary command/send operation as appropriate. Record the fixture-free boot before user publication. The inbox starts empty; CMD10/message waiting synchronization is deferred, not a production-startup defect. No automated test transmissions at startup. Only the user updates GitHub. Next milestone: 4.6.4.
+
+4.6.4 cleanup note: watchdog-free target rerun completed all four suites. No production code change during cleanup; physical SD retention persistence explicitly deferred. Follow the current fixture-free build instructions in MeshCoreInbox.md. Final production startup and user publication remain pending.

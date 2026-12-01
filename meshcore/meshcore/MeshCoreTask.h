@@ -18,6 +18,17 @@ namespace meshcore::detail {
         size_t index = 0;
     };
     esp_err_t submit_data(const DataCommand &command);
+    struct InboxCommand {
+        InboxOperation operation=InboxOperation::none;
+        uint64_t message_id=0;
+        ConversationId conversation{};
+        uint32_t seconds=0;
+    };
+    esp_err_t submit_inbox(const InboxCommand &command);
+    MessageInboxStatus inbox_status();
+    bool message_snapshot(uint64_t id,MessageInfo &out);
+    bool conversation_snapshot(size_t index,uint32_t revision,ConversationInfo &out);
+    bool messages_snapshot(const ConversationId &id,uint64_t before,MessageInfo *out,size_t cap,uint32_t revision,size_t &written);
     IdentityInfo identity_info();
     StorageStatus storage_status();
     bool settings_snapshot(NodeSettings &out);

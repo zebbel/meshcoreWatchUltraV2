@@ -45,6 +45,7 @@ namespace meshcore {
             RadioOperation operation = RadioOperation::none;
             RadioConfig config{};
             detail::DataCommand data{};
+            detail::InboxCommand inbox{};
             CompanionOperation companion = CompanionOperation::none;
             bool advert=false, flood=false;
         };
@@ -52,6 +53,10 @@ namespace meshcore {
         IdentityInfo identity_snapshot{};
         StorageStatus storage_snapshot{};
         uint32_t data_revision = 0;
+        uint32_t inbox_operation_revision=0;
+        InboxOperation last_inbox_operation=InboxOperation::none;
+        esp_err_t inbox_operation_result=ESP_OK;
+        uint32_t notified_inbox_revision=0; // owner only
         DataOperation last_data_operation = DataOperation::none;
         esp_err_t data_result = ESP_OK;
         uint32_t operation_revision = 0;
@@ -221,7 +226,10 @@ namespace meshcore {
             if(result==ESP_OK){
                 switch(data.operation){
                     case DataOperation::reload: break; // already loaded outside lock
-                    case DataOperation::settings: result=runtime->store.set_settings(data.settings,now); break;
+                    case DataOperation::settings:
+                        result=runtime->store.set_settings(data.settings,now);
+                        if(result==ESP_OK)runtime->engine.set_retention_locked(runtime->store.settings().message_retention_seconds);
+                        break;
                     case DataOperation::upsert_contact: result=runtime->store.upsert_contact(data.contact,now); break;
                     case DataOperation::delete_contact: result=runtime->store.delete_contact(data.contact.public_key,now); break;
                     case DataOperation::set_channel: result=runtime->store.set_channel(data.index,data.channel,now); break;
@@ -255,7 +263,48 @@ namespace meshcore {
             if(!queued) ESP_LOGW(tag,"MeshCoreReady notification not queued");
             scheduler::wake();
         }
+        void dispatch_inbox(const detail::InboxCommand &c){
+            // Retention changes use the latest owner settings, not a stale UI copy.
+            esp_err_t result=ESP_OK;
+            if(c.operation==InboxOperation::set_retention){
+                detail::DataCommand d{};d.operation=DataOperation::settings;d.settings=runtime->store.settings();
+                d.settings.message_retention_seconds=c.seconds;result=dispatch_data(d);
+            }
+            take_state();
+            switch(c.operation){
+                case InboxOperation::mark_message_read:
+                    if(!runtime->engine.mark_message_read(c.message_id))result=ESP_ERR_NOT_FOUND;
+                    break;
+                case InboxOperation::mark_conversation_read:
+                    if(!runtime->engine.mark_conversation_read(c.conversation))result=ESP_ERR_NOT_FOUND;
+                    break;
+                case InboxOperation::reset_new_counter: runtime->engine.reset_new_message_counter();break;
+                case InboxOperation::set_retention: break;
+                default: result=ESP_ERR_INVALID_ARG;break;
+            }
+            last_inbox_operation=c.operation;inbox_operation_result=result;++inbox_operation_revision;
+            give_state();
+        }
+        void publish_inbox_events(){
+            // Do not call EventBus while holding the PSRAM snapshot mutex.
+            // Up to 16 staged received IDs, then one coalesced revision event.
+            for(size_t n=0;n<16;++n){
+                uint64_t id=0;take_state();const bool pending=runtime->engine.pop_received_notice_locked(id);give_state();
+                if(!pending)break;
+                if(!events::publish(events::MessageReceived{id})){
+                    take_state();runtime->engine.received_event_dropped_locked();give_state();
+                }
+            }
+            take_state();const auto revision=runtime->engine.inbox_status().revision;give_state();
+            if(revision!=notified_inbox_revision){
+                notified_inbox_revision=revision;
+                if(!events::publish(events::MessageInboxChanged{revision})){
+                    take_state();runtime->engine.changed_event_dropped_locked();give_state();
+                }
+            }
+        }
         void dispatch(const Command &command){
+            if(command.inbox.operation!=InboxOperation::none){dispatch_inbox(command.inbox);return;}
             if(command.advert){(void)owner_advert(command.flood);return;}
             if(command.companion!=CompanionOperation::none){
                 if(command.companion==CompanionOperation::start&&!runtime->store.status().loaded){
@@ -365,6 +414,7 @@ namespace meshcore {
                 publish_engine_status();
                 publish_radio_status();
                 const bool ble_work=runtime->companion.service(host,scheduler::now_us());
+                publish_inbox_events();
                 publish_companion_status();
                 publish_engine_status();
                 publish_radio_status();
@@ -455,6 +505,22 @@ namespace meshcore {
             const auto result=submit_command(command);
             meshcore_port::crypto::wipe(&command.data,sizeof(command.data));
             return result;
+        }
+        esp_err_t submit_inbox(const InboxCommand &inbox){Command c{};c.inbox=inbox;return submit_command(c);}
+        MessageInboxStatus inbox_status(){
+            take_state();MessageInboxStatus copy{};
+            if(status.state==State::ready && status.runtime_ready && runtime)copy=runtime->engine.inbox_status();
+            copy.last_operation=last_inbox_operation;copy.operation_revision=inbox_operation_revision;copy.operation_result=inbox_operation_result;
+            give_state();return copy;
+        }
+        bool message_snapshot(uint64_t id,MessageInfo &out){
+            take_state();const bool ok=status.state==State::ready && status.runtime_ready && runtime && runtime->engine.message(id,out);give_state();return ok;
+        }
+        bool conversation_snapshot(size_t index,uint32_t revision,ConversationInfo &out){
+            take_state();const bool ok=status.state==State::ready && status.runtime_ready && runtime && runtime->engine.conversation(index,revision,out);give_state();return ok;
+        }
+        bool messages_snapshot(const ConversationId &id,uint64_t before,MessageInfo *out,size_t cap,uint32_t revision,size_t &written){
+            written=0;take_state();const bool ok=status.state==State::ready && status.runtime_ready && runtime && runtime->engine.messages(id,before,out,cap,revision,written);give_state();return ok;
         }
         IdentityInfo identity_info(){
             take_state(); const auto copy=identity_snapshot; give_state(); return copy;

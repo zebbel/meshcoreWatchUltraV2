@@ -44,7 +44,7 @@ namespace meshcore::engine {
             if(!packet)return false;
             for(auto &b:tx_)if(b.packet==packet){
                 if(auto *r=inbox.find(b.id);r && r->latest_attempt==b.attempt && r->delivery!=MessageDelivery::acknowledged)
-                    r->delivery=success?MessageDelivery::transmitted:MessageDelivery::failed;
+                    {r->delivery=success?MessageDelivery::transmitted:MessageDelivery::failed;inbox.changed();}
                 if(b.direct)for(auto &p:pending_)if(p.id && p.attempt==b.attempt){
                     if(success)p.deadline_us=now+int64_t(p.timeout_ms)*1000;
                     else p={};
@@ -64,7 +64,7 @@ namespace meshcore::engine {
             }
             if(!matched)return false;
             const auto copy=*matched;std::memcpy(peer,copy.peer,32);
-            if(auto *r=inbox.find(copy.id))r->delivery=MessageDelivery::acknowledged;
+            if(auto *r=inbox.find(copy.id);r && r->delivery!=MessageDelivery::acknowledged){r->delivery=MessageDelivery::acknowledged;inbox.changed();}
             const auto ms=std::max<int64_t>(0,(now-copy.queued_us)/1000);
             if(confirm_count_<confirmation_capacity){
                 confirms_[(confirm_head_+confirm_count_)%confirmation_capacity]={token,uint32_t(std::min<int64_t>(ms,UINT32_MAX)),copy.session};
@@ -79,7 +79,7 @@ namespace meshcore::engine {
             unsigned expired=0;
             for(auto &p:pending_)if(p.id && p.deadline_us>=0 && now>=p.deadline_us){
                 if(auto *r=inbox.find(p.id);r && r->latest_attempt==p.attempt && r->delivery!=MessageDelivery::acknowledged)
-                    r->delivery=MessageDelivery::timed_out;
+                    {r->delivery=MessageDelivery::timed_out;inbox.changed();}
                 ++expired;p={};
             }
             return expired;

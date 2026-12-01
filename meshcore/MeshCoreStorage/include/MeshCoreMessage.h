@@ -1,13 +1,14 @@
 #pragma once
+#include "esp_err.h"
 #include <stddef.h>
 #include <stdint.h>
 
 namespace meshcore {
-    // Owner-only records for 4.6.3. No public message retrieval or SD format yet.
+    // Volatile public message copies. No SD message format.
     constexpr size_t message_text_max=160;
     enum class MessageKind : uint8_t { direct, signed_direct, channel };
     enum class MessageDelivery : uint8_t { received, queued, transmitted, acknowledged, failed, timed_out };
-    struct MessageRecord {
+    struct MessageInfo {
         uint64_t id=0;
         MessageKind kind=MessageKind::direct;
         MessageDelivery delivery=MessageDelivery::received;
@@ -21,7 +22,36 @@ namespace meshcore {
         int64_t local_us=0;
         uint8_t path_len=0xff, path[64]{};
         float snr_db=0, rssi_dbm=0;
-        uint64_t latest_attempt=0;
+    };
+    // Owner-only attempt metadata is not exposed by the public getters.
+    struct MessageRecord : MessageInfo { uint64_t latest_attempt=0; };
+    struct ConversationId {
+        bool channel=false;
+        uint8_t key[32]{};
+    };
+    struct ConversationInfo {
+        ConversationId id{};
+        char name[32]{};
+        uint64_t latest_message_id=0;
+        uint32_t latest_utc=0;
+        int64_t latest_us=0;
+        size_t message_count=0, unread_count=0;
+        char latest_text[message_text_max+1]{};
+        bool latest_outgoing=false;
+        MessageDelivery latest_delivery=MessageDelivery::received;
+    };
+    enum class InboxOperation : uint8_t { none, mark_message_read, mark_conversation_read, reset_new_counter, set_retention };
+    struct MessageInboxStatus {
+        bool ready=false;
+        uint32_t revision=0;
+        size_t count=0, capacity=0, conversation_count=0, unread_count=0, unsynced_count=0;
+        uint32_t new_messages=0, evictions=0, unsynced_evictions=0, expired=0;
+        uint32_t retention_seconds=86400;
+        int64_t next_expiry_us=-1;
+        uint32_t received_event_drops=0, changed_event_drops=0;
+        uint32_t operation_revision=0;
+        InboxOperation last_operation=InboxOperation::none;
+        esp_err_t operation_result=ESP_OK;
     };
     struct MessageSendResult {
         bool flood=false;
