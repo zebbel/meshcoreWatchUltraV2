@@ -9,7 +9,7 @@ namespace meshcore::detail {
     Status task_status();
     esp_err_t submit_radio(RadioOperation operation, const RadioConfig &config);
     RadioStatus radio_status();
-    // Internal value-copy mailbox. No pointers to caller data.
+    esp_err_t submit_advert(bool flood);
     struct DataCommand {
         DataOperation operation = DataOperation::none;
         NodeSettings settings{};

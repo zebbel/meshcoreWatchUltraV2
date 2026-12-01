@@ -46,6 +46,7 @@ namespace meshcore {
             RadioConfig config{};
             detail::DataCommand data{};
             CompanionOperation companion = CompanionOperation::none;
+            bool advert=false, flood=false;
         };
         RadioStatus radio_snapshot{};
         IdentityInfo identity_snapshot{};
@@ -136,10 +137,23 @@ namespace meshcore {
             const auto copy=runtime->engine.status();
             take_state();status.engine=copy;give_state();
         }
-        void refresh_engine(){
-            runtime->engine.refresh(runtime->identity,platform.read_utc);
-            publish_engine_status();
+        // Called only inside the signed-advert callback, after cryptographic
+        // verification and before/after upstream mutation. No radio/SD I/O.
+        void publish_dataset_unlock(){copy_storage_status_locked();give_state();}
+        esp_err_t owner_advert(bool flood){
+            const auto &s=runtime->store.settings();
+            CompanionPosition pos{};
+            if(s.share_position){
+                if(s.gps_source){if(platform.position)pos=platform.position();}
+                else pos={s.manual_position_valid,false,s.latitude_e6,s.longitude_e6,0};
+            }
+            const auto e=runtime->engine.advertise(flood,pos.valid,pos.latitude_e6,pos.longitude_e6);
+            take_state();++status.advert_operation_revision;status.advert_operation_result=e;give_state();
+            return e;
         }
+        bool owner_advert_path(const uint8_t *key,AdvertPath &out){return runtime->engine.advert_path(key,out);}
+        bool owner_pop_discovery(DiscoveryEvent &out){return runtime->engine.pop_discovery(out);}
+        void owner_discard_discovery(){runtime->engine.discard_discovery();}
         void publish_storage_status(){
             take_state();
             copy_storage_status_locked();
@@ -155,6 +169,7 @@ namespace meshcore {
             take_state();companion_snapshot=copy;give_state();
         }
         esp_err_t activate_companion(CompanionOperation op){
+            runtime->engine.discard_discovery();
             companion_result=op==CompanionOperation::start?runtime->companion.start(identity_snapshot,wake_owner):runtime->companion.stop();
             last_companion_operation=op;++companion_revision;return companion_result;
         }
@@ -171,7 +186,8 @@ namespace meshcore {
                 }
                 last_operation=RadioOperation::start;++operation_revision;
                 if(operation_result!=ESP_OK) ESP_LOGW(tag,"Automatic LoRa start failed: %s",esp_err_to_name(operation_result));
-                refresh_engine();
+                runtime->engine.activate();
+                publish_engine_status();
                 log_memory("Before BLE");
                 const auto ble_error=activate_companion(CompanionOperation::start);
                 if(ble_error!=ESP_OK) ESP_LOGW(tag,"Automatic companion start failed: %s",esp_err_to_name(ble_error));
@@ -189,7 +205,8 @@ namespace meshcore {
                 result=ESP_ERR_INVALID_STATE;
             }else if(data.operation==DataOperation::settings){
                 if(!storage::Store::valid_settings(data.settings)) result=ESP_ERR_INVALID_ARG;
-                else if(!same_radio(runtime->store.settings().radio,data.settings.radio)) result=runtime->radio.configure(data.settings.radio);
+                else if(runtime->engine.busy() && data.settings.airtime_factor_milli!=runtime->store.settings().airtime_factor_milli) result=ESP_ERR_INVALID_STATE;
+                else if(!same_radio(runtime->store.settings().radio,data.settings.radio)) result=runtime->engine.busy()?ESP_ERR_INVALID_STATE:runtime->radio.configure(data.settings.radio);
                 if(result==ESP_OK) runtime->radio.setCADEnabled(data.settings.cad_enabled);
             }
             const auto now=scheduler::now_us();
@@ -232,6 +249,7 @@ namespace meshcore {
             scheduler::wake();
         }
         void dispatch(const Command &command){
+            if(command.advert){(void)owner_advert(command.flood);return;}
             if(command.companion!=CompanionOperation::none){
                 if(command.companion==CompanionOperation::start&&!runtime->store.status().loaded){
                     companion_result=ESP_ERR_INVALID_STATE;last_companion_operation=command.companion;++companion_revision;
@@ -243,6 +261,11 @@ namespace meshcore {
                 return;
             }
             esp_err_t result = ESP_ERR_INVALID_ARG;
+            // Preserve upstream Dispatcher ownership through a pending TX.
+            // Caller may retry after engine pool is free; no raw completion path.
+            if(runtime->engine.busy() && command.operation!=RadioOperation::none){
+                ++operation_revision;last_operation=command.operation;operation_result=ESP_ERR_INVALID_STATE;return;
+            }
             switch(command.operation){
                 case RadioOperation::configure: {
                     if(!runtime->store.status().loaded){ result=ESP_ERR_INVALID_STATE; break; }
@@ -291,6 +314,7 @@ namespace meshcore {
                 for(;;) ulTaskNotifyTake(pdTRUE,portMAX_DELAY);
             }
             ESP_LOGI(tag,"Identity %s (NVS)",info.created_on_boot?"created":"loaded");
+            runtime->engine.prepare(runtime->identity,platform.read_utc,take_state,publish_dataset_unlock);
             const auto storage_error=load_dataset();
             publish_storage_status();
             publish_radio_status();
@@ -307,7 +331,7 @@ namespace meshcore {
             ESP_LOGI(tag,"Task ready (identity valid, SD loaded=%u; LoRa=%u BLE=%u)",unsigned(runtime->store.status().loaded),
                 unsigned(runtime->radio.status().available),unsigned(runtime->companion.status().active));
             scheduler::wake();
-            CompanionHost host{runtime->store,identity_snapshot,platform,owner_settings,owner_upsert,owner_delete,owner_channel,owner_delete_channel,owner_scope,owner_radio_status};
+            CompanionHost host{runtime->store,identity_snapshot,platform,owner_settings,owner_upsert,owner_delete,owner_channel,owner_delete_channel,owner_scope,owner_radio_status,owner_advert,owner_advert_path,owner_pop_discovery,owner_discard_discovery};
 
             for(;;){
                 for(size_t i = 0; i < command_budget; ++i){
@@ -328,42 +352,31 @@ namespace meshcore {
                     maybe_publish_ready();
                     scheduler::wake(); // lifecycle completion; not per-packet data
                 }
-                // Passive native engine owns RX when its projection is valid.
-                // Preserve previous raw path if native initialization fails.
-                refresh_engine();
-                runtime->radio.loop();
-                if(runtime->radio.tx_terminal()){
-                    (void)runtime->radio.isSendComplete(); // never equate terminal failure with success
-                    runtime->radio.onSendFinished();
-                }
+                // Dispatcher owns both RX and TX; never release its held packet
+                // through the former raw-stage completion path.
                 if(runtime->engine.initialized()) runtime->engine.service(scheduler::now_us());
-                else {
-                    uint8_t raw[MAX_TRANS_UNIT]{};
-                    for(size_t i = 0; i < 4 && runtime->radio.isInRecvMode() && runtime->radio.irq_pending(); ++i){
-                        (void)runtime->radio.recvRaw(raw, sizeof(raw));
-                    }
-                }
                 publish_engine_status();
                 publish_radio_status();
                 const bool ble_work=runtime->companion.service(host,scheduler::now_us());
                 publish_companion_status();
-                publish_radio_status(); // companion may have applied radio parameters
-                refresh_engine(); // companion may have changed the dataset
+                publish_engine_status();
+                publish_radio_status();
                 // Avoid blocking on SD while TX or a pending RX needs the owner.
                 // Storage deadlines are absolute; no clean-data polling.
                 const auto now=scheduler::now_us();
                 auto sd_deadline=runtime->store.deadline_us();
-                if(sd_deadline>=0 && now>=sd_deadline && !runtime->radio.irq_pending() && runtime->radio.deadline_us()<0){
+                if(sd_deadline>=0 && now>=sd_deadline && !runtime->radio.irq_pending() && runtime->radio.deadline_us()<0 && !runtime->engine.busy()){
                     runtime->store.service(now);
                     publish_storage_status();
                     scheduler::wake();
                     sd_deadline=runtime->store.deadline_us();
                 }
                 const auto tx_deadline = runtime->radio.deadline_us();
-                int64_t deadline = tx_deadline >= 0 ? tx_deadline : no_deadline;
+                // Driver deadline can already be elapsed while Dispatcher settles TX.
+                int64_t deadline = tx_deadline >= 0 && tx_deadline>scheduler::now_us() ? tx_deadline : no_deadline;
                 // A due storage write during TX waits on TX IRQ/driver deadline,
                 // not a one-tick spin. Future writes are considered normally.
-                if(sd_deadline>=0 && !(tx_deadline>=0 && sd_deadline<=scheduler::now_us())) deadline=std::min(deadline,sd_deadline);
+                if(sd_deadline>=0 && !((tx_deadline>=0 || runtime->engine.busy()) && sd_deadline<=scheduler::now_us())) deadline=std::min(deadline,sd_deadline);
                 const auto companion_deadline=runtime->companion.deadline_us();
                 if(companion_deadline>=0)deadline=std::min(deadline,companion_deadline);
                 const auto engine_deadline=runtime->engine.deadline_us();
@@ -424,6 +437,7 @@ namespace meshcore {
         void wake_worker(){wake_owner();}
         esp_err_t submit_companion(CompanionOperation op){Command command{};command.companion=op;return submit_command(command);}
         CompanionStatus companion_status(){take_state();const auto copy=companion_snapshot;give_state();return copy;}
+        esp_err_t submit_advert(bool flood){Command command{};command.advert=true;command.flood=flood;return submit_command(command);}
         esp_err_t submit_radio(RadioOperation operation, const RadioConfig &config){
             Command command{}; command.operation=operation; command.config=config;
             return submit_command(command);

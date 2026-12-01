@@ -2,10 +2,10 @@
 #include "CompanionPlatform.h"
 #include "CompanionStatus.h"
 #include "MeshCoreStorage.h"
+#include "MeshCoreDiscovery.h"
 #include "BleTransportAdapter.h"
 
 namespace meshcore {
-    // Owner-task interface. No public private-key or channel-secret getters.
     struct CompanionHost {
         storage::Store &store;
         const IdentityInfo &identity;
@@ -17,9 +17,11 @@ namespace meshcore {
         esp_err_t (*delete_channel)(size_t);
         esp_err_t (*set_scope)(const storage::ScopeConfig &) = nullptr;
         RadioStatus (*radio_status)() = nullptr;
+        esp_err_t (*advertise)(bool flood) = nullptr;
+        bool (*advert_path)(const uint8_t *,AdvertPath &) = nullptr;
+        bool (*pop_discovery)(DiscoveryEvent &) = nullptr;
+        void (*discard_discovery)() = nullptr;
     };
-    // All buffers and iterator state live in the PSRAM-owned instance. No task
-    // or timer; service is called only by MeshCore, with bounded frame budget.
     class CompanionProtocol {
     public:
         esp_err_t start(const IdentityInfo &identity, BleTransportAdapter::Wake wake);
@@ -37,7 +39,7 @@ namespace meshcore {
         int64_t output_due_ = -1, time_due_ = -1, submission_due_ = -1;
         bool awaiting_submission_ = false, blocked_session_ = false;
         uint32_t submitted_before_ = 0, failed_before_ = 0;
-        bool time_pending_ = false;
+        bool time_pending_ = false, push_output_=false;
         uint32_t time_ticket_ = 0;
         bool contacts_active_ = false;
         size_t contact_index_ = 0, contact_count_ = 0;
@@ -47,6 +49,7 @@ namespace meshcore {
         void handle(CompanionHost &host, int64_t now);
         void next_contact(CompanionHost &host);
         void contact_frame(const ContactRecord &contact);
+        bool discovery_frame(CompanionHost &host);
         void code(uint8_t value);
         void error(uint8_t value);
         void result(esp_err_t value);

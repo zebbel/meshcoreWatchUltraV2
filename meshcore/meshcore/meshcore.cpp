@@ -21,6 +21,7 @@ namespace meshcore {
     esp_err_t start_radio(){ return detail::submit_radio(RadioOperation::start, {}); }
     esp_err_t stop_radio(){ return detail::submit_radio(RadioOperation::stop, {}); }
     esp_err_t restart_radio(){ return detail::submit_radio(RadioOperation::restart, {}); }
+    esp_err_t send_advertisement(bool flood){ return detail::submit_advert(flood); }
     RadioStatus get_radio_status(){ return detail::radio_status(); }
     esp_err_t reload_storage(){ detail::DataCommand command{}; command.operation=DataOperation::reload; return detail::submit_data(command); }
     IdentityInfo get_identity(){ return detail::identity_info(); }

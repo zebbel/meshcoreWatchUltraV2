@@ -1,6 +1,7 @@
 #include "MeshCoreStorage.h"
 #include "RadioAdapter.h"
 #include "SD.h"
+#include "CryptoSupport.h"
 #include "esp_log.h"
 #include "esp_timer.h"
 #include "esp_vfs_fat.h"
@@ -31,11 +32,6 @@ namespace meshcore::storage {
             for(size_t i=0; i<count; ++i) if(bytes[i]) return true;
             return false;
         }
-        bool contact_valid(const ContactRecord &c){
-            const unsigned hash_size = (c.out_path_len >> 6) + 1, count = c.out_path_len & 63;
-            return std::memchr(c.name,0,sizeof(c.name)) && nonzero(c.public_key, sizeof(c.public_key)) && c.type >= 1 && c.type <= 4 &&
-                (c.out_path_len == 0xff || (hash_size <= 3 && hash_size * count <= sizeof(c.out_path)));
-        }
         bool channel_valid(const ChannelConfig &c){
             return text_valid(c.name) && (c.key_length == 16 || c.key_length == 32) && nonzero(c.secret, c.key_length) &&
                 (c.key_length == 32 ? nonzero(c.secret+16,16) : !nonzero(c.secret+16,16));
@@ -60,13 +56,16 @@ namespace meshcore::storage {
                 a.last_advert_timestamp==b.last_advert_timestamp && a.lastmod==b.lastmod && a.gps_lat==b.gps_lat &&
                 a.gps_lon==b.gps_lon && a.sync_since==b.sync_since;
         }
-        // Clear unused string/path bytes before persistence; never serialize ABI padding.
         void normalize_name(char (&name)[32]){ const size_t n=std::strlen(name); std::memset(name+n,0,sizeof(name)-n); }
         void normalize_contact(ContactRecord &c){
             normalize_name(c.name);
             const size_t n = c.out_path_len==0xff ? 0 : size_t((c.out_path_len>>6)+1)*(c.out_path_len&63);
             std::memset(c.out_path+n,0,sizeof(c.out_path)-n);
         }
+        struct SecretChannel {
+            ChannelConfig value{};
+            ~SecretChannel(){ meshcore_port::crypto::wipe(&value,sizeof(value)); }
+        };
         class File {
         public:
             File(const char *path, bool write): writing_(write){
@@ -100,7 +99,6 @@ namespace meshcore::storage {
                 if(error_==ESP_OK && writing_){
                     if(std::fflush(handle_)!=0 || fsync(fileno(handle_))!=0) error_=ESP_FAIL;
                 }else if(error_==ESP_OK){
-                    // Basic format/bounds check only, no checksum or recovery.
                     if(std::fgetc(handle_)!=EOF) error_=ESP_ERR_INVALID_SIZE;
                     else if(std::ferror(handle_)) error_=ESP_FAIL;
                 }
@@ -129,6 +127,11 @@ namespace meshcore::storage {
                 f.put(c.out_path,64) && f.p32(c.last_advert_timestamp) && f.p32(c.lastmod) && f.p32(uint32_t(c.gps_lat)) &&
                 f.p32(uint32_t(c.gps_lon)) && f.p32(c.sync_since);
         }
+    }
+    bool Store::valid_contact(const ContactRecord &c){
+        const unsigned hash_size=(c.out_path_len>>6)+1,count=c.out_path_len&63;
+        return std::memchr(c.name,0,sizeof(c.name)) && nonzero(c.public_key,sizeof(c.public_key)) && c.type>=1 && c.type<=4 &&
+            (c.out_path_len==0xff || (hash_size<=3 && hash_size*count<=sizeof(c.out_path)));
     }
     bool Store::valid_settings(const NodeSettings &v){
         return text_valid(v.node_name) && RadioAdapter::valid_config(v.radio) &&
@@ -164,17 +167,14 @@ namespace meshcore::storage {
         if(!request_held_) return;
         const auto err=hardware::sd::release(consumer);
         status_.cleanup_error=err;
-        // SD release timeout retains the request; cleanup failures after unmount
-        // consume it. Never take a second named request if the first is retained.
         request_held_=err!=ESP_OK && hardware::sd::has_request(consumer);
         status_.release_pending=request_held_;
         if(request_held_ && status_.next_write_us<0) status_.next_write_us=next_deadline(now);
         if(err!=ESP_OK) ESP_LOGW(tag,"SD release failed: %s",esp_err_to_name(err));
     }
     esp_err_t Store::load(int64_t now){
-        if(status_.loaded) return ESP_ERR_INVALID_STATE;
+        if(status_.loaded || !dataset_ || !dataset_->reset_dataset()) return ESP_ERR_INVALID_STATE;
         settings_=NodeSettings{}; scope_=ScopeConfig{}; status_.contact_count=0; status_.channel_count=0;
-        for(auto &c:channels_) c=ChannelSlot{};
         uint8_t missing=0;
         auto err=request_sd();
         if(err==ESP_OK){
@@ -193,6 +193,7 @@ namespace meshcore::storage {
         }
         status_.last_error=err;
         if(err!=ESP_OK){
+            (void)dataset_->reset_dataset();
             status_.contact_count=0; status_.channel_count=0;
             ESP_LOGW(tag,"SD dataset not loaded: %s; explicit reload required",esp_err_to_name(err));
             return err;
@@ -212,10 +213,10 @@ namespace meshcore::storage {
         else if(err!=ESP_OK) return err;
         err=load_channels();
         if(err==ESP_ERR_NOT_FOUND){
-            // Same preconfigured Public group as pinned upstream MyMesh.cpp.
             constexpr uint8_t public_psk[]={0x8b,0x33,0x87,0xe9,0xc5,0xcd,0xea,0x6a,0xc9,0xe5,0xed,0xba,0xa1,0x15,0xcd,0x72};
-            auto &slot=channels_[0]; slot.used=true; std::strcpy(slot.config.name,"Public");
-            std::memcpy(slot.config.secret,public_psk,sizeof(public_psk)); slot.config.key_length=16;
+            SecretChannel c; std::strcpy(c.value.name,"Public");
+            std::memcpy(c.value.secret,public_psk,sizeof(public_psk)); c.value.key_length=16;
+            if(!dataset_->write_channel(0,&c.value)) return ESP_ERR_INVALID_STATE;
             recount_channels(); missing|=channels_dirty;
         }else if(err!=ESP_OK) return err;
         return ESP_OK;
@@ -255,8 +256,10 @@ namespace meshcore::storage {
         for(size_t i=0;i<count;++i){
             ContactRecord c{};
             if(!read_contact(f,c)) return f.error();
-            if(!contact_valid(c) || find_contact(c.public_key)!=max_contacts) return ESP_ERR_INVALID_ARG;
-            normalize_contact(c); contacts_[status_.contact_count++]=c;
+            if(!valid_contact(c) || find_contact(c.public_key)!=max_contacts) return ESP_ERR_INVALID_ARG;
+            normalize_contact(c);
+            if(!dataset_->write_contact(c)) return ESP_ERR_INVALID_STATE;
+            status_.contact_count=dataset_->contact_count();
         }
         return f.finish();
     }
@@ -269,10 +272,11 @@ namespace meshcore::storage {
             uint8_t used=0; if(!f.u8(used)) return f.error();
             if(used>1) return ESP_ERR_INVALID_ARG;
             if(!used) continue;
-            auto &c=channels_[i].config;
+            SecretChannel holder; auto &c=holder.value;
             if(!f.bytes(c.name,32) || !f.u8(c.key_length) || !f.bytes(c.secret,32)) return f.error();
             if(!channel_valid(c)) return ESP_ERR_INVALID_ARG;
-            normalize_name(c.name); channels_[i].used=true;
+            normalize_name(c.name);
+            if(!dataset_->write_channel(i,&c)) return ESP_ERR_INVALID_STATE;
         }
         const auto err=f.finish(); if(err==ESP_OK) recount_channels(); return err;
     }
@@ -291,18 +295,25 @@ namespace meshcore::storage {
         return f.finish();
     }
     esp_err_t Store::save_contacts() const {
+        if(dataset_->contact_count()!=status_.contact_count) return ESP_ERR_INVALID_STATE;
         File f(contacts_path,true);
         if(f.p8(format_version) && f.p16(uint16_t(status_.contact_count))){
-            for(size_t i=0;i<status_.contact_count;++i) if(!write_contact(f,contacts_[i])) break;
+            for(size_t i=0;i<status_.contact_count;++i){
+                ContactRecord c{};
+                if(!dataset_->read_contact(i,c) || !valid_contact(c)) return ESP_ERR_INVALID_STATE;
+                normalize_contact(c);
+                if(!write_contact(f,c)) break;
+            }
         }
         return f.finish();
     }
     esp_err_t Store::save_channels() const {
         File f(channels_path,true);
         if(f.p8(format_version) && f.p8(uint8_t(max_channels))){
-            for(const auto &slot:channels_){
-                if(!f.p8(slot.used?1:0)) break;
-                if(slot.used && !(f.put(slot.config.name,32) && f.p8(slot.config.key_length) && f.put(slot.config.secret,32))) break;
+            for(size_t i=0;i<max_channels;++i){
+                SecretChannel holder; const bool used=dataset_->read_channel(i,holder.value); const auto &c=holder.value;
+                if(!f.p8(used?1:0)) break;
+                if(used && !(f.put(c.name,32) && f.p8(c.key_length) && f.put(c.secret,32))) break;
             }
         }
         return f.finish();
@@ -319,7 +330,6 @@ namespace meshcore::storage {
                 err=session.error();
                 if(session.ok()){
                     hardware::sd::CardInfo info{}; err=hardware::sd::get_card_info(info);
-                    // Best-effort card replacement guard, not a cryptographic identity.
                     if(err==ESP_OK && (!status_.card_known || info.serial!=status_.card_serial)) err=ESP_ERR_INVALID_STATE;
                     if(err==ESP_OK){
                         auto save=[&](uint8_t bit,esp_err_t (Store::*method)() const){
@@ -350,32 +360,34 @@ namespace meshcore::storage {
         settings_=value; normalize_name(settings_.node_name); ++status_.settings_revision; mark(settings_dirty,now); return ESP_OK;
     }
     size_t Store::find_contact(const uint8_t key[32]) const {
-        for(size_t i=0;i<status_.contact_count;++i) if(std::memcmp(contacts_[i].public_key,key,32)==0) return i;
+        ContactRecord c{};
+        for(size_t i=0;i<dataset_->contact_count();++i)
+            if(dataset_->read_contact(i,c) && std::memcmp(c.public_key,key,32)==0) return i;
         return max_contacts;
+    }
+    void Store::contacts_changed(int64_t now){
+        if(!status_.loaded) return;
+        status_.contact_count=dataset_->contact_count(); ++status_.contact_revision; mark(contacts_dirty,now);
     }
     esp_err_t Store::upsert_contact(const ContactRecord &value,int64_t now){
         if(!status_.loaded) return ESP_ERR_INVALID_STATE;
-        if(!contact_valid(value)) return ESP_ERR_INVALID_ARG;
+        if(!valid_contact(value)) return ESP_ERR_INVALID_ARG;
         ContactRecord next=value; normalize_contact(next);
-        size_t index=find_contact(next.public_key);
-        if(index==max_contacts){
-            if(status_.contact_count==max_contacts) return ESP_ERR_NO_MEM;
-            index=status_.contact_count++;
-        }else if(same_contact(contacts_[index],next)) return ESP_OK;
-        contacts_[index]=next; ++status_.contact_revision; mark(contacts_dirty,now); return ESP_OK;
+        const auto index=find_contact(next.public_key);
+        if(index==max_contacts && status_.contact_count==max_contacts) return ESP_ERR_NO_MEM;
+        ContactRecord old{};
+        if(index!=max_contacts && dataset_->read_contact(index,old) && same_contact(old,next)) return ESP_OK;
+        if(!dataset_->write_contact(next)) return ESP_ERR_INVALID_STATE;
+        contacts_changed(now); return ESP_OK;
     }
     esp_err_t Store::delete_contact(const uint8_t key[32],int64_t now){
         if(!status_.loaded) return ESP_ERR_INVALID_STATE;
         if(!key) return ESP_ERR_INVALID_ARG;
-        const auto index=find_contact(key); if(index==max_contacts) return ESP_ERR_NOT_FOUND;
-        // Dense list; revision protects readers from index movement.
-        if(index+1<status_.contact_count) contacts_[index]=contacts_[status_.contact_count-1];
-        contacts_[--status_.contact_count]=ContactRecord{};
-        ++status_.contact_revision; mark(contacts_dirty,now); return ESP_OK;
+        if(!dataset_->erase_contact(key)) return ESP_ERR_NOT_FOUND;
+        contacts_changed(now); return ESP_OK;
     }
     bool Store::contact_at(size_t index,ContactRecord &out) const {
-        if(!status_.loaded || index>=status_.contact_count) return false;
-        out=contacts_[index]; return true;
+        return status_.loaded && index<status_.contact_count && dataset_->read_contact(index,out);
     }
     void Store::update_space(){
         uint64_t total=0,free=0;
@@ -385,30 +397,34 @@ namespace meshcore::storage {
             status_.storage_used_kib=uint32_t(std::min<uint64_t>((total-free)/1024,UINT32_MAX));
         }
     }
-    void Store::recount_channels(){ status_.channel_count=0; for(const auto &slot:channels_) if(slot.used) ++status_.channel_count; }
+    void Store::recount_channels(){
+        status_.channel_count=0;
+        for(size_t i=0;i<max_channels;++i){ SecretChannel c; if(dataset_->read_channel(i,c.value)) ++status_.channel_count; }
+    }
     esp_err_t Store::set_channel(size_t index,const ChannelConfig &value,int64_t now){
         if(!status_.loaded) return ESP_ERR_INVALID_STATE;
         if(index>=max_channels || !channel_valid(value)) return ESP_ERR_INVALID_ARG;
-        auto &slot=channels_[index];
-        if(slot.used && std::strcmp(slot.config.name,value.name)==0 && slot.config.key_length==value.key_length &&
-            std::memcmp(slot.config.secret,value.secret,32)==0) return ESP_OK;
-        slot.used=true; slot.config=value; normalize_name(slot.config.name); recount_channels();
-        ++status_.channel_revision; mark(channels_dirty,now); return ESP_OK;
+        SecretChannel old,next; next.value=value; normalize_name(next.value.name);
+        if(dataset_->read_channel(index,old.value) && std::strcmp(old.value.name,value.name)==0 && old.value.key_length==value.key_length &&
+            std::memcmp(old.value.secret,value.secret,32)==0) return ESP_OK;
+        if(!dataset_->write_channel(index,&next.value)) return ESP_ERR_INVALID_STATE;
+        recount_channels(); ++status_.channel_revision; mark(channels_dirty,now); return ESP_OK;
     }
     esp_err_t Store::delete_channel(size_t index,int64_t now){
         if(!status_.loaded) return ESP_ERR_INVALID_STATE;
         if(index>=max_channels) return ESP_ERR_INVALID_ARG;
-        if(!channels_[index].used) return ESP_ERR_NOT_FOUND;
-        channels_[index]=ChannelSlot{}; recount_channels(); ++status_.channel_revision; mark(channels_dirty,now); return ESP_OK;
+        SecretChannel old;
+        if(!dataset_->read_channel(index,old.value)) return ESP_ERR_NOT_FOUND;
+        if(!dataset_->write_channel(index,nullptr)) return ESP_ERR_INVALID_STATE;
+        recount_channels(); ++status_.channel_revision; mark(channels_dirty,now); return ESP_OK;
     }
     bool Store::channel_at(size_t index,ChannelConfig &out) const {
-        if(!status_.loaded || index>=max_channels || !channels_[index].used) return false;
-        out=channels_[index].config; return true;
+        return status_.loaded && index<max_channels && dataset_->read_channel(index,out);
     }
     bool Store::channel_info(size_t index,ChannelInfo &out) const {
         if(!status_.loaded || index>=max_channels) return false;
-        out={}; out.used=channels_[index].used;
-        if(out.used) std::memcpy(out.name,channels_[index].config.name,32);
+        SecretChannel c; out={}; out.used=dataset_->read_channel(index,c.value);
+        if(out.used) std::memcpy(out.name,c.value.name,32);
         return true;
     }
 }

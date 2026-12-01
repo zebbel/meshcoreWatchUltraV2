@@ -51,7 +51,7 @@ namespace meshcore {
         using meshcore_port::crypto::wipe;
         wipe(&input_,sizeof(input_)); wipe(&output_,sizeof(output_));
         output_due_=time_due_=submission_due_=-1; time_pending_=false; time_ticket_=0;
-        awaiting_submission_=blocked_session_=false;
+        awaiting_submission_=blocked_session_=push_output_=false;
         contacts_active_=false; contact_index_=contact_count_=0;
         have_session_=false;
     }
@@ -84,6 +84,19 @@ namespace meshcore {
         fixed_text(p+100,32,c.name);put32(p+132,c.last_advert_timestamp);
         put32(p+136,uint32_t(c.gps_lat));put32(p+140,uint32_t(c.gps_lon));put32(p+144,c.lastmod);
         output_.length=148;
+    }
+    bool CompanionProtocol::discovery_frame(CompanionHost &host){
+        if(!host.pop_discovery)return false;
+        DiscoveryEvent event{};
+        // A best-effort push must not block a command on a small MTU. Return
+        // work=true even on drop so the remaining bounded queue gets drained.
+        if(!host.pop_discovery(event))return false;
+        const uint8_t kind=static_cast<uint8_t>(event.kind);
+        if(event.kind==DiscoveryKind::discovered){contact_frame(event.contact);output_.data[0]=kind;}
+        else {code(kind);if(event.kind!=DiscoveryKind::full){std::memcpy(output_.data+1,event.contact.public_key,32);output_.length=33;}}
+        if(output_.length+3<=status_.mtu)push_output_=true;
+        else {meshcore_port::crypto::wipe(&output_,sizeof(output_));++status_.responses_failed;}
+        return true;
     }
     void CompanionProtocol::next_contact(CompanionHost &host){
         if(host.store.status().contact_revision!=contact_revision_){contacts_active_=false;error(bad_state);return;}
@@ -118,7 +131,7 @@ namespace meshcore {
                 if(n<2){error(illegal_arg);break;}
                 code(13);o[1]=protocol_version;o[2]=uint8_t(storage_config::max_contacts/2);o[3]=uint8_t(storage_config::max_channels);
                 put32(o+4,0); // fixed PIN not owned by MeshCore
-                fixed_text(o+8,12,__DATE__);fixed_text(o+20,40,"LilyGO T-Watch Ultra");fixed_text(o+60,20,"native-v2/4.5");
+                fixed_text(o+8,12,__DATE__);fixed_text(o+20,40,"LilyGO T-Watch Ultra");fixed_text(o+60,20,"native-v2/4.6.2");
                 output_.length=80;break;
             case 4: // GET_CONTACTS (optional since)
                 if(n!=1&&n!=5){error(illegal_arg);break;}
@@ -177,12 +190,26 @@ namespace meshcore {
                 if(err!=ESP_OK){result(err);break;}
                 time_pending_=true;time_ticket_=ticket;time_due_=now+response_timeout_us;break;
             }
+            case 7: // SEND_SELF_ADVERT: accepted for queueing, not delivery confirmation
+                if((n!=1&&n!=2)||(n==2&&p[1]>1)){error(illegal_arg);break;}
+                if(!h.advertise){error(unsupported);break;}
+                result(h.advertise(n==2&&p[1]==1));break;
+            case 42: { // GET_ADVERT_PATH, reserved byte then complete public key
+                if(n!=34){error(illegal_arg);break;}
+                if(!h.advert_path){error(unsupported);break;}
+                AdvertPath path{};
+                if(!h.advert_path(p+2,path)){error(not_found);break;}
+                const size_t len=size_t((path.path_len>>6)+1)*(path.path_len&63);
+                if((path.path_len>>6)==3||len>sizeof(path.path)){error(bad_state);break;}
+                code(22);put32(o+1,path.received_utc);o[5]=path.path_len;std::memcpy(o+6,path.path,len);
+                output_.length=uint16_t(6+len);break;
+            }
             case 8: // SET_ADVERT_NAME
                 if(n<2||n>32||std::memchr(p+1,0,n-1)){error(illegal_arg);break;}
                 std::memset(settings.node_name,0,32);std::memcpy(settings.node_name,p+1,n-1);result(h.set_settings(settings));break;
             case 11: { // SET_RADIO_PARAMS: frequency kHz, bandwidth Hz
                 if((n!=11&&n!=12)||get32(p+1)>UINT32_MAX/1000){error(illegal_arg);break;}
-                if(n==12&&p[11]){error(unsupported);break;} // no repeating until 4.6
+                if(n==12&&p[11]){error(unsupported);break;} // repeating remains disabled
                 settings.radio.frequency_hz=get32(p+1)*1000;settings.radio.bandwidth_hz=get32(p+5);
                 settings.radio.spreading_factor=p[9];settings.radio.coding_rate=p[10];result(h.set_settings(settings));break;
             }
@@ -241,7 +268,7 @@ namespace meshcore {
                 if(scope.name[0]){fixed_text(o+1,31,scope.name);std::memcpy(o+32,scope.key,16);output_.length=48;}
                 break;
             }
-            case 39: { // local telemetry (remote requests require 4.6)
+            case 39: { // local telemetry (remote requests remain deferred)
                 if(n!=4){error(n>=36?unsupported:illegal_arg);break;}
                 code(0x8b);o[1]=0;std::memcpy(o+2,h.identity.public_key,6);size_t i=8;
                 const uint16_t mv=h.platform.battery_mv?h.platform.battery_mv():0;
@@ -264,14 +291,14 @@ namespace meshcore {
                 }
                 output_.length=uint16_t(i);break;
             }
-            case 56: { // GET_STATS: core and raw radio data, no fictional mesh engine counters
+            case 56: { // GET_STATS: core and raw radio data, full mesh stats deferred
                 if(n!=2||p[1]>2){error(illegal_arg);break;}
                 if(!h.radio_status){error(unsupported);break;}
                 const auto r=h.radio_status();code(24);o[1]=p[1];
                 if(p[1]==0){
                     put16(o+2,h.platform.battery_mv?h.platform.battery_mv():0);
                     put32(o+4,uint32_t(std::min<int64_t>(std::max<int64_t>(now,0)/1000000,UINT32_MAX)));
-                    // Upstream error flags are engine-specific; no engine/outbound queue yet.
+                    // Engine-specific flags/queue fields are deferred until full stats integration.
                     put16(o+8,0);o[10]=0;output_.length=11;
                 }else if(p[1]==1){
                     if(!r.signal_valid){error(bad_state);break;}
@@ -280,19 +307,19 @@ namespace meshcore {
                     put32(o+6,seconds_from_ms(r.tx_airtime_ms));put32(o+10,seconds_from_ms(r.rx_airtime_ms));output_.length=14;
                 }else{
                     put32(o+2,r.packets_received);put32(o+6,r.packets_transmitted);
-                    std::memset(o+10,0,16); // no mesh engine; no flood/direct packet processing
+                    std::memset(o+10,0,16); // full flood/direct statistics deferred
                     put32(o+26,r.receive_errors);output_.length=30;
                 }
                 break;
             }
-            case 60: // GET_ALLOWED_REPEAT_FREQ: no enabled ranges in raw radio stage
+            case 60: // GET_ALLOWED_REPEAT_FREQ: no enabled ranges
                 if(n!=1)error(illegal_arg);else code(26);break;
             case 20: { // BATT_AND_STORAGE, cached; never mount SD just for this query
                 if(n!=1){error(illegal_arg);break;}const uint16_t mv=h.platform.battery_mv?h.platform.battery_mv():0;
                 const auto s=h.store.status();code(12);o[1]=uint8_t(mv);o[2]=uint8_t(mv>>8);
                 put32(o+3,s.storage_space_valid?s.storage_used_kib:0);put32(o+7,s.storage_space_valid?s.storage_total_kib:0);output_.length=11;break;
             }
-            case 10: // No engine or offline message queue yet
+            case 10: // No offline message queue yet
                 if(n!=1)error(illegal_arg);else code(10);break;
             case 19: case 23: case 24: case 37: case 51: code(15);break; // reboot, identity import/export, PIN, factory reset
             default:error(unsupported);break;
@@ -302,6 +329,11 @@ namespace meshcore {
     bool CompanionProtocol::send_output(int64_t now){
         if(!output_.length)return true;
         if(now>=output_due_){
+            if(push_output_){
+                // A best-effort discovery push must not poison the command session.
+                ++status_.responses_failed;meshcore_port::crypto::wipe(&output_,sizeof(output_));
+                push_output_=false;output_due_=-1;return true;
+            }
             // No fragmentation: an MTU too small for a protocol response must
             // never result in a truncated frame. Abandon after a bounded wait.
             if(output_.length+3>status_.mtu&&status_.mtu>=5){
@@ -320,7 +352,7 @@ namespace meshcore {
             // marker, instead of incorrectly advancing the phone's sync cursor.
             submitted_before_=status_.transport_tx_submitted;failed_before_=status_.transport_tx_failed;
             awaiting_submission_=true;submission_due_=now+response_timeout_us;
-            meshcore_port::crypto::wipe(&output_,sizeof(output_));output_due_=-1;return false;
+            meshcore_port::crypto::wipe(&output_,sizeof(output_));output_due_=-1;push_output_=false;return false;
         }
         // Driver notifies on capacity/session/MTU changes. Preserve response;
         // deadline is also a bounded escape from an unexpected lost wake.
@@ -328,7 +360,10 @@ namespace meshcore {
         return false;
     }
     bool CompanionProtocol::service(CompanionHost &host,int64_t now){
-        refresh();if(!status_.ready||blocked_session_)return false;
+        const bool previous_ready=have_session_;const uint32_t previous_session=session_;
+        refresh();
+        if(!status_.ready||blocked_session_||!previous_ready||previous_session!=session_){if(host.discard_discovery)host.discard_discovery();}
+        if(!status_.ready||blocked_session_)return false;
         if(awaiting_submission_){
             if(status_.transport_tx_failed!=failed_before_){
                 ++status_.responses_failed;status_.last_error=ESP_FAIL;awaiting_submission_=false;submission_due_=-1;
@@ -352,8 +387,9 @@ namespace meshcore {
                 else return false;
             }else if(contacts_active_)next_contact(host);
             else{
-                if(!transport_.receive(session_,input_))return false;
-                ++status_.frames_received;handle(host,now);meshcore_port::crypto::wipe(&input_,sizeof(input_));
+                if(transport_.receive(session_,input_)){
+                    ++status_.frames_received;handle(host,now);meshcore_port::crypto::wipe(&input_,sizeof(input_));
+                }else if(!discovery_frame(host))return false;
             }
             queue_output(now);
         }

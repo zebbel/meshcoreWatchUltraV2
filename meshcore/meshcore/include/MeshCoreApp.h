@@ -19,7 +19,9 @@ namespace meshcore {
         bool ready_event_queued = false;
         bool runtime_ready = false; // identity, SD dataset, startup attempts complete
         size_t runtime_psram_bytes = 0;
-        EngineStatus engine{}; // passive native chat integration, not messaging readiness
+        EngineStatus engine{}; // live advertisements, not messaging readiness
+        uint32_t advert_operation_revision=0;
+        esp_err_t advert_operation_result=ESP_OK;
     };
     // Main-only initialization; no wait for the worker. loop does not run protocol work.
     void init(const CompanionPlatform &platform = {});
@@ -38,6 +40,8 @@ namespace meshcore {
     esp_err_t start_radio();
     esp_err_t stop_radio();
     esp_err_t restart_radio();
+    // Queue acceptance only; inspect advert_operation_revision/result and engine TX counters.
+    esp_err_t send_advertisement(bool flood=false);
     RadioStatus get_radio_status();
     esp_err_t start_companion();
     esp_err_t stop_companion();

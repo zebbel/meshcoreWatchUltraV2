@@ -1,6 +1,7 @@
 #pragma once
 #include "EngineStatus.h"
 #include "PacketPool.h"
+#include "AdvertCache.h"
 #include "RadioAdapter.h"
 #include "RandomAdapter.h"
 #include "MeshCoreStorage.h"
@@ -8,45 +9,55 @@
 #include <helpers/SimpleMeshTables.h>
 
 namespace meshcore::engine {
-    // Owner-only native integration. This first step is deliberately passive:
-    // do not send an ACK for a message that the application cannot yet retain.
-    // The existing Store remains authoritative during the feasibility milestone.
-    class NativeEngine final {
+    // Single owner, with narrow snapshot locking around native dataset mutations.
+    class NativeEngine final : public storage::Dataset {
     public:
         using ReadUtc = esp_err_t (*)(uint32_t &);
+        using SnapshotLock = void (*)();
         NativeEngine(RadioAdapter &radio, RandomAdapter &rng, storage::Store &store);
         ~NativeEngine();
         NativeEngine(const NativeEngine &) = delete;
         NativeEngine &operator=(const NativeEngine &) = delete;
-        void refresh(const mesh::LocalIdentity &identity, ReadUtc read_utc);
+        void prepare(const mesh::LocalIdentity &identity, ReadUtc read_utc, SnapshotLock lock, SnapshotLock publish_unlock);
+        void activate();
         void service(int64_t now_us);
+        esp_err_t advertise(bool flood, bool position_valid, int32_t lat, int32_t lon);
+        bool busy() const {return pool_.getFreeCount()!=static_cast<int>(PacketPool::capacity);}
         int64_t deadline_us() const { return next_service_us_; }
         EngineStatus status() const;
         bool initialized() const { return status_.initialized; }
+        bool advert_path(const uint8_t key[32],AdvertPath &out) const {return paths_.get(key,out);}
+        bool pop_discovery(DiscoveryEvent &out);
+        void discard_discovery();
+        bool reset_dataset() override;
+        size_t contact_count() const override;
+        bool read_contact(size_t index,ContactRecord &out) const override;
+        bool write_contact(const ContactRecord &value) override;
+        bool erase_contact(const uint8_t key[32]) override;
+        bool read_channel(size_t index,ChannelConfig &out) const override;
+        bool write_channel(size_t index,const ChannelConfig *value) override;
     private:
         class Millis final : public mesh::MillisecondClock {
-        public:
-            unsigned long getMillis() override;
+        public: unsigned long getMillis() override;
         };
         class Clock final : public mesh::RTCClock {
         public:
             ReadUtc read = nullptr;
+            uint32_t fixed_time = 0;
+            bool use_fixed_time = false; // per RX callback or synchronous TX composition
             uint32_t getCurrentTime() override;
-            // No contact-driven time adjustment during passive integration.
-            // A later feature must route writes through the existing Services bridge.
-            void setCurrentTime(uint32_t) override {}
+            void setCurrentTime(uint32_t) override {} // remote adverts cannot set local time
         };
         class RadioView final : public mesh::Radio {
         public:
             RadioView(RadioAdapter &radio, EngineStatus &status): radio_(radio), status_(status) {}
-            // The coordinator owns the native radio lifecycle; never start twice.
-            void begin() override {}
+            void begin() override {} // lifecycle belongs to owner
             int recvRaw(uint8_t *bytes, int size) override;
             uint32_t getEstAirtimeFor(int len) override { return radio_.getEstAirtimeFor(len); }
             float packetScore(float snr, int len) override { return radio_.packetScore(snr, len); }
-            bool startSendRaw(const uint8_t *, int) override { ++status_.blocked_tx; return false; }
-            bool isSendComplete() override { return false; }
-            void onSendFinished() override {} // no TX is started through this view
+            bool startSendRaw(const uint8_t *bytes, int size) override;
+            bool isSendComplete() override { return radio_.isSendComplete(); }
+            void onSendFinished() override { radio_.onSendFinished(); }
             void loop() override { radio_.loop(); }
             void setCADEnabled(bool enabled) override { radio_.setCADEnabled(enabled); }
             bool isInRecvMode() const override { return radio_.isInRecvMode(); }
@@ -60,17 +71,26 @@ namespace meshcore::engine {
         class Chat final : public BaseChatMesh {
         public:
             Chat(mesh::Radio &radio, mesh::MillisecondClock &ms, mesh::RNG &rng,
-                mesh::RTCClock &clock, PacketPool &pool, SimpleMeshTables &tables,
-                storage::Store &store, EngineStatus &status)
-                : BaseChatMesh(radio, ms, rng, clock, pool, tables), store_(store), status_(status) {}
+                mesh::RTCClock &clock, PacketPool &pool, SimpleMeshTables &tables, NativeEngine &owner)
+                : BaseChatMesh(radio, ms, rng, clock, pool, tables), owner_(owner) {}
         protected:
             mesh::DispatcherAction onRecvPacket(mesh::Packet *packet) override;
-            // Passive validation has no forwarding/ACK timing requirements.
+            void onAdvertRecv(mesh::Packet *,const mesh::Identity &,uint32_t,const uint8_t *,size_t) override;
+            // Process adverts immediately: retain associated RX signal metrics;
+            // no forwarding or delayed message/ACK processing in this stage.
             int calcRxDelay(float, uint32_t) const override { return 0; }
-            bool getCADEnabled() const override { return store_.settings().cad_enabled; }
+            float getAirtimeBudgetFactor() const override;
+            bool getCADEnabled() const override { return owner_.store_.settings().cad_enabled; }
             bool allowPacketForward(const mesh::Packet *) override { return false; }
-            bool isAutoAddEnabled() const override { return false; }
-            void onDiscoveredContact(ContactInfo &, bool, uint8_t, const uint8_t *) override {}
+            bool isAutoAddEnabled() const override { return !(owner_.store_.settings().manual_add_contacts&1); }
+            bool shouldAutoAddContactType(uint8_t type) const override;
+            bool shouldOverwriteWhenFull() const override {return owner_.store_.settings().autoadd_config&1;}
+            uint8_t getAutoAddMaxHops() const override {return owner_.store_.settings().autoadd_max_hops;}
+            void onContactOverwrite(const uint8_t *key) override;
+            void onContactsFull() override;
+            void onDiscoveredContact(ContactInfo &, bool, uint8_t, const uint8_t *) override;
+            void logTx(mesh::Packet *,int) override;
+            void logTxFail(mesh::Packet *,int) override;
             ContactInfo *processAck(const uint8_t *) override { return nullptr; }
             void onContactPathUpdated(const ContactInfo &) override {}
             void onMessageRecv(const ContactInfo &, mesh::Packet *, uint32_t, const char *) override {}
@@ -84,8 +104,7 @@ namespace meshcore::engine {
             uint8_t onContactRequest(const ContactInfo &, uint32_t, const uint8_t *, uint8_t, uint8_t *) override { return 0; }
             void onContactResponse(const ContactInfo &, const uint8_t *, uint8_t) override {}
         private:
-            storage::Store &store_;
-            EngineStatus &status_;
+            NativeEngine &owner_;
         };
         RadioAdapter &radio_;
         RandomAdapter &rng_;
@@ -96,12 +115,18 @@ namespace meshcore::engine {
         Clock clock_{};
         PacketPool pool_{};
         SimpleMeshTables tables_{};
+        AdvertCache paths_{};
+        static constexpr size_t discovery_capacity=32;
+        DiscoveryEvent discoveries_[discovery_capacity]{};
+        size_t discovery_head_=0,discovery_size_=0;
         alignas(Chat) unsigned char chat_memory_[sizeof(Chat)]{};
         Chat *chat_ = nullptr;
-        bool attempted_ = false;
-        uint32_t contact_revision_ = 0, channel_revision_ = 0;
+        const mesh::LocalIdentity *identity_=nullptr;
+        SnapshotLock lock_=nullptr,publish_unlock_=nullptr;
+        uint32_t last_advert_time_=0;
         int64_t next_service_us_ = -1;
         void destroy_chat();
-        esp_err_t project_dataset(const mesh::LocalIdentity &identity);
+        void push_discovery(const DiscoveryEvent &event);
+        void record_discovery(ContactInfo &contact,bool is_new,uint8_t path_len,const uint8_t *path);
     };
 }
