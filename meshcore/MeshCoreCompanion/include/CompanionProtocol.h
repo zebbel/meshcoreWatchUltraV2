@@ -3,6 +3,7 @@
 #include "CompanionStatus.h"
 #include "MeshCoreStorage.h"
 #include "MeshCoreDiscovery.h"
+#include "MeshCoreMessage.h"
 #include "BleTransportAdapter.h"
 
 namespace meshcore {
@@ -21,6 +22,9 @@ namespace meshcore {
         bool (*advert_path)(const uint8_t *,AdvertPath &) = nullptr;
         bool (*pop_discovery)(DiscoveryEvent &) = nullptr;
         void (*discard_discovery)() = nullptr;
+        esp_err_t (*send_private)(const uint8_t *,uint32_t,uint8_t,const char *,size_t,uint32_t,MessageSendResult &) = nullptr;
+        esp_err_t (*send_channel)(size_t,uint32_t,const char *,size_t,uint32_t) = nullptr;
+        bool (*pop_confirmation)(MessageConfirmation &) = nullptr;
     };
     class CompanionProtocol {
     public:
@@ -50,6 +54,7 @@ namespace meshcore {
         void next_contact(CompanionHost &host);
         void contact_frame(const ContactRecord &contact);
         bool discovery_frame(CompanionHost &host);
+        bool confirmation_frame(CompanionHost &host);
         void code(uint8_t value);
         void error(uint8_t value);
         void result(esp_err_t value);

@@ -2,7 +2,7 @@
 #include "MeshCoreData.h"
 
 namespace meshcore {
-    enum class DiscoveryKind : uint8_t { stored=0x80, discovered=0x8a, removed=0x8f, full=0x90 };
+    enum class DiscoveryKind : uint8_t { stored=0x80, path_updated=0x81, discovered=0x8a, removed=0x8f, full=0x90 };
     struct DiscoveryEvent {
         DiscoveryKind kind=DiscoveryKind::stored;
         ContactRecord contact{};

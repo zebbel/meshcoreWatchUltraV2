@@ -98,6 +98,16 @@ namespace meshcore {
         else {meshcore_port::crypto::wipe(&output_,sizeof(output_));++status_.responses_failed;}
         return true;
     }
+    bool CompanionProtocol::confirmation_frame(CompanionHost &host){
+        if(!host.pop_confirmation)return false;
+        MessageConfirmation c{};if(!host.pop_confirmation(c))return false;
+        // Never leak a confirmation for a previous authenticated session.
+        if(c.session!=session_)return true;
+        code(0x82);put32(output_.data+1,c.ack);put32(output_.data+5,c.trip_ms);output_.length=9;
+        if(output_.length+3<=status_.mtu)push_output_=true;
+        else{meshcore_port::crypto::wipe(&output_,sizeof(output_));++status_.responses_failed;}
+        return true;
+    }
     void CompanionProtocol::next_contact(CompanionHost &host){
         if(host.store.status().contact_revision!=contact_revision_){contacts_active_=false;error(bad_state);return;}
         ContactRecord c{};
@@ -131,8 +141,22 @@ namespace meshcore {
                 if(n<2){error(illegal_arg);break;}
                 code(13);o[1]=protocol_version;o[2]=uint8_t(storage_config::max_contacts/2);o[3]=uint8_t(storage_config::max_channels);
                 put32(o+4,0); // fixed PIN not owned by MeshCore
-                fixed_text(o+8,12,__DATE__);fixed_text(o+20,40,"LilyGO T-Watch Ultra");fixed_text(o+60,20,"native-v2/4.6.2");
+                fixed_text(o+8,12,__DATE__);fixed_text(o+20,40,"LilyGO T-Watch Ultra");fixed_text(o+60,20,"native-v2/4.6.3");
                 output_.length=80;break;
+            case 2: { // SEND_TXT_MSG: type, retry, timestamp, 6-byte prefix, text
+                if(n<14){error(illegal_arg);break;}
+                if(p[1]!=0 || !h.send_private){error(unsupported);break;}
+                MessageSendResult sent{};
+                const auto e=h.send_private(p+7,get32(p+3),p[2],reinterpret_cast<const char *>(p+13),n-13,session_,sent);
+                if(e!=ESP_OK){result(e);break;}
+                code(6);o[1]=sent.flood?1:0;put32(o+2,sent.expected_ack);put32(o+6,sent.timeout_ms);output_.length=10;
+                break;
+            }
+            case 3: { // SEND_CHANNEL_TXT_MSG: type, channel slot, timestamp, text
+                if(n<8){error(illegal_arg);break;}
+                if(p[1]!=0 || !h.send_channel){error(unsupported);break;}
+                result(h.send_channel(p[2],get32(p+3),reinterpret_cast<const char *>(p+7),n-7,session_));break;
+            }
             case 4: // GET_CONTACTS (optional since)
                 if(n!=1&&n!=5){error(illegal_arg);break;}
                 contact_index_=0;contact_count_=h.store.status().contact_count;contact_revision_=h.store.status().contact_revision;
@@ -319,7 +343,7 @@ namespace meshcore {
                 const auto s=h.store.status();code(12);o[1]=uint8_t(mv);o[2]=uint8_t(mv>>8);
                 put32(o+3,s.storage_space_valid?s.storage_used_kib:0);put32(o+7,s.storage_space_valid?s.storage_total_kib:0);output_.length=11;break;
             }
-            case 10: // No offline message queue yet
+            case 10: // Inbox retrieval deliberately deferred to 4.6.5
                 if(n!=1)error(illegal_arg);else code(10);break;
             case 19: case 23: case 24: case 37: case 51: code(15);break; // reboot, identity import/export, PIN, factory reset
             default:error(unsupported);break;
@@ -389,7 +413,7 @@ namespace meshcore {
             else{
                 if(transport_.receive(session_,input_)){
                     ++status_.frames_received;handle(host,now);meshcore_port::crypto::wipe(&input_,sizeof(input_));
-                }else if(!discovery_frame(host))return false;
+                }else if(!confirmation_frame(host) && !discovery_frame(host))return false;
             }
             queue_output(now);
         }

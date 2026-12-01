@@ -5,6 +5,8 @@
 #include "MeshCoreApp.h"
 #include "PacketPool.h"
 #include "AdvertCache.h"
+#include "MessageDelivery.h"
+#include "MessageValidation.h"
 #include <helpers/BaseChatMesh.h>
 #include <helpers/SimpleMeshTables.h>
 #include "services.h"
@@ -285,6 +287,162 @@ namespace {
         return result;
     }
     AdvertResult advert_result{};
+    // Two independent upstream engines with genuine crypto. Their fake radios
+    // only inject serialized packets; no production radio, Store or NVS writes.
+    constexpr unsigned message_check_count=15;
+    class MessageFixtureChat final : public BaseChatMesh {
+    public:
+        MessageFixtureChat(AdvertFixtureRadio &radio,AdvertFixtureMillis &ms,AdvertFixtureRng &rng,
+            AdvertFixtureUtc &utc,engine::PacketPool &pool,SimpleMeshTables &tables,engine::MessageInbox &inbox,engine::MessageTracker &tracker)
+            :BaseChatMesh(radio,ms,rng,utc,pool,tables),ms_(ms),pool_(pool),inbox_(inbox),tracker_(tracker){}
+        uint64_t last_id=0;
+        unsigned path_updates=0;
+        bool add_peer(const mesh::LocalIdentity &id){
+            ContactInfo c{};std::memcpy(c.id.pub_key,id.pub_key,32);std::strcpy(c.name,"Fixture peer");
+            c.type=ADV_TYPE_CHAT;c.out_path_len=0;return addContact(c);
+        }
+        bool queue_private(const uint8_t key[32],uint32_t ts,uint8_t attempt,const char *text,MessageSendResult &out){
+            auto *c=lookupContactByPubKey(key,32);if(!c || !tracker_.can_queue(true))return false;
+            const int before=pool_.getOutboundTotal();uint32_t token=0,timeout=0;
+            const int rc=sendMessage(*c,ts,attempt,text,token,timeout);
+            if(rc==MSG_SEND_FAILED || pool_.getOutboundTotal()!=before+1)return false;
+            auto *p=pool_.getOutboundByIdx(before);if(!p)return false;
+            MessageRecord r{};r.outgoing=true;r.sender_timestamp=ts;r.companion_synced=true;
+            std::memcpy(r.conversation,key,32);std::strcpy(r.text,text);
+            bool inserted=false;auto &record=inbox_.retain(r,inserted);
+            if(!tracker_.queued(record,p,true,token,timeout,1,int64_t(ms_.now)*1000)){pool_.free(pool_.removeOutboundByIdx(before));return false;}
+            out={rc==MSG_SEND_SENT_FLOOD,token,timeout,record.id};return true;
+        }
+    protected:
+        mesh::DispatcherAction onRecvPacket(mesh::Packet *p) override {
+            switch(p->getPayloadType()){
+                case PAYLOAD_TYPE_TXT_MSG:case PAYLOAD_TYPE_GRP_TXT:case PAYLOAD_TYPE_PATH:case PAYLOAD_TYPE_ACK:case PAYLOAD_TYPE_MULTIPART:
+                    return mesh::Mesh::onRecvPacket(p);
+                default:return ACTION_RELEASE;
+            }
+        }
+        int calcRxDelay(float,uint32_t) const override {return 0;}
+        bool allowPacketForward(const mesh::Packet *) override {return false;}
+        void onDiscoveredContact(ContactInfo &,bool,uint8_t,const uint8_t *) override {}
+        void onPeerDataRecv(mesh::Packet *p,uint8_t type,int sender,const uint8_t *secret,uint8_t *data,size_t len) override {
+            if(type!=PAYLOAD_TYPE_TXT_MSG || len<=5 || len>MAX_PACKET_PAYLOAD)return;
+            const size_t prefix=(data[4]>>2)==TXT_TYPE_PLAIN?5:(data[4]>>2)==TXT_TYPE_SIGNED_PLAIN?9:0;
+            if(!prefix || !engine::valid_message_text(data,len,prefix))return;
+            uint8_t checked[MAX_PACKET_PAYLOAD+2]{};std::memcpy(checked,data,len);
+            BaseChatMesh::onPeerDataRecv(p,type,sender,secret,checked,len);
+            meshcore_port::crypto::wipe(checked,sizeof(checked));
+        }
+        ContactInfo *processAck(const uint8_t *data) override {
+            uint32_t token=0;std::memcpy(&token,data,4);uint8_t key[32]{};
+            return tracker_.acknowledge(token,nullptr,int64_t(ms_.now)*1000,inbox_,key)?lookupContactByPubKey(key,32):nullptr;
+        }
+        void onContactPathUpdated(const ContactInfo &) override {++path_updates;}
+        void receive_private(const ContactInfo &c,uint32_t stamp,const char *text,const uint8_t *prefix){
+            MessageRecord r{};r.kind=prefix?MessageKind::signed_direct:MessageKind::direct;
+            std::memcpy(r.conversation,c.id.pub_key,32);if(prefix)std::memcpy(r.signed_sender_prefix,prefix,4);
+            std::strcpy(r.text,text);r.sender_timestamp=stamp;bool inserted=false;last_id=inbox_.retain(r,inserted).id;
+        }
+        void onMessageRecv(const ContactInfo &c,mesh::Packet *,uint32_t stamp,const char *text) override {receive_private(c,stamp,text,nullptr);}
+        void onSignedMessageRecv(const ContactInfo &c,mesh::Packet *,uint32_t stamp,const uint8_t *prefix,const char *text) override {receive_private(c,stamp,text,prefix);}
+        void onCommandDataRecv(const ContactInfo &,mesh::Packet *,uint32_t,const char *) override {}
+        void onCLICommandRecv(const ContactInfo &,mesh::Packet *,uint32_t,const char *,char *reply) override {if(reply)*reply=0;}
+        uint32_t calcFloodTimeoutMillisFor(uint32_t ms) const override {return 500+16*ms;}
+        uint32_t calcDirectTimeoutMillisFor(uint32_t ms,uint8_t path) const override {return 500+(6*ms+250)*((path&63)+1);}
+        void onSendTimeout() override {}
+        void onChannelMessageRecv(const mesh::GroupChannel &,mesh::Packet *,uint32_t stamp,const char *text) override {
+            if(std::strlen(text)>message_text_max)return;
+            MessageRecord r{};r.kind=MessageKind::channel;r.conversation[0]=1;r.sender_timestamp=stamp;std::strcpy(r.text,text);
+            bool inserted=false;last_id=inbox_.retain(r,inserted).id;
+        }
+        uint8_t onContactRequest(const ContactInfo &,uint32_t,const uint8_t *,uint8_t,uint8_t *) override {return 0;}
+        void onContactResponse(const ContactInfo &,const uint8_t *,uint8_t) override {}
+    private:
+        AdvertFixtureMillis &ms_;
+        engine::PacketPool &pool_;
+        engine::MessageInbox &inbox_;
+        engine::MessageTracker &tracker_;
+    };
+    struct MessageFixture {
+        AdvertFixtureRadio radio{};
+        AdvertFixtureMillis ms{};
+        AdvertFixtureUtc utc{};
+        AdvertFixtureRng rng{0x42};
+        engine::PacketPool pool{};
+        SimpleMeshTables tables{};
+        engine::MessageInbox inbox{};
+        engine::MessageTracker tracker{};
+        MessageFixtureChat chat{radio,ms,rng,utc,pool,tables,inbox,tracker};
+        bool transfer(MessageFixture &receiver,bool corrupt=false){
+            auto *p=pool.removeOutboundByIdx(0);if(!p)return false;
+            ms.now+=100;tracker.terminal(p,true,int64_t(ms.now)*1000,inbox);
+            if(corrupt && p->payload_len>2)p->payload[2]^=1;
+            const bool ok=receiver.radio.inject(*p);pool.free(p);
+            receiver.ms.now=ms.now;if(ok)receiver.chat.loop();
+            return ok && !receiver.radio.pending();
+        }
+    };
+    AdvertResult verify_messages(){
+        AdvertResult result{};constexpr char message_tag[]="MESSAGE_TEST";
+        auto expect=[&](bool ok,const char *label){
+            if(ok){++result.passed;ESP_LOGI(message_tag,"PASS: %s",label);}
+            else{++result.failed;ESP_LOGE(message_tag,"FAIL: %s",label);}
+        };
+        void *am=heap_caps_malloc(sizeof(MessageFixture),MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT);
+        void *bm=heap_caps_malloc(sizeof(MessageFixture),MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT);
+        expect(am && bm,"two isolated native protocol engines, inboxes and trackers in PSRAM");
+        if(!am || !bm){if(am)heap_caps_free(am);if(bm)heap_caps_free(bm);return result;}
+        auto *a=new(am) MessageFixture{};auto *b=new(bm) MessageFixture{};
+        AdvertFixtureRng ar(0x35),br(0x95);mesh::LocalIdentity ai(&ar),bi(&br);
+        a->chat.self_id=ai;b->chat.self_id=bi;a->chat.begin();b->chat.begin();
+        expect(a->chat.add_peer(bi) && b->chat.add_peer(ai),"mutual isolated contacts with real upstream identities");
+        MessageSendResult first{},retry{},bad{},flood{};MessageConfirmation confirmation{};
+        const bool direct=a->chat.queue_private(bi.pub_key,1001,0,"Direct test",first) && !first.flood && a->transfer(*b);
+        const auto *received=b->inbox.find(b->chat.last_id);
+        expect(direct && received && !std::strcmp(received->text,"Direct test") && b->inbox.size()==1 && b->pool.getOutboundTotal()==1,
+            "encrypted zero-hop private text retained before upstream ACK");
+        expect(b->transfer(*a) && a->inbox.find(first.message_id) && a->inbox.find(first.message_id)->delivery==MessageDelivery::acknowledged &&
+            a->tracker.pop_confirmation(confirmation) && confirmation.ack==first.expected_ack,"matching ACK confirms the stable outgoing record");
+        const auto received_id=b->chat.last_id;
+        expect(a->chat.queue_private(bi.pub_key,1001,1,"Direct test",retry) && retry.message_id==first.message_id && a->transfer(*b) &&
+            b->chat.last_id==received_id && b->inbox.size()==1 && b->pool.getOutboundTotal()==1,"retry deduplicated but new upstream ACK generated");
+        expect(b->transfer(*a) && a->tracker.pop_confirmation(confirmation) && confirmation.ack==retry.expected_ack,"retry ACK token remains independently matchable");
+        expect(a->chat.queue_private(bi.pub_key,1002,0,"Damaged MAC",bad) && a->transfer(*b,true) && b->inbox.size()==1 && b->pool.getOutboundTotal()==0,
+            "corrupted encrypted packet cannot create message or ACK");
+        auto *ap=a->chat.lookupContactByPubKey(bi.pub_key,32);auto *bp=b->chat.lookupContactByPubKey(ai.pub_key,32);
+        if(ap)ap->out_path_len=0xff;
+        if(bp)bp->out_path_len=0xff;
+        expect(ap && bp && a->chat.queue_private(bi.pub_key,1003,0,"Flood test",flood) && flood.flood && a->transfer(*b) && b->pool.getOutboundTotal()==1 &&
+            b->pool.getOutboundByIdx(0)->getPayloadType()==PAYLOAD_TYPE_PATH,"flood message produces upstream encrypted path return with ACK");
+        expect(b->transfer(*a) && ap && ap->out_path_len==0 && a->chat.path_updates>0 && a->inbox.find(flood.message_id) &&
+            a->inbox.find(flood.message_id)->delivery==MessageDelivery::acknowledged && a->tracker.pop_confirmation(confirmation) && confirmation.ack==flood.expected_ack,
+            "authenticated returned path learned and embedded ACK matched");
+        expect(a->pool.getOutboundTotal()==1 && a->transfer(*b) && bp && bp->out_path_len==0 && b->chat.path_updates>0,"reciprocal direct path learned");
+        ChannelDetails channel{};std::strcpy(channel.name,"Fixture group");for(size_t i=0;i<16;++i)channel.channel.secret[i]=uint8_t(i+1);
+        const bool channels=a->chat.setChannel(0,channel) && b->chat.setChannel(0,channel) && a->chat.getChannel(0,channel);
+        expect(channels && a->chat.sendGroupMessage(1004,channel.channel,"Fixture A","Group text",10) && a->transfer(*b) &&
+            b->inbox.find(b->chat.last_id) && !std::strcmp(b->inbox.find(b->chat.last_id)->text,"Fixture A: Group text") && b->pool.getOutboundTotal()==0,
+            "genuine encrypted channel text retained without ACK");
+        const auto inbox_before=b->inbox.size();ChannelDetails other=channel;other.channel.secret[0]^=1;
+        expect(b->chat.setChannel(0,other) && a->chat.sendGroupMessage(1005,channel.channel,"Fixture A","Wrong key",9) && a->transfer(*b) &&
+            b->inbox.size()==inbox_before,"unconfigured channel key cannot deliver group text");
+        const uint8_t malformed[]={0x82,0,0};const uint8_t valid[]={0,0};
+        expect(!engine::valid_encrypted_path_data(malformed,sizeof(malformed),PAYLOAD_TYPE_ACK) && engine::valid_encrypted_path_data(valid,sizeof(valid),PAYLOAD_TYPE_ACK),
+            "malformed decrypted path length rejected before upstream parser");
+        MessageRecord filler{};filler.conversation[0]=0xfa;std::strcpy(filler.text,"Capacity fixture");bool inserted=false;
+        for(size_t i=0;i<engine::MessageInbox::capacity;++i){filler.sender_timestamp=uint32_t(i+4000);b->inbox.retain(filler,inserted);}
+        expect(b->inbox.size()==engine::MessageInbox::capacity && b->inbox.find(received_id)==nullptr && b->inbox.unsynced_evictions()>0,
+            "full 1000-message inbox evicts oldest even if unsynchronized");
+        a->tracker.expire(int64_t(a->ms.now+1000000)*1000,a->inbox);
+        expect(a->inbox.find(bad.message_id) && a->inbox.find(bad.message_id)->delivery==MessageDelivery::timed_out &&
+            a->pool.getFreeCount()==32 && b->pool.getFreeCount()==32 && a->pool.invalid_operations()==0 && b->pool.invalid_operations()==0 &&
+            a->radio.unexpected_tx==0 && b->radio.unexpected_tx==0,"timeout recorded; every packet released without real RF transmission");
+        meshcore_port::crypto::wipe(&channel,sizeof(channel));meshcore_port::crypto::wipe(&other,sizeof(other));
+        meshcore_port::crypto::wipe(&ai,sizeof(ai));meshcore_port::crypto::wipe(&bi,sizeof(bi));
+        a->~MessageFixture();b->~MessageFixture();meshcore_port::crypto::wipe(am,sizeof(MessageFixture));meshcore_port::crypto::wipe(bm,sizeof(MessageFixture));
+        heap_caps_free(am);heap_caps_free(bm);return result;
+    }
+    AdvertResult message_result{};
+
     void verify_engine_pool(){
         // Independent, verification-only pool; never touch the live owner's pool.
         using Pool = meshcore::engine::PacketPool;
@@ -370,6 +528,8 @@ namespace {
         if(identity_result.matches && identity_result.signature && identity_result.shared_secret){
             advert_result=verify_signed_adverts();
             ESP_LOGI("ADVERT_TEST","FINISHED passed=%u failed=%u (isolated; no RF or SD access)",advert_result.passed,advert_result.failed);
+            message_result=verify_messages();
+            ESP_LOGI("MESSAGE_TEST","FINISHED passed=%u failed=%u (isolated; no RF or SD access)",message_result.passed,message_result.failed);
         }
         ESP_LOGI(tag,"Identity fixture stack free=%lu bytes (allocated=%lu bytes)",
             static_cast<unsigned long>(uxTaskGetStackHighWaterMark(nullptr)),
@@ -447,6 +607,8 @@ namespace {
             if(!identity_result.matches || !identity_result.signature || !identity_result.shared_secret){ finish(); return; }
             check(advert_result.failed==0 && advert_result.passed==advert_check_count,"isolated signed-advertisement verification (see ADVERT_TEST)");
             if(advert_result.failed || advert_result.passed!=advert_check_count){finish();return;}
+            check(message_result.failed==0 && message_result.passed==message_check_count,"isolated encrypted messaging verification (see MESSAGE_TEST)");
+            if(message_result.failed || message_result.passed!=message_check_count){finish();return;}
             std::memcpy(contact.public_key,identity_result.peer_public_key,32);
             const auto state=get_status();
             const auto s=get_storage_status();
@@ -460,12 +622,12 @@ namespace {
                 finish(); return;
             }
             check(is_ready(),"dataset ready after automatic startup attempts");
-            check(state.engine.initialized && state.engine.advertisements_ready && state.engine.last_error==ESP_OK && !state.engine.messaging_ready,
-                "native BaseChatMesh advertisement engine initialized");
+            check(state.engine.initialized && state.engine.advertisements_ready && state.engine.last_error==ESP_OK && state.engine.messaging_ready && state.engine.inbox_capacity==1000,
+                "native BaseChatMesh advertisement and messaging engine initialized");
             check(state.engine.contact_count==s.contact_count && state.engine.channel_count==s.channel_count,
                 "native authoritative contact/channel counts match storage");
-            check(state.engine.psram_bytes>0 && state.engine.pool_capacity==32 && state.engine.pool_free==32 &&
-                state.engine.pool_invalid_operations==0 && state.engine.blocked_tx==0,"native engine and idle packet pool status");
+            check(state.engine.psram_bytes>0 && state.engine.pool_capacity==32 && state.engine.pool_free<=state.engine.pool_capacity &&
+                state.engine.pool_invalid_operations==0 && state.engine.blocked_tx==0,"native engine and live packet pool invariants");
             verify_engine_pool();
             verify_advert_cache();
             check(get_radio_status().state==RadioState::receiving,"automatic continuous RX startup");
@@ -545,7 +707,7 @@ namespace {
         static int64_t next_engine_summary=0;
         static uint32_t previous_tx=UINT32_MAX,previous_rejected=UINT32_MAX,previous_drops=UINT32_MAX;
         const auto e=get_status().engine;
-        const uint32_t tx_change=e.adverts_queued+e.adverts_sent+e.adverts_failed;
+        const uint32_t tx_change=e.adverts_queued+e.adverts_sent+e.adverts_failed+e.messages_queued+e.messages_sent+e.messages_failed+e.acks_matched+e.ack_timeouts;
         if(now>=next_engine_summary && (e.valid_rx!=previous_engine_rx || e.malformed_rx!=previous_engine_invalid || e.dataset_revision!=previous_engine_revision ||
             tx_change!=previous_tx || e.adverts_rejected!=previous_rejected || e.discovery_dropped!=previous_drops)){
             ESP_LOGI("ENGINE_TEST","initialized=%u adverts=%u messaging=%u rev=%lu contacts=%u channels=%u valid=%lu duplicate=%lu malformed=%lu pool_free=%u high=%u exhausted=%lu invalid=%lu blocked_tx=%lu",
@@ -554,6 +716,11 @@ namespace {
                 static_cast<unsigned long>(e.pool_exhaustions),static_cast<unsigned long>(e.pool_invalid_operations),static_cast<unsigned long>(e.blocked_tx));
             ESP_LOGI("ENGINE_TEST","advert_rx=%lu rejected=%lu queued=%lu sent=%lu failed=%lu paths=%u discovery_dropped=%lu",
                 static_cast<unsigned long>(e.adverts_accepted),static_cast<unsigned long>(e.adverts_rejected),static_cast<unsigned long>(e.adverts_queued),static_cast<unsigned long>(e.adverts_sent),static_cast<unsigned long>(e.adverts_failed),unsigned(e.advert_paths),static_cast<unsigned long>(e.discovery_dropped));
+            ESP_LOGI("ENGINE_TEST","message_rx=%lu msg_dup=%lu rejected=%lu queued=%lu sent=%lu failed=%lu acked=%lu timeout=%lu inbox=%u/%u evicted=%lu unsynced_evicted=%lu confirmation_dropped=%lu",
+                static_cast<unsigned long>(e.messages_received),static_cast<unsigned long>(e.message_duplicates),static_cast<unsigned long>(e.messages_rejected),
+                static_cast<unsigned long>(e.messages_queued),static_cast<unsigned long>(e.messages_sent),static_cast<unsigned long>(e.messages_failed),
+                static_cast<unsigned long>(e.acks_matched),static_cast<unsigned long>(e.ack_timeouts),unsigned(e.inbox_count),unsigned(e.inbox_capacity),
+                static_cast<unsigned long>(e.inbox_evictions),static_cast<unsigned long>(e.inbox_unsynced_evictions),static_cast<unsigned long>(e.confirmation_dropped));
             previous_engine_rx=e.valid_rx;previous_engine_invalid=e.malformed_rx;previous_engine_revision=e.dataset_revision;
             previous_tx=tx_change;previous_rejected=e.adverts_rejected;previous_drops=e.discovery_dropped;next_engine_summary=now+1000000;
         }

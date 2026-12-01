@@ -137,8 +137,8 @@ namespace meshcore {
             const auto copy=runtime->engine.status();
             take_state();status.engine=copy;give_state();
         }
-        // Called only inside the signed-advert callback, after cryptographic
-        // verification and before/after upstream mutation. No radio/SD I/O.
+        // Called around owner-only native contact/secret-cache mutations.
+        // Bounded memory/crypto work only; no radio/SD I/O.
         void publish_dataset_unlock(){copy_storage_status_locked();give_state();}
         esp_err_t owner_advert(bool flood){
             const auto &s=runtime->store.settings();
@@ -154,6 +154,13 @@ namespace meshcore {
         bool owner_advert_path(const uint8_t *key,AdvertPath &out){return runtime->engine.advert_path(key,out);}
         bool owner_pop_discovery(DiscoveryEvent &out){return runtime->engine.pop_discovery(out);}
         void owner_discard_discovery(){runtime->engine.discard_discovery();}
+        esp_err_t owner_send_private(const uint8_t *prefix,uint32_t ts,uint8_t attempt,const char *text,size_t len,uint32_t session,MessageSendResult &out){
+            return runtime->engine.send_private(prefix,ts,attempt,text,len,session,out);
+        }
+        esp_err_t owner_send_channel(size_t index,uint32_t ts,const char *text,size_t len,uint32_t session){
+            return runtime->engine.send_channel(index,ts,text,len,session);
+        }
+        bool owner_pop_confirmation(MessageConfirmation &out){return runtime->engine.pop_confirmation(out);}
         void publish_storage_status(){
             take_state();
             copy_storage_status_locked();
@@ -331,7 +338,7 @@ namespace meshcore {
             ESP_LOGI(tag,"Task ready (identity valid, SD loaded=%u; LoRa=%u BLE=%u)",unsigned(runtime->store.status().loaded),
                 unsigned(runtime->radio.status().available),unsigned(runtime->companion.status().active));
             scheduler::wake();
-            CompanionHost host{runtime->store,identity_snapshot,platform,owner_settings,owner_upsert,owner_delete,owner_channel,owner_delete_channel,owner_scope,owner_radio_status,owner_advert,owner_advert_path,owner_pop_discovery,owner_discard_discovery};
+            CompanionHost host{runtime->store,identity_snapshot,platform,owner_settings,owner_upsert,owner_delete,owner_channel,owner_delete_channel,owner_scope,owner_radio_status,owner_advert,owner_advert_path,owner_pop_discovery,owner_discard_discovery,owner_send_private,owner_send_channel,owner_pop_confirmation};
 
             for(;;){
                 for(size_t i = 0; i < command_budget; ++i){
@@ -365,7 +372,7 @@ namespace meshcore {
                 // Storage deadlines are absolute; no clean-data polling.
                 const auto now=scheduler::now_us();
                 auto sd_deadline=runtime->store.deadline_us();
-                if(sd_deadline>=0 && now>=sd_deadline && !runtime->radio.irq_pending() && runtime->radio.deadline_us()<0 && !runtime->engine.busy()){
+                if(sd_deadline>=0 && now>=sd_deadline && !runtime->radio.irq_pending() && runtime->radio.deadline_us()<0 && runtime->engine.storage_safe()){
                     runtime->store.service(now);
                     publish_storage_status();
                     scheduler::wake();
@@ -374,9 +381,10 @@ namespace meshcore {
                 const auto tx_deadline = runtime->radio.deadline_us();
                 // Driver deadline can already be elapsed while Dispatcher settles TX.
                 int64_t deadline = tx_deadline >= 0 && tx_deadline>scheduler::now_us() ? tx_deadline : no_deadline;
-                // A due storage write during TX waits on TX IRQ/driver deadline,
-                // not a one-tick spin. Future writes are considered normally.
-                if(sd_deadline>=0 && !((tx_deadline>=0 || runtime->engine.busy()) && sd_deadline<=scheduler::now_us())) deadline=std::min(deadline,sd_deadline);
+                // Defer a due SD write while Dispatcher owns packets or a private
+                // ACK window is open. The RF/engine deadlines and IRQ wake the owner.
+                // Do not turn a deferred write into an already-due polling loop.
+                if(sd_deadline>=0 && !((tx_deadline>=0 || !runtime->engine.storage_safe()) && sd_deadline<=scheduler::now_us())) deadline=std::min(deadline,sd_deadline);
                 const auto companion_deadline=runtime->companion.deadline_us();
                 if(companion_deadline>=0)deadline=std::min(deadline,companion_deadline);
                 const auto engine_deadline=runtime->engine.deadline_us();

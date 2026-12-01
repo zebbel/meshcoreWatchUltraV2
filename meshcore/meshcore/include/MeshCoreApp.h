@@ -19,7 +19,7 @@ namespace meshcore {
         bool ready_event_queued = false;
         bool runtime_ready = false; // identity, SD dataset, startup attempts complete
         size_t runtime_psram_bytes = 0;
-        EngineStatus engine{}; // live advertisements, not messaging readiness
+        EngineStatus engine{}; // advertisements and live messaging status
         uint32_t advert_operation_revision=0;
         esp_err_t advert_operation_result=ESP_OK;
     };

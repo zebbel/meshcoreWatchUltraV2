@@ -2,6 +2,7 @@
 #include "EngineStatus.h"
 #include "PacketPool.h"
 #include "AdvertCache.h"
+#include "MessageDelivery.h"
 #include "RadioAdapter.h"
 #include "RandomAdapter.h"
 #include "MeshCoreStorage.h"
@@ -22,8 +23,12 @@ namespace meshcore::engine {
         void activate();
         void service(int64_t now_us);
         esp_err_t advertise(bool flood, bool position_valid, int32_t lat, int32_t lon);
+        esp_err_t send_private(const uint8_t prefix[6],uint32_t timestamp,uint8_t attempt,const char *text,size_t len,uint32_t session,MessageSendResult &out);
+        esp_err_t send_channel(size_t index,uint32_t timestamp,const char *text,size_t len,uint32_t session);
+        bool pop_confirmation(MessageConfirmation &out){return tracker_.pop_confirmation(out);}
         bool busy() const {return pool_.getFreeCount()!=static_cast<int>(PacketPool::capacity);}
         int64_t deadline_us() const { return next_service_us_; }
+        bool storage_safe() const {return !busy() && tracker_.deadline()<0;}
         EngineStatus status() const;
         bool initialized() const { return status_.initialized; }
         bool advert_path(const uint8_t key[32],AdvertPath &out) const {return paths_.get(key,out);}
@@ -76,8 +81,7 @@ namespace meshcore::engine {
         protected:
             mesh::DispatcherAction onRecvPacket(mesh::Packet *packet) override;
             void onAdvertRecv(mesh::Packet *,const mesh::Identity &,uint32_t,const uint8_t *,size_t) override;
-            // Process adverts immediately: retain associated RX signal metrics;
-            // no forwarding or delayed message/ACK processing in this stage.
+            // Immediate RX keeps the signal metrics associated with the packet.
             int calcRxDelay(float, uint32_t) const override { return 0; }
             float getAirtimeBudgetFactor() const override;
             bool getCADEnabled() const override { return owner_.store_.settings().cad_enabled; }
@@ -91,20 +95,37 @@ namespace meshcore::engine {
             void onDiscoveredContact(ContactInfo &, bool, uint8_t, const uint8_t *) override;
             void logTx(mesh::Packet *,int) override;
             void logTxFail(mesh::Packet *,int) override;
-            ContactInfo *processAck(const uint8_t *) override { return nullptr; }
-            void onContactPathUpdated(const ContactInfo &) override {}
-            void onMessageRecv(const ContactInfo &, mesh::Packet *, uint32_t, const char *) override {}
+            int searchPeersByHash(const uint8_t *) override;
+            void getPeerSharedSecret(uint8_t *,int) override;
+            void onPeerDataRecv(mesh::Packet *,uint8_t,int,const uint8_t *,uint8_t *,size_t) override;
+            void onGroupDataRecv(mesh::Packet *,uint8_t,const mesh::GroupChannel &,uint8_t *,size_t) override;
+            bool onPeerPathRecv(mesh::Packet *,int,const uint8_t *,uint8_t *,uint8_t,uint8_t,uint8_t *,uint8_t) override;
+            bool onContactPathRecv(ContactInfo &,uint8_t *,uint8_t,uint8_t *,uint8_t,uint8_t,uint8_t *,uint8_t) override;
+            void onAckRecv(mesh::Packet *,uint32_t) override;
+            ContactInfo *processAck(const uint8_t *) override;
+            void onContactPathUpdated(const ContactInfo &) override;
+            void onMessageRecv(const ContactInfo &, mesh::Packet *, uint32_t, const char *) override;
             void onCommandDataRecv(const ContactInfo &, mesh::Packet *, uint32_t, const char *) override {}
             void onCLICommandRecv(const ContactInfo &, mesh::Packet *, uint32_t, const char *, char *reply) override { if(reply) *reply = 0; }
-            void onSignedMessageRecv(const ContactInfo &, mesh::Packet *, uint32_t, const uint8_t *, const char *) override {}
-            uint32_t calcFloodTimeoutMillisFor(uint32_t) const override { return 0; }
-            uint32_t calcDirectTimeoutMillisFor(uint32_t, uint8_t) const override { return 0; }
+            void onSignedMessageRecv(const ContactInfo &, mesh::Packet *, uint32_t, const uint8_t *, const char *) override;
+            uint32_t calcFloodTimeoutMillisFor(uint32_t ms) const override {return 500+16*ms;}
+            uint32_t calcDirectTimeoutMillisFor(uint32_t ms,uint8_t path) const override {return 500+(6*ms+250)*((path&63)+1);}
+            uint8_t getExtraAckTransmitCount() const override {return owner_.store_.settings().multi_acks;}
+            void sendFloodScoped(const ContactInfo &,mesh::Packet *,uint32_t) override;
+            void sendFloodScoped(const mesh::GroupChannel &,mesh::Packet *,uint32_t) override;
             void onSendTimeout() override {}
-            void onChannelMessageRecv(const mesh::GroupChannel &, mesh::Packet *, uint32_t, const char *) override {}
+            void onChannelMessageRecv(const mesh::GroupChannel &, mesh::Packet *, uint32_t, const char *) override;
             uint8_t onContactRequest(const ContactInfo &, uint32_t, const uint8_t *, uint8_t, uint8_t *) override { return 0; }
             void onContactResponse(const ContactInfo &, const uint8_t *, uint8_t) override {}
         private:
             NativeEngine &owner_;
+            bool peer_valid_[MAX_SEARCH_RESULTS]{};
+            uint8_t peer_keys_[MAX_SEARCH_RESULTS][32]{};
+            const uint8_t *ack_peer_=nullptr; // synchronous authenticated PATH callback only
+            bool valid_peer(int i) const {return i>=0 && i<MAX_SEARCH_RESULTS && peer_valid_[i];}
+            bool validate_encrypted_path(mesh::Packet *);
+            void begin_contact_mutation(uint32_t actual_utc,const uint8_t *key=nullptr);
+            void end_contact_mutation();
         };
         RadioAdapter &radio_;
         RandomAdapter &rng_;
@@ -116,6 +137,11 @@ namespace meshcore::engine {
         PacketPool pool_{};
         SimpleMeshTables tables_{};
         AdvertCache paths_{};
+        MessageInbox inbox_{};
+        MessageTracker tracker_{};
+        uint8_t channel_id_key_[32]{}; // RAM-only, randomized once after RNG seed
+        bool channel_id_key_ready_=false;
+        uint32_t received_utc_=0;
         static constexpr size_t discovery_capacity=32;
         DiscoveryEvent discoveries_[discovery_capacity]{};
         size_t discovery_head_=0,discovery_size_=0;
@@ -126,6 +152,15 @@ namespace meshcore::engine {
         uint32_t last_advert_time_=0;
         int64_t next_service_us_ = -1;
         void destroy_chat();
+        void scoped_flood(mesh::Packet *packet,uint32_t delay);
+        void cancel_new_outbound(int prior_count);
+        bool safe_tuning();
+        void channel_id(const mesh::GroupChannel &,uint8_t out[32]);
+        void record_receive(const ContactInfo &,mesh::Packet *,uint32_t,const char *,const uint8_t *signed_prefix);
+        void record_channel(const mesh::GroupChannel &,mesh::Packet *,uint32_t,const char *);
+        void retain_receive(const MessageRecord &);
+        void terminal(mesh::Packet *,bool success);
+        void set_receive_metadata(MessageRecord &,const mesh::Packet *);
         void push_discovery(const DiscoveryEvent &event);
         void record_discovery(ContactInfo &contact,bool is_new,uint8_t path_len,const uint8_t *path);
     };
