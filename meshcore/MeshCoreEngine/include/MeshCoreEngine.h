@@ -3,6 +3,7 @@
 #include "PacketPool.h"
 #include "AdvertCache.h"
 #include "MessageDelivery.h"
+#include "MessageSyncIndex.h"
 #include "RadioAdapter.h"
 #include "RandomAdapter.h"
 #include "MeshCoreStorage.h"
@@ -22,10 +23,19 @@ namespace meshcore::engine {
         void prepare(const mesh::LocalIdentity &identity, ReadUtc read_utc, SnapshotLock lock, SnapshotLock publish_unlock);
         void activate();
         void service(int64_t now_us);
+#ifdef MESHCORE_VERIFY_LIVE_SYNC
+        // Owner-only, fixed Public test messages; no arbitrary packet injection API.
+        esp_err_t inject_live_sync_test(uint8_t step,uint64_t &id);
+#endif
         esp_err_t advertise(bool flood, bool position_valid, int32_t lat, int32_t lon);
         esp_err_t send_private(const uint8_t prefix[6],uint32_t timestamp,uint8_t attempt,const char *text,size_t len,uint32_t session,MessageSendResult &out);
         esp_err_t send_channel(size_t index,uint32_t timestamp,const char *text,size_t len,uint32_t session);
         bool pop_confirmation(MessageConfirmation &out){return tracker_.pop_confirmation(out);}
+        // Owner-only; no snapshot lock while computing channel IDs/sorting keys.
+        bool next_companion_message(MessageSyncCandidate &out);
+        bool complete_companion_sync_locked(uint64_t id){
+            const auto *r=inbox_.find(id);return r && !r->outgoing && inbox_.mark_synced(id);
+        }
         bool busy() const {return pool_.getFreeCount()!=static_cast<int>(PacketPool::capacity);}
         int64_t deadline_us() const {
             const auto d=inbox_.deadline();return d>=0 && (next_service_us_<0 || d<next_service_us_)?d:next_service_us_;
@@ -83,12 +93,25 @@ namespace meshcore::engine {
             void setCADEnabled(bool enabled) override { radio_.setCADEnabled(enabled); }
             bool isInRecvMode() const override { return radio_.isInRecvMode(); }
             bool isReceiving() override { return radio_.isReceiving(); }
-            float getLastRSSI() const override { return radio_.getLastRSSI(); }
+            float getLastRSSI() const override {
+#ifdef MESHCORE_VERIFY_LIVE_SYNC
+                if(fixture_active)return -90.f;
+#endif
+                return radio_.getLastRSSI();
+            }
+#ifdef MESHCORE_VERIFY_LIVE_SYNC
+            bool fixture_active=false;
+            uint8_t fixture_raw[MAX_TRANS_UNIT]{};
+            int fixture_length=0;
+#endif
             float getLastSNR() const override;
         private:
             RadioAdapter &radio_;
             EngineStatus &status_;
         };
+#ifdef MESHCORE_VERIFY_LIVE_SYNC
+        uint64_t fixture_received_id_=0;
+#endif
         class Chat final : public BaseChatMesh {
         public:
             Chat(mesh::Radio &radio, mesh::MillisecondClock &ms, mesh::RNG &rng,
@@ -154,6 +177,11 @@ namespace meshcore::engine {
         SimpleMeshTables tables_{};
         AdvertCache paths_{};
         MessageInbox inbox_{};
+        MessageSyncIndex sync_index_{};
+        bool sync_contacts_valid_=false,sync_channels_valid_=false,sync_selection_valid_=false;
+        uint32_t sync_contacts_revision_=0,sync_channels_revision_=0,sync_inbox_revision_=0;
+        uint64_t sync_selected_id_=0;
+        uint8_t sync_selected_slot_=0xff;
         MessageTracker tracker_{};
         uint8_t channel_id_key_[32]{}; // RAM-only, randomized once after RNG seed
         bool channel_id_key_ready_=false;

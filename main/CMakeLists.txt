@@ -14,6 +14,12 @@ idf_component_register(
     PRIV_INCLUDE_DIRS "."
     PRIV_REQUIRES core hardware meshcore services watch_ui ${verification_requires}
 )
+if(verification AND MESHCORE_VERIFY_LIVE_SYNC)
+    if(verify_writes OR verify_restart)
+        message(FATAL_ERROR "Live sync fixture requires storage writes and BLE restart fixtures OFF")
+    endif()
+    target_compile_definitions(${COMPONENT_LIB} PRIVATE MESHCORE_VERIFY_LIVE_SYNC=1)
+endif()
 if(verification AND verify_writes)
     target_compile_definitions(${COMPONENT_LIB} PRIVATE MESHCORE_VERIFY_STORAGE_WRITES=1)
 endif()

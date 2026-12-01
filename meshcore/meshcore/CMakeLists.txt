@@ -4,3 +4,9 @@ idf_component_register(
     REQUIRES esp_common MeshCorePort MeshCoreStorage MeshCoreCompanion MeshCoreEngine
     PRIV_REQUIRES log Startup Scheduler EventBus freertos heap
 )
+
+# Explicit test-only hooks. Never enable for the ordinary app_main.
+idf_build_get_property(verification MESHCORE_HARDWARE_VERIFICATION)
+if(verification AND MESHCORE_VERIFY_LIVE_SYNC)
+    target_compile_definitions(${COMPONENT_LIB} PRIVATE MESHCORE_VERIFY_LIVE_SYNC=1)
+endif()

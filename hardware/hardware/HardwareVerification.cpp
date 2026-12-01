@@ -1,12 +1,16 @@
 // Optional alternative Main entry point. Excluded from the ordinary build.
-// This file is retained; no fixture hooks in the production components.
+// This file is retained; live-sync injection hooks compile only in opt-in verification builds.
 #include "core.h"
 #include "hardware.h"
 #include "MeshCoreApp.h"
+#include "LiveSyncVerification.h"
 #include "PacketPool.h"
 #include "AdvertCache.h"
 #include "MessageDelivery.h"
 #include "MessageValidation.h"
+#include "MessageSyncIndex.h"
+#include "MessageSyncFrame.h"
+#include "MessageSyncSession.h"
 #include <helpers/BaseChatMesh.h>
 #include <helpers/SimpleMeshTables.h>
 #include "services.h"
@@ -480,6 +484,8 @@ namespace {
         expect(in->expire(5000000)==1 && !in->find(third) && in->find(first) && in->find(second) && in->status().conversation_count==1 && in->deadline()<0,"synchronized expiry removes empty conversation and preserves old unsynced messages");
         expect(in->mark_synced(second) && in->deadline()==3001000 && in->expire(5000000)==1 && !in->find(second) && in->find(first),"late synchronization of already old message becomes immediately eligible");
         expect(in->conversation_at(0,in->revision(),c) && c.latest_message_id==first && c.message_count==1 && in->page(group,0,page,1,in->revision(),written) && written==0,"latest-summary fallback and empty page after expiry");
+        // Simulate a driver-owned response referencing the first message.
+        companion::SyncTransfer in_flight;in_flight.prepare(first,7);in_flight.queued(10,0);
         r={};r.outgoing=true;r.watch_read=true;r.companion_synced=true;r.local_us=6000000;r.kind=MessageKind::channel;
         // The target watchdog observed idle starvation in this tight PSRAM
         // stress loop. Block periodically, rather than disable the watchdog or
@@ -489,9 +495,81 @@ namespace {
             r.sender_timestamp=100+n;r.conversation[0]=uint8_t(n);r.conversation[1]=uint8_t(n>>8);in->retain(r,inserted);
             if((n+1)%16==0)vTaskDelay(2);
         }
-        expect(in->size()==1000 && in->status().conversation_count==1000 && !in->find(first) && in->evictions()==1 && in->unsynced_evictions()==1,"1000 distinct conversations; oldest unsynced eviction and slot reuse");
+        const auto completed=in_flight.finish(7,11,0);
+        expect(in->size()==1000 && in->status().conversation_count==1000 && !in->find(first) && in->evictions()==1 && in->unsynced_evictions()==1 &&
+            completed==first && !in->mark_synced(completed),"1000 distinct conversations; oldest eviction, slot reuse and stale sync completion");
         expect(in->expire(8000000)==1000 && in->size()==0 && in->status().conversation_count==0 && in->deadline()<0 && in->status().expired==1002 && in->status().unsynced_count==0,"bulk expiry and index/deadline recovery");
         in->~Inbox();meshcore_port::crypto::wipe(memory,sizeof(Inbox));heap_caps_free(memory);return result;
+    }
+
+    constexpr unsigned sync_check_count=20;
+    AdvertResult sync_result{};
+    AdvertResult verify_sync(){
+        AdvertResult result{};constexpr char sync_tag[]="SYNC_TEST";
+        auto expect=[&](bool ok,const char *label){
+            if(ok){++result.passed;ESP_LOGI(sync_tag,"PASS: %s",label);}
+            else{++result.failed;ESP_LOGE(sync_tag,"FAIL: %s",label);}
+        };
+        struct Fixture {engine::MessageInbox inbox;engine::MessageSyncIndex index;};
+        void *memory=heap_caps_malloc(sizeof(Fixture),MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT);
+        expect(memory!=nullptr,"isolated inbox and routing metadata in PSRAM");
+        if(!memory)return result;
+        auto *f=new(memory) Fixture{};auto &in=f->inbox;auto &index=f->index;
+        auto next=[&](MessageSyncCandidate &out){return in.next_unsynced([&](const MessageInfo &r,uint8_t &slot){return index.resolve(r,slot);},out);};
+        MessageSyncCandidate c{};bool inserted=false;
+        expect(!next(c),"empty inbox has no eligible response");
+        MessageRecord r{};r.conversation[0]=1;r.conversation[31]=11;r.sender_timestamp=1;r.local_us=1000000;std::strcpy(r.text,"missing");
+        const auto missing=in.retain(r,inserted).id;uint8_t missing_key[32];std::memcpy(missing_key,r.conversation,32);
+        r={};for(unsigned b=0;b<6;++b)r.conversation[b]=uint8_t(0x20+b);r.conversation[31]=12;
+        uint8_t peer[32];std::memcpy(peer,r.conversation,32);index.add_contact(peer);index.sort_contacts();
+        r.sender_timestamp=0x44332211;r.local_us=2000000;r.snr_db=-3.25f;r.path_len=0xff;std::strcpy(r.text,"hi");
+        const auto dm=in.retain(r,inserted).id;
+        r.kind=MessageKind::signed_direct;r.sender_timestamp=0x88776655;r.path_len=0x41;r.signed_sender_prefix[0]=9;r.signed_sender_prefix[3]=6;
+        const auto signed_dm=in.retain(r,inserted).id;
+        r={};r.kind=MessageKind::channel;r.conversation[0]=3;r.conversation[31]=13;r.sender_timestamp=5;r.local_us=3000000;r.path_len=2;r.snr_db=2.5f;
+        std::strcpy(r.text,"Peer: hi");uint8_t channel_key[32];std::memcpy(channel_key,r.conversation,32);index.set_channel(4,channel_key);
+        const auto channel=in.retain(r,inserted).id;
+        r.outgoing=true;r.watch_read=true;r.companion_synced=true;r.sender_timestamp=6;
+        const auto outgoing=in.retain(r,inserted).id;
+        expect(next(c) && c.message.id==dm && c.latest_received_id==channel && in.find(missing) && !in.find(missing)->companion_synced,
+            "oldest eligible incoming selected; missing peer retained; outgoing excluded");
+        uint8_t bytes[258]{};
+        const uint8_t modern[]={16,243,0,0,0x20,0x21,0x22,0x23,0x24,0x25,0xff,0,0x11,0x22,0x33,0x44,'h','i'};
+        const uint8_t legacy[]={7,0x20,0x21,0x22,0x23,0x24,0x25,0xff,0,0x11,0x22,0x33,0x44,'h','i'};
+        expect(companion::encode_message(c,3,bytes,sizeof(bytes))==sizeof(modern) && !std::memcmp(bytes,modern,sizeof(modern)),"modern private frame matches exact upstream bytes");
+        expect(companion::encode_message(c,2,bytes,sizeof(bytes))==sizeof(legacy) && !std::memcmp(bytes,legacy,sizeof(legacy)),"legacy private frame matches exact upstream bytes");
+        expect(companion::encode_message(c,3,bytes,sizeof(modern)-1)==0 && !in.find(dm)->companion_synced,"too-small frame buffer fails without truncation or mutation");
+        companion::SyncTransfer transfer;transfer.prepare(dm,7);
+        expect(!transfer.finish(7,11,0) && !in.find(dm)->companion_synced,"preparing response cannot commit synchronization");
+        transfer.queued(10,0);
+        expect(!transfer.finish(7,10,0) && !in.find(dm)->companion_synced,"queue acceptance alone cannot commit");
+        expect(!transfer.finish(7,11,1) && transfer.cancel() && !in.find(dm)->companion_synced,"failed submission leaves record pending");
+        transfer.prepare(dm,7);transfer.queued(11,1);
+        expect(!transfer.finish(8,12,1) && transfer.cancel() && !in.find(dm)->companion_synced,"session change cannot commit old response");
+        transfer.prepare(dm,8);transfer.queued(12,1);const auto revision=in.revision();const auto old=in.status();
+        const auto delivered=transfer.finish(8,13,1);
+        expect(delivered==dm && in.mark_synced(delivered) && in.revision()!=revision && in.size()==old.count && in.status().unread_count==old.unread_count &&
+            in.status().new_messages==old.new_messages && in.status().unsynced_count+1==old.unsynced_count && !transfer.finish(8,13,1),"successful submission commits exactly one retained record, read/new unchanged");
+        const uint8_t signed_expected[]={16,243,0,0,0x20,0x21,0x22,0x23,0x24,0x25,0x41,2,0x55,0x66,0x77,0x88,9,0,0,6,'h','i'};
+        expect(next(c) && c.message.id==signed_dm && companion::encode_message(c,3,bytes,sizeof(bytes))==sizeof(signed_expected) && !std::memcmp(bytes,signed_expected,sizeof(signed_expected)),"signed private frame preserves room sender prefix and encoded path");
+        expect(companion::encode_message(c,0,bytes,sizeof(bytes))==19 && bytes[0]==7 && bytes[8]==2 && bytes[13]==9 && bytes[16]==6,"legacy signed private frame");
+        in.mark_synced(signed_dm);
+        const uint8_t group_modern[]={17,10,0,0,4,2,0,5,0,0,0,'P','e','e','r',':',' ','h','i'};
+        const uint8_t group_legacy[]={8,4,2,0,5,0,0,0,'P','e','e','r',':',' ','h','i'};
+        expect(next(c) && c.message.id==channel && companion::encode_message(c,7,bytes,sizeof(bytes))==sizeof(group_modern) && !std::memcmp(bytes,group_modern,sizeof(group_modern)),"modern channel frame exact bytes");
+        expect(companion::encode_message(c,1,bytes,sizeof(bytes))==sizeof(group_legacy) && !std::memcmp(bytes,group_legacy,sizeof(group_legacy)),"legacy channel frame exact bytes");
+        index.clear_channels();uint8_t replacement[32]{};replacement[0]=9;index.set_channel(4,replacement);
+        expect(!next(c) && !in.find(channel)->companion_synced && !in.find(missing)->companion_synced && in.find(outgoing)->companion_synced,"replaced or deleted channel skipped, not marked; no more eligible");
+        index.set_channel(19,channel_key);
+        expect(next(c) && c.message.id==channel && c.channel_slot==19 && companion::encode_message(c,3,bytes,sizeof(bytes))==sizeof(group_modern) && bytes[4]==19,"channel resolves current slot from opaque identity");
+        index.add_contact(missing_key);uint8_t collision[32];std::memcpy(collision,missing_key,32);collision[31]^=1;index.add_contact(collision);index.sort_contacts();
+        expect(next(c) && c.message.id==channel && in.find(missing) && !in.find(missing)->companion_synced,"ambiguous private prefix skipped without misattribution");
+        index.clear_contacts();index.add_contact(missing_key);index.sort_contacts();
+        expect(next(c) && c.message.id==missing && c.channel_slot==0xff,"restored unique peer becomes eligible in original order");
+        companion::WaitingLatch latch;
+        expect(latch.should_notify(missing,channel) && !latch.should_notify(missing,channel) && latch.should_notify(missing,channel+1) &&
+            (latch.reset(),latch.should_notify(missing,channel+1)) && !latch.should_notify(0,channel+1),"waiting notification is edge-triggered and resets on reconnect");
+        f->~Fixture();meshcore_port::crypto::wipe(memory,sizeof(Fixture));heap_caps_free(memory);return result;
     }
 
     void verify_engine_pool(){
@@ -583,6 +661,8 @@ namespace {
             ESP_LOGI("MESSAGE_TEST","FINISHED passed=%u failed=%u (isolated; no RF or SD access)",message_result.passed,message_result.failed);
             inbox_result=verify_inbox();
             ESP_LOGI("INBOX_TEST","FINISHED passed=%u failed=%u (isolated; no RF or SD access)",inbox_result.passed,inbox_result.failed);
+            sync_result=verify_sync();
+            ESP_LOGI("SYNC_TEST","FINISHED passed=%u failed=%u (isolated; no RF, SD or BLE access)",sync_result.passed,sync_result.failed);
         }
         ESP_LOGI(tag,"Identity fixture stack free=%lu bytes (allocated=%lu bytes)",
             static_cast<unsigned long>(uxTaskGetStackHighWaterMark(nullptr)),
@@ -666,6 +746,8 @@ namespace {
             if(message_result.failed || message_result.passed!=message_check_count){finish();return;}
             check(inbox_result.failed==0 && inbox_result.passed==inbox_check_count,"isolated message repository verification (see INBOX_TEST)");
             if(inbox_result.failed || inbox_result.passed!=inbox_check_count){finish();return;}
+            check(sync_result.failed==0 && sync_result.passed==sync_check_count,"isolated synchronization verification (see SYNC_TEST)");
+            if(sync_result.failed || sync_result.passed!=sync_check_count){finish();return;}
             std::memcpy(contact.public_key,identity_result.peer_public_key,32);
             const auto state=get_status();
             const auto s=get_storage_status();
@@ -746,6 +828,91 @@ namespace {
         }
         if(phase!=Phase::finished) poll_again(now);
     }
+#ifdef MESHCORE_VERIFY_LIVE_SYNC
+    // Finite interactive verification; Main owns the sequence, MeshCore owns
+    // all actual RX, inbox and transport mutations. No SD edits or RF TX.
+    void live_sync_monitor(){
+        constexpr char live_tag[]="LIVE_SYNC_TEST";
+        constexpr int64_t phase_timeout=120000000;
+        enum class Stage { start, connected, submit, pending, first_sync, disconnect,
+                           reconnect, offline_sync, disconnect_again, reconnect_again, settle, done };
+        static Stage stage=Stage::start;
+        static int64_t due=0,settle_due=0;
+        static uint8_t step=1;
+        static uint32_t previous=0,frames_before=0;
+        static uint64_t ids[3]{};
+        // Static scratch avoids consuming the small remaining Main stack.
+        static MessageInfo msg{};
+        if(stage==Stage::done || phase!=Phase::finished)return;
+        const auto now=scheduler::now_us();const auto c=get_companion_status();
+        auto move=[&](Stage next){stage=next;due=now+phase_timeout;};
+        auto fail=[&](const char *why){ESP_LOGE(live_tag,"FAIL: %s; no more test messages will be generated",why);stage=Stage::done;};
+        auto retained=[&](unsigned i,bool synced){
+            return ids[i] && get_message(ids[i],msg) && msg.kind==MessageKind::channel &&
+                !msg.outgoing && !msg.watch_read && msg.companion_synced==synced &&
+                !std::strncmp(msg.text,"MC465-Test: ",12);
+        };
+        if(stage!=Stage::start && now>=due){fail("phase timed out (120 seconds)");return;}
+        switch(stage){
+        case Stage::start:
+            if(failed || exercise_writes){fail("read-only startup checks did not pass");break;}
+            ESP_LOGI(live_tag,"Connect the official app; open its configured Public channel. Three local-only test messages will be generated.");
+            move(Stage::connected);break;
+        case Stage::connected:
+            if(c.ready && c.frames_received>=2){step=1;move(Stage::submit);}break;
+        case Stage::submit:
+            if((step==1 && !c.ready) || (step!=1 && c.connected)){fail("connection changed before injection");break;}
+            previous=verification::live_sync_result().revision;
+            if(verification::inject_public_message(step,due)==ESP_OK)stage=Stage::pending;
+            break;
+        case Stage::pending:{
+            const auto result=verification::live_sync_result();if(result.revision==previous)break;
+            if(result.step!=step){fail("unexpected owner completion");break;}
+            if(result.result==ESP_ERR_INVALID_STATE && !result.message_id){stage=Stage::submit;break;} // busy RF; bounded by original phase deadline
+            if(result.result!=ESP_OK || !result.message_id){
+                ESP_LOGE(live_tag,"Injection step %u failed: %s",unsigned(step),esp_err_to_name(result.result));
+                fail("requires an existing official Public key, valid time and idle receiver");break;
+            }
+            ids[step-1]=result.message_id;
+            if(!get_message(result.message_id,msg) || msg.kind!=MessageKind::channel || msg.outgoing || msg.watch_read){fail("injected record not retained unread");break;}
+            ESP_LOGI(live_tag,"Injected step %u id=%llu text=%s (RF bypassed)",unsigned(step),static_cast<unsigned long long>(result.message_id),msg.text);
+            if(step==1){move(Stage::first_sync);break;}
+            if(c.connected || msg.companion_synced){fail("app reconnected before both offline injections completed");break;}
+            if(step==2){step=3;move(Stage::submit);break;}
+            ESP_LOGI(live_tag,"PASS: both offline records retained unsynchronized. Reconnect smartphone now.");move(Stage::reconnect);break;
+        }
+        case Stage::first_sync:
+            if(retained(0,true)){
+                ESP_LOGI(live_tag,"PASS: connected message submitted and marked; watch unread preserved. Confirm Connected 1 appears in app, then disconnect smartphone and leave it disconnected.");
+                move(Stage::disconnect);
+            }break;
+        case Stage::disconnect:
+            if(!c.connected){step=2;move(Stage::submit);}break;
+        case Stage::reconnect:
+            if(c.ready)move(Stage::offline_sync);
+            break;
+        case Stage::offline_sync:
+            if(retained(1,true) && retained(2,true)){
+                ESP_LOGI(live_tag,"PASS: both offline records submitted after reconnect and remain unread. Confirm Offline 2 and Offline 3 appear in order; disconnect once more.");
+                move(Stage::disconnect_again);
+            }break;
+        case Stage::disconnect_again:
+            if(!c.connected){frames_before=c.frames_received;ESP_LOGI(live_tag,"Reconnect again; no new fixture message will be generated.");move(Stage::reconnect_again);}break;
+        case Stage::reconnect_again:
+            if(c.ready && c.frames_received!=frames_before){settle_due=now+5000000;move(Stage::settle);}break;
+        case Stage::settle:
+            if(!c.ready){fail("disconnected during final check");break;}
+            if(now>=settle_due){
+                if(!retained(0,true) || !retained(1,true) || !retained(2,true)){fail("retained synchronized records changed");break;}
+                ESP_LOGI(live_tag,"FINISHED: watch-side checks passed; confirm all three named messages appear exactly once in official app. No physical RF RX or phone-side save acknowledgement tested.");stage=Stage::done;
+            }break;
+        case Stage::done:break;
+        }
+        // Only during this finite opt-in fixture. No permanent task or deadline.
+        if(stage!=Stage::done)scheduler::request_deadline(now+250000);
+    }
+#endif
+
     // Pairing PIN display and observation are confined to this alternate entry
     // point. On battery, do not add periodic deadlines just for diagnostics.
     void companion_monitor(){
@@ -791,6 +958,13 @@ namespace {
                 static_cast<unsigned long>(e.inbox_evictions),static_cast<unsigned long>(e.inbox_unsynced_evictions),static_cast<unsigned long>(e.confirmation_dropped));
             previous_engine_rx=e.valid_rx;previous_engine_invalid=e.malformed_rx;previous_engine_revision=e.dataset_revision;
             previous_tx=tx_change;previous_rejected=e.adverts_rejected;previous_drops=e.discovery_dropped;next_engine_summary=now+1000000;
+        }
+        static uint32_t prev_sync_submitted=UINT32_MAX,prev_sync_marked=UINT32_MAX,prev_sync_missing=UINT32_MAX,prev_sync_aborted=UINT32_MAX,prev_waiting=UINT32_MAX;
+        if(c.sync_submitted!=prev_sync_submitted || c.sync_marked!=prev_sync_marked || c.sync_missing!=prev_sync_missing || c.sync_aborted!=prev_sync_aborted || c.waiting_submitted!=prev_waiting){
+            ESP_LOGI("SYNC_TEST","submitted=%lu marked=%lu missing=%lu aborted=%lu waiting=%lu",
+                static_cast<unsigned long>(c.sync_submitted),static_cast<unsigned long>(c.sync_marked),static_cast<unsigned long>(c.sync_missing),
+                static_cast<unsigned long>(c.sync_aborted),static_cast<unsigned long>(c.waiting_submitted));
+            prev_sync_submitted=c.sync_submitted;prev_sync_marked=c.sync_marked;prev_sync_missing=c.sync_missing;prev_sync_aborted=c.sync_aborted;prev_waiting=c.waiting_submitted;
         }
         static uint32_t previous_inbox_revision=UINT32_MAX;static bool previous_inbox_ready=false;
         const auto inbox=get_inbox_status();
@@ -838,6 +1012,10 @@ extern "C" void app_main(){
     core::init(); hardware::init(); meshcore::init(); services::init(); watch_ui::init();
     while(true){
         hardware::loop(); meshcore::loop(); services::loop(); watch_ui::loop();
-        verification_loop(); companion_monitor(); core::loop();
+        verification_loop(); companion_monitor();
+#ifdef MESHCORE_VERIFY_LIVE_SYNC
+        live_sync_monitor();
+#endif
+        core::loop();
     }
 }

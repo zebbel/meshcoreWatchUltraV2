@@ -5,6 +5,7 @@
 #include "MeshCoreDiscovery.h"
 #include "MeshCoreMessage.h"
 #include "BleTransportAdapter.h"
+#include "MessageSyncSession.h"
 
 namespace meshcore {
     struct CompanionHost {
@@ -25,6 +26,8 @@ namespace meshcore {
         esp_err_t (*send_private)(const uint8_t *,uint32_t,uint8_t,const char *,size_t,uint32_t,MessageSendResult &) = nullptr;
         esp_err_t (*send_channel)(size_t,uint32_t,const char *,size_t,uint32_t) = nullptr;
         bool (*pop_confirmation)(MessageConfirmation &) = nullptr;
+        bool (*next_sync_message)(MessageSyncCandidate &) = nullptr;
+        bool (*complete_sync_message)(uint64_t) = nullptr;
     };
     class CompanionProtocol {
     public:
@@ -42,6 +45,16 @@ namespace meshcore {
         uint32_t session_ = 0;
         int64_t output_due_ = -1, time_due_ = -1, submission_due_ = -1;
         bool awaiting_submission_ = false, blocked_session_ = false;
+        // One response in flight; commit stable ID only after same-session
+        // host submission. Disconnect/reset cancels without mutation.
+        companion::SyncTransfer sync_transfer_{};
+        companion::WaitingLatch waiting_latch_{};
+        bool waiting_response_=false;
+        void abandon_sync(){if(sync_transfer_.cancel())++status_.sync_aborted;}
+        uint8_t app_target_version_=0;
+        bool app_started_=false,app_start_response_=false;
+        bool waiting_frame(CompanionHost &host);
+        void sync_frame(CompanionHost &host);
         uint32_t submitted_before_ = 0, failed_before_ = 0;
         bool time_pending_ = false, push_output_=false;
         uint32_t time_ticket_ = 0;
@@ -59,6 +72,6 @@ namespace meshcore {
         void error(uint8_t value);
         void result(esp_err_t value);
         void queue_output(int64_t now);
-        bool send_output(int64_t now);
+        bool send_output(CompanionHost &host,int64_t now);
     };
 }

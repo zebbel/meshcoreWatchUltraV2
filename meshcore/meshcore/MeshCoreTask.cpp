@@ -1,4 +1,5 @@
 #include "MeshCoreTask.h"
+#include "LiveSyncVerification.h"
 #include "CommandQueue.h"
 #include "RadioAdapter.h"
 #include "RandomAdapter.h"
@@ -48,7 +49,14 @@ namespace meshcore {
             detail::InboxCommand inbox{};
             CompanionOperation companion = CompanionOperation::none;
             bool advert=false, flood=false;
+#ifdef MESHCORE_VERIFY_LIVE_SYNC
+            uint8_t live_sync_step=0;
+            int64_t live_sync_due=0;
+#endif
         };
+#ifdef MESHCORE_VERIFY_LIVE_SYNC
+        verification::LiveSyncResult live_sync_snapshot{};
+#endif
         RadioStatus radio_snapshot{};
         IdentityInfo identity_snapshot{};
         StorageStatus storage_snapshot{};
@@ -166,6 +174,10 @@ namespace meshcore {
             return runtime->engine.send_channel(index,ts,text,len,session);
         }
         bool owner_pop_confirmation(MessageConfirmation &out){return runtime->engine.pop_confirmation(out);}
+        bool owner_next_sync(MessageSyncCandidate &out){return runtime->engine.next_companion_message(out);}
+        bool owner_complete_sync(uint64_t id){
+            take_state();const bool ok=runtime->engine.complete_companion_sync_locked(id);give_state();return ok;
+        }
         void publish_storage_status(){
             take_state();
             copy_storage_status_locked();
@@ -304,6 +316,19 @@ namespace meshcore {
             }
         }
         void dispatch(const Command &command){
+#ifdef MESHCORE_VERIFY_LIVE_SYNC
+            if(command.live_sync_step){
+                uint64_t id=0;const auto c=runtime->companion.status();
+                // Recheck the requested phase in the owner. Never synthesize
+                // an offline message after a reconnect already observed by BLE.
+                const bool valid=command.live_sync_step==1?c.ready:!c.connected;
+                const auto result=scheduler::now_us()>=command.live_sync_due?ESP_ERR_TIMEOUT:
+                    valid?runtime->engine.inject_live_sync_test(command.live_sync_step,id):ESP_ERR_INVALID_STATE;
+                take_state();++live_sync_snapshot.revision;live_sync_snapshot.step=command.live_sync_step;
+                live_sync_snapshot.result=result;live_sync_snapshot.message_id=id;give_state();
+                return;
+            }
+#endif
             if(command.inbox.operation!=InboxOperation::none){dispatch_inbox(command.inbox);return;}
             if(command.advert){(void)owner_advert(command.flood);return;}
             if(command.companion!=CompanionOperation::none){
@@ -387,7 +412,7 @@ namespace meshcore {
             ESP_LOGI(tag,"Task ready (identity valid, SD loaded=%u; LoRa=%u BLE=%u)",unsigned(runtime->store.status().loaded),
                 unsigned(runtime->radio.status().available),unsigned(runtime->companion.status().active));
             scheduler::wake();
-            CompanionHost host{runtime->store,identity_snapshot,platform,owner_settings,owner_upsert,owner_delete,owner_channel,owner_delete_channel,owner_scope,owner_radio_status,owner_advert,owner_advert_path,owner_pop_discovery,owner_discard_discovery,owner_send_private,owner_send_channel,owner_pop_confirmation};
+            CompanionHost host{runtime->store,identity_snapshot,platform,owner_settings,owner_upsert,owner_delete,owner_channel,owner_delete_channel,owner_scope,owner_radio_status,owner_advert,owner_advert_path,owner_pop_discovery,owner_discard_discovery,owner_send_private,owner_send_channel,owner_pop_confirmation,owner_next_sync,owner_complete_sync};
 
             for(;;){
                 for(size_t i = 0; i < command_budget; ++i){
@@ -557,4 +582,14 @@ namespace meshcore {
             return copy;
         }
     }
+#ifdef MESHCORE_VERIFY_LIVE_SYNC
+    namespace verification {
+        esp_err_t inject_public_message(uint8_t step,int64_t deadline_us){
+            if(step<1 || step>3 || deadline_us<=scheduler::now_us())return ESP_ERR_INVALID_ARG;
+            Command c{};c.live_sync_step=step;c.live_sync_due=deadline_us;return submit_command(c);
+        }
+        LiveSyncResult live_sync_result(){take_state();const auto copy=live_sync_snapshot;give_state();return copy;}
+    }
+#endif
+
 }

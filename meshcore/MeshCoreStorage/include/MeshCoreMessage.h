@@ -53,6 +53,12 @@ namespace meshcore {
         InboxOperation last_operation=InboxOperation::none;
         esp_err_t operation_result=ESP_OK;
     };
+    // Owner-only sync selection; slot resolved from the current channel key.
+    struct MessageSyncCandidate {
+        MessageInfo message{};
+        uint8_t channel_slot=0xff;
+        uint64_t latest_received_id=0;
+    };
     struct MessageSendResult {
         bool flood=false;
         uint32_t expected_ack=0, timeout_ms=0;

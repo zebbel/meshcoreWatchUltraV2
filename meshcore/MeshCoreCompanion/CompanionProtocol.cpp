@@ -1,4 +1,5 @@
 #include "CompanionProtocol.h"
+#include "MessageSyncFrame.h"
 #include "CryptoSupport.h"
 #include "esp_log.h"
 #include <cstring>
@@ -54,6 +55,8 @@ namespace meshcore {
         awaiting_submission_=blocked_session_=push_output_=false;
         contacts_active_=false; contact_index_=contact_count_=0;
         have_session_=false;
+        abandon_sync();waiting_latch_.reset();waiting_response_=false;
+        app_target_version_=0;app_started_=app_start_response_=false;
     }
     void CompanionProtocol::refresh(){
         const auto link=transport_.snapshot();
@@ -108,6 +111,25 @@ namespace meshcore {
         else{meshcore_port::crypto::wipe(&output_,sizeof(output_));++status_.responses_failed;}
         return true;
     }
+    void CompanionProtocol::sync_frame(CompanionHost &host){
+        abandon_sync();
+        MessageSyncCandidate candidate{};
+        if(!host.next_sync_message || !host.complete_sync_message || !host.next_sync_message(candidate)){code(10);return;}
+        const size_t n=companion::encode_message(candidate,app_target_version_,output_.data,sizeof(output_.data));
+        if(!n){error(bad_state);return;}
+        output_.length=uint16_t(n);sync_transfer_.prepare(candidate.message.id,session_);
+        // A request already demonstrates the app knows this backlog exists.
+        waiting_latch_.requested(candidate.message.id,candidate.latest_received_id);
+    }
+    bool CompanionProtocol::waiting_frame(CompanionHost &host){
+        if(!app_started_ || !host.next_sync_message || !host.complete_sync_message)return false;
+        MessageSyncCandidate candidate{};
+        if(!host.next_sync_message(candidate)){waiting_latch_.reset();return false;}
+        // Edge-triggered best-effort tickle. No retry loop on failure: another
+        // arrival, a new eligible head, an explicit request or reconnect wakes it.
+        if(!waiting_latch_.should_notify(candidate.message.id,candidate.latest_received_id))return false;
+        code(0x83);push_output_=true;waiting_response_=true;return true;
+    }
     void CompanionProtocol::next_contact(CompanionHost &host){
         if(host.store.status().contact_revision!=contact_revision_){contacts_active_=false;error(bad_state);return;}
         ContactRecord c{};
@@ -126,6 +148,7 @@ namespace meshcore {
         switch(p[0]){
             case 1: { // APP_START, v7 SELF_INFO layout
                 if(n<8){error(illegal_arg);break;}
+                app_started_=false;app_start_response_=true;waiting_latch_.reset();
                 code(5);o[1]=1;o[2]=uint8_t(settings.radio.tx_power_dbm);o[3]=22;
                 std::memcpy(o+4,h.identity.public_key,32);
                 const auto pos=selected_position(settings,h.platform);
@@ -139,9 +162,10 @@ namespace meshcore {
             }
             case 22: // DEVICE_QUERY
                 if(n<2){error(illegal_arg);break;}
+                app_target_version_=p[1];
                 code(13);o[1]=protocol_version;o[2]=uint8_t(storage_config::max_contacts/2);o[3]=uint8_t(storage_config::max_channels);
                 put32(o+4,0); // fixed PIN not owned by MeshCore
-                fixed_text(o+8,12,__DATE__);fixed_text(o+20,40,"LilyGO T-Watch Ultra");fixed_text(o+60,20,"native-v2/4.6.3");
+                fixed_text(o+8,12,__DATE__);fixed_text(o+20,40,"LilyGO T-Watch Ultra");fixed_text(o+60,20,"native-v2/4.6.5");
                 output_.length=80;break;
             case 2: { // SEND_TXT_MSG: type, retry, timestamp, 6-byte prefix, text
                 if(n<14){error(illegal_arg);break;}
@@ -343,25 +367,38 @@ namespace meshcore {
                 const auto s=h.store.status();code(12);o[1]=uint8_t(mv);o[2]=uint8_t(mv>>8);
                 put32(o+3,s.storage_space_valid?s.storage_used_kib:0);put32(o+7,s.storage_space_valid?s.storage_total_kib:0);output_.length=11;break;
             }
-            case 10: // Inbox retrieval deliberately deferred to 4.6.5
-                if(n!=1)error(illegal_arg);else code(10);break;
+            case 10: // SYNC_NEXT_MESSAGE: oldest eligible incoming message
+                if(n!=1)error(illegal_arg);else sync_frame(h);break;
             case 19: case 23: case 24: case 37: case 51: code(15);break; // reboot, identity import/export, PIN, factory reset
             default:error(unsupported);break;
         }
     }
     void CompanionProtocol::queue_output(int64_t now){if(output_.length)output_due_=now+response_timeout_us;}
-    bool CompanionProtocol::send_output(int64_t now){
+    bool CompanionProtocol::send_output(CompanionHost &host,int64_t now){
         if(!output_.length)return true;
+        if(sync_transfer_.id()){
+            // While waiting for MTU/capacity, a local owner command may move
+            // a channel, delete a contact or evict the selected record.
+            MessageSyncCandidate candidate{};
+            if(!host.next_sync_message || !host.next_sync_message(candidate) || candidate.message.id!=sync_transfer_.id()){
+                meshcore_port::crypto::wipe(&output_,sizeof(output_));abandon_sync();error(bad_state);output_due_=now+response_timeout_us;
+            }else{
+                const size_t n=companion::encode_message(candidate,app_target_version_,output_.data,sizeof(output_.data));
+                if(!n){meshcore_port::crypto::wipe(&output_,sizeof(output_));abandon_sync();error(bad_state);output_due_=now+response_timeout_us;}
+                else output_.length=uint16_t(n);
+            }
+        }
         if(now>=output_due_){
             if(push_output_){
                 // A best-effort discovery push must not poison the command session.
                 ++status_.responses_failed;meshcore_port::crypto::wipe(&output_,sizeof(output_));
-                push_output_=false;output_due_=-1;return true;
+                push_output_=false;waiting_response_=false;output_due_=-1;return true;
             }
             // No fragmentation: an MTU too small for a protocol response must
             // never result in a truncated frame. Abandon after a bounded wait.
             if(output_.length+3>status_.mtu&&status_.mtu>=5){
-                meshcore_port::crypto::wipe(&output_,sizeof(output_));error(bad_state);contacts_active_=false;output_due_=now+response_timeout_us;
+                meshcore_port::crypto::wipe(&output_,sizeof(output_));abandon_sync();app_start_response_=false;
+                error(bad_state);contacts_active_=false;output_due_=now+response_timeout_us;
             }else{
                 ++status_.responses_failed;status_.last_error=ESP_ERR_TIMEOUT;
                 reset_session();have_session_=true;blocked_session_=true;return false;
@@ -375,6 +412,7 @@ namespace meshcore {
             // failed host submission abort a contact stream before its end
             // marker, instead of incorrectly advancing the phone's sync cursor.
             submitted_before_=status_.transport_tx_submitted;failed_before_=status_.transport_tx_failed;
+            sync_transfer_.queued(submitted_before_,failed_before_);
             awaiting_submission_=true;submission_due_=now+response_timeout_us;
             meshcore_port::crypto::wipe(&output_,sizeof(output_));output_due_=-1;push_output_=false;return false;
         }
@@ -391,10 +429,20 @@ namespace meshcore {
         if(awaiting_submission_){
             if(status_.transport_tx_failed!=failed_before_){
                 ++status_.responses_failed;status_.last_error=ESP_FAIL;awaiting_submission_=false;submission_due_=-1;
+                abandon_sync();app_start_response_=false;waiting_response_=false;
                 // A failed ordinary response is not a success. The app must
                 // retry it. For a contact stream, explicitly abort the stream.
                 if(contacts_active_){contacts_active_=false;error(bad_state);queue_output(now);}
-            }else if(status_.transport_tx_submitted!=submitted_before_){awaiting_submission_=false;submission_due_=-1;}
+            }else if(status_.transport_tx_submitted!=submitted_before_){
+                awaiting_submission_=false;submission_due_=-1;
+                if(const auto id=sync_transfer_.finish(session_,status_.transport_tx_submitted,status_.transport_tx_failed)){
+                    ++status_.sync_submitted;
+                    if(host.complete_sync_message && host.complete_sync_message(id))++status_.sync_marked;
+                    else ++status_.sync_missing; // evicted while the driver owned the frame
+                }else abandon_sync();
+                if(waiting_response_){++status_.waiting_submitted;waiting_response_=false;}
+                if(app_start_response_){app_started_=true;app_start_response_=false;}
+            }
             else if(now>=submission_due_){
                 ++status_.responses_failed;status_.last_error=ESP_ERR_TIMEOUT;
                 // The driver still owns a frame; do not interleave new replies
@@ -403,7 +451,7 @@ namespace meshcore {
             }else return false;
         }
         for(size_t i=0;i<budget;++i){
-            if(!send_output(now))return false;
+            if(!send_output(host,now))return false;
             if(time_pending_){
                 esp_err_t e=ESP_OK;
                 if(host.platform.time_result(time_ticket_,e)){time_pending_=false;time_due_=-1;result(e);}
@@ -413,7 +461,7 @@ namespace meshcore {
             else{
                 if(transport_.receive(session_,input_)){
                     ++status_.frames_received;handle(host,now);meshcore_port::crypto::wipe(&input_,sizeof(input_));
-                }else if(!confirmation_frame(host) && !discovery_frame(host))return false;
+                }else if(!confirmation_frame(host) && !discovery_frame(host) && !waiting_frame(host))return false;
             }
             queue_output(now);
         }

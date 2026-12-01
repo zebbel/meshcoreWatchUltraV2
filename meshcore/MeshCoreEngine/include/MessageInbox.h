@@ -52,12 +52,26 @@ namespace meshcore::engine {
             if(!r.companion_synced)++unsynced_;
             else include_deadline(r);
             if(!r.outgoing){
+                latest_received_id_=r.id;
                 if(new_messages_!=UINT32_MAX)++new_messages_;
                 if(notice_count_<notice_capacity){notices_[(notice_head_+notice_count_)%notice_capacity]=r.id;++notice_count_;}
                 else ++received_event_drops_;
             }
             changed();return r;
         }
+        // Oldest eligible incoming record; never removes or marks it synced.
+        template<class Eligible> bool next_unsynced(Eligible eligible,MessageSyncCandidate &out) const {
+            out={};out.latest_received_id=latest_received_id_;
+            if(!unsynced_)return false;
+            for(auto i=oldest_;i!=none;i=slots_[i].newer){
+                const auto &r=slots_[i].record;uint8_t channel=0xff;
+                if(!r.outgoing && !r.companion_synced && eligible(r,channel)){
+                    out.message=r;out.channel_slot=channel;return true;
+                }
+            }
+            return false;
+        }
+        uint64_t latest_received_id() const {return latest_received_id_;}
         size_t size() const {return count_;}
         uint32_t evictions() const {return evictions_;}
         uint32_t unsynced_evictions() const {return unsynced_evictions_;}
@@ -144,7 +158,7 @@ namespace meshcore::engine {
         Conversation conversations_[capacity]{};
         uint16_t oldest_=none,latest_=none;
         size_t count_=0,conversation_count_=0,unread_=0,unsynced_=0;
-        uint64_t next_id_=0;
+        uint64_t next_id_=0,latest_received_id_=0;
         uint32_t evictions_=0,unsynced_evictions_=0,expired_=0,revision_=0,new_messages_=0;
         uint32_t retention_seconds_=default_message_retention_seconds;
         int64_t deadline_=-1;

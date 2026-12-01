@@ -8,6 +8,9 @@
 #include <cmath>
 #include <cstring>
 #include <new>
+#ifdef MESHCORE_VERIFY_LIVE_SYNC
+#include <cstdio>
+#endif
 
 namespace meshcore::engine {
     namespace {
@@ -91,12 +94,23 @@ namespace meshcore::engine {
         uint32_t value=0;return read && read(value)==ESP_OK?value:0;
     }
     int NativeEngine::RadioView::recvRaw(uint8_t *bytes,int size){
-        const int length=radio_.recvRaw(bytes,size);
+        int length=0;
+#ifdef MESHCORE_VERIFY_LIVE_SYNC
+        if(fixture_active){
+            if(fixture_length<=0 || fixture_length>size)return 0;
+            length=fixture_length;std::memcpy(bytes,fixture_raw,length);fixture_length=0;
+        }else
+#endif
+        length=radio_.recvRaw(bytes,size);
         if(length<=0)return 0;
         if(!valid_envelope(bytes,length)){++status_.malformed_rx;return 0;}
         return length;
     }
     bool NativeEngine::RadioView::startSendRaw(const uint8_t *bytes,int size){
+#ifdef MESHCORE_VERIFY_LIVE_SYNC
+        // The isolated RX pass must never start a physical transmission.
+        if(fixture_active){++status_.blocked_tx;return false;}
+#endif
         // Defense in depth: only the implemented protocol families may transmit.
         if(!valid_envelope(bytes,size) || !supported_type((bytes[0]>>PH_TYPE_SHIFT)&0x0f)){++status_.blocked_tx;return false;}
         const uint8_t type=(bytes[0]>>PH_TYPE_SHIFT)&0x0f;
@@ -104,6 +118,9 @@ namespace meshcore::engine {
         return radio_.startSendRaw(bytes,size); // native final CAD gate remains mandatory
     }
     float NativeEngine::RadioView::getLastSNR() const {
+#ifdef MESHCORE_VERIFY_LIVE_SYNC
+        if(fixture_active)return 5.f;
+#endif
         const float snr=radio_.getLastSNR();
         return std::isfinite(snr)?std::max(-32.f,std::min(31.75f,snr)):0.f;
     }
@@ -113,6 +130,7 @@ namespace meshcore::engine {
     void NativeEngine::destroy_chat(){
         if(chat_){chat_->~Chat();chat_=nullptr;meshcore_port::crypto::wipe(chat_memory_,sizeof(chat_memory_));}
         status_.initialized=false;status_.advertisements_ready=false;status_.messaging_ready=false;next_service_us_=-1;
+        sync_contacts_valid_=sync_channels_valid_=sync_selection_valid_=false;
     }
     bool NativeEngine::reset_dataset(){
         if(!identity_ || status_.initialized || busy())return false;
@@ -325,13 +343,54 @@ namespace meshcore::engine {
         sha.update(domain,sizeof(domain)-1);sha.update(channel.secret,sizeof(channel.secret));
         sha.finalizeHMAC(channel_id_key_,sizeof(channel_id_key_),out,32);
     }
+    bool NativeEngine::next_companion_message(MessageSyncCandidate &out){
+        out={};out.latest_received_id=inbox_.latest_received_id();
+        if(!status_.messaging_ready || !inbox_.status().unsynced_count)return false;
+        const auto dataset=store_.status();
+        if(!sync_contacts_valid_ || sync_contacts_revision_!=dataset.contact_revision){
+            sync_index_.clear_contacts();
+            const auto n=contact_count();
+            for(size_t i=0;i<n;++i){
+                ContactRecord c{};
+                if(!read_contact(i,c) || !sync_index_.add_contact(c.public_key)){
+                    sync_index_.clear_contacts();break; // fail closed on partial table
+                }
+            }
+            sync_index_.sort_contacts();sync_contacts_revision_=dataset.contact_revision;
+            sync_contacts_valid_=true;sync_selection_valid_=false;
+        }
+        if(!sync_channels_valid_ || sync_channels_revision_!=dataset.channel_revision){
+            sync_index_.clear_channels();
+            for(size_t i=0;i<storage_config::max_channels;++i){
+                ChannelDetails c{};
+                if(chat_->getChannel(int(i),c) && c.name[0]){
+                    uint8_t id[32];channel_id(c.channel,id);sync_index_.set_channel(i,id);
+                }
+                meshcore_port::crypto::wipe(&c,sizeof(c));
+            }
+            sync_channels_revision_=dataset.channel_revision;
+            sync_channels_valid_=true;sync_selection_valid_=false;
+        }
+        if(!sync_selection_valid_ || sync_inbox_revision_!=inbox_.revision()){
+            const bool found=inbox_.next_unsynced([this](const MessageInfo &r,uint8_t &slot){return sync_index_.resolve(r,slot);},out);
+            sync_selected_id_=found?out.message.id:0;sync_selected_slot_=out.channel_slot;
+            sync_inbox_revision_=inbox_.revision();sync_selection_valid_=true;return found;
+        }
+        out.channel_slot=sync_selected_slot_;
+        return sync_selected_id_ && inbox_.read(sync_selected_id_,out.message);
+    }
     void NativeEngine::set_receive_metadata(MessageRecord &r,const mesh::Packet *p){
-        r.local_us=esp_timer_get_time();r.local_utc=received_utc_;r.snr_db=p->getSNR();r.rssi_dbm=radio_.getLastRSSI();
+        r.local_us=esp_timer_get_time();r.local_utc=received_utc_;r.snr_db=p->getSNR();r.rssi_dbm=radio_view_.getLastRSSI();
         r.path_len=p->isRouteFlood()?p->path_len:0xff;
         if(r.path_len!=0xff && mesh::Packet::isValidPathLen(r.path_len))std::memcpy(r.path,p->path,p->getPathByteLen());
     }
     void NativeEngine::retain_receive(const MessageRecord &r){
-        bool inserted=false;inbox_.retain(r,inserted);
+        bool inserted=false;auto &record=inbox_.retain(r,inserted);
+#ifdef MESHCORE_VERIFY_LIVE_SYNC
+        if(radio_view_.fixture_active && inserted)fixture_received_id_=record.id;
+#else
+        (void)record;
+#endif
         if(inserted)++status_.messages_received;else ++status_.message_duplicates;
     }
     void NativeEngine::record_receive(const ContactInfo &c,mesh::Packet *p,uint32_t stamp,const char *text,const uint8_t *prefix){
@@ -514,6 +573,59 @@ namespace meshcore::engine {
         inbox_.expire(now);
         if(publish_unlock_)publish_unlock_();
     }
+#ifdef MESHCORE_VERIFY_LIVE_SYNC
+    esp_err_t NativeEngine::inject_live_sync_test(uint8_t step,uint64_t &id){
+        id=0;
+        if(step<1 || step>3)return ESP_ERR_INVALID_ARG;
+        if(!status_.messaging_ready || !chat_ || busy() || !radio_.status().available ||
+            !radio_.isInRecvMode() || radio_.irq_pending())return ESP_ERR_INVALID_STATE;
+        // Never change a channel or use a private PSK. Match the official Public key
+        // in an existing configured slot (including a renamed Public channel).
+        constexpr uint8_t public_key[32]={0x8b,0x33,0x87,0xe9,0xc5,0xcd,0xea,0x6a,0xc9,0xe5,0xed,0xba,0xa1,0x15,0xcd,0x72};
+        ChannelDetails channel{};bool found=false;
+        for(size_t i=0;i<storage_config::max_channels;++i){
+            if(chat_->getChannel(int(i),channel) && channel.name[0] &&
+                !std::memcmp(channel.channel.secret,public_key,sizeof(public_key))){found=true;break;}
+        }
+        if(!found){meshcore_port::crypto::wipe(&channel,sizeof(channel));return ESP_ERR_NOT_FOUND;}
+        uint32_t timestamp=clock_.getCurrentTime(),nonce=0;
+        if(!timestamp){meshcore_port::crypto::wipe(&channel,sizeof(channel));return ESP_ERR_INVALID_STATE;}
+        rng_.random(reinterpret_cast<uint8_t *>(&nonce),sizeof(nonce));
+        uint8_t plain[5+message_text_max+1]{};
+        std::memcpy(plain,&timestamp,4); // ESP32 little endian, TXT_TYPE_PLAIN=0
+        const int n=std::snprintf(reinterpret_cast<char *>(plain+5),sizeof(plain)-5,
+            "MC465-Test: %s %08lx",step==1?"Connected 1":step==2?"Offline 2":"Offline 3",static_cast<unsigned long>(nonce));
+        if(n<=0 || n>int(message_text_max)){meshcore_port::crypto::wipe(&channel,sizeof(channel));return ESP_ERR_INVALID_SIZE;}
+        // Use the actual upstream encryption/MAC builder. Do not sendFlood(),
+        // sendZeroHop() or mark the packet seen as a locally transmitted packet.
+        auto *packet=chat_->createGroupDatagram(PAYLOAD_TYPE_GRP_TXT,channel.channel,plain,size_t(n)+5);
+        meshcore_port::crypto::wipe(&channel,sizeof(channel));meshcore_port::crypto::wipe(plain,sizeof(plain));
+        if(!packet)return ESP_ERR_NO_MEM;
+        packet->header=uint8_t((PAYLOAD_TYPE_GRP_TXT<<PH_TYPE_SHIFT)|ROUTE_TYPE_FLOOD);
+        packet->path_len=0;
+        radio_view_.fixture_length=packet->writeTo(radio_view_.fixture_raw);
+        pool_.free(packet);
+        if(!valid_envelope(radio_view_.fixture_raw,radio_view_.fixture_length)){
+            radio_view_.fixture_length=0;return ESP_ERR_INVALID_SIZE;
+        }
+        // Owner is idle and owns every packet. Run exactly one Dispatcher pass
+        // with synthetic RX and TX disabled; normal RF resumes immediately.
+        fixture_received_id_=0;radio_view_.fixture_active=true;
+        const auto blocked=status_.blocked_tx;
+        chat_->loop();
+        const bool clean=!busy() && status_.blocked_tx==blocked;
+        // Precondition was an entirely free pool and this pass consumed only
+        // fixture RX. Fail closed if unexpected group processing queued TX.
+        for(size_t i=0;i<PacketPool::capacity && pool_.getOutboundTotal()>0;++i){
+            auto *unexpected=pool_.removeOutboundByIdx(0);if(!unexpected)break;
+            pool_.free(unexpected);
+        }
+        radio_view_.fixture_active=false;radio_view_.fixture_length=0;
+        meshcore_port::crypto::wipe(radio_view_.fixture_raw,sizeof(radio_view_.fixture_raw));
+        id=fixture_received_id_;fixture_received_id_=0;
+        return id && clean?ESP_OK:ESP_FAIL;
+    }
+#endif
     void NativeEngine::service(int64_t now_us){
         if(!status_.initialized || !chat_){next_service_us_=-1;return;}
         expire_messages(now_us);
