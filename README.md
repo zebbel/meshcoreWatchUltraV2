@@ -1,31 +1,32 @@
 # MeshCore Watch Ultra V2
 
-Native ESP-IDF firmware for the LilyGO T-Watch Ultra (ESP32-S3, SX1262). This is the new project; the original MeshCore Watch project is a reference, not a patch target.
+Native ESP-IDF firmware for the LilyGO T-Watch Ultra (ESP32-S3). The original watch repository is a reference only. The V2 firmware is currently headless: MeshCore networking, persistent node data, the smartphone companion interface and time services run independently of a watch UI.
 
-## Current development checkpoint — 4.6.7e
+## Current milestone
 
-4.6.7b–d have been hardware verified within the agreed practical integration scope: 307 reported target checks, zero failures, and user-confirmed display of three local test messages exactly once in the official smartphone app. The final ordinary production-build startup gate is **pending**. This is a development checkpoint, not a release.
+**4.6 — Full MeshCore protocol engine and messaging** is implemented and published by the user at [`5695b019`](https://github.com/zebbel/meshcoreWatchUltraV2/tree/5695b01905db77ff5b207dec6352834bdf696a5f). The final ordinary startup was observed on 2 December 2026 after 307 reported checks passed in the preceding integrated development build. This cleanup removes all project-owned test and verification sources, build modes and injection hooks; its own target rebuild remains to be performed. No protocol, persistent data format or hardware configuration changes are intended.
 
-**Current authoritative instructions:** [4.6.7e consolidated baseline and production acceptance](docs/MeshCoreProductionBaseline.md). This checkpoint supersedes outdated candidate-only build instructions, milestone statuses, advertised protocol v7, and older capacity figures in historical documentation. Historical documents are retained rather than rewritten.
+The next development milestone is **4.7 — Public application API**, followed by 4.8 headless regression, Stage 5 GPS, Stage 6 power management, Stage 7 LVGL/display/touch and Stage 8 Watch UI.
 
-From the project root in ESP-IDF v6.1.1, with the tested SDK settings and pinned submodules already present:
+## Build
+
+Use ESP-IDF **6.1.1**, the existing ESP32-S3 configuration and both pinned Git submodules. From the project root:
 
 ```powershell
+git submodule update --init --recursive
 idf.py fullclean
-idf.py -D MESHCORE_HARDWARE_VERIFICATION=OFF -D MESHCORE_VERIFY_LIVE_SYNC=OFF -D MESHCORE_VERIFY_STORAGE_WRITES=OFF -D MESHCORE_VERIFY_BLE_RESTART=OFF -D MESHCORE_STORAGE_WRITE_INTERVAL_SECONDS=1800 -D CMAKE_EXPORT_COMPILE_COMMANDS=ON reconfigure
+idf.py -D MESHCORE_STORAGE_WRITE_INTERVAL_SECONDS=1800 reconfigure
 idf.py build
-python tools/check_production_build.py
 idf.py flash monitor
 ```
 
-Run the audit after a successful build; do not flash if it fails. The audit is read-only and uses Python's standard library and ESP-IDF's toolchain `nm`. It does not install dependencies, update submodules, erase NVS or write an SD card. For an alternate build directory use `--build-dir`. See the consolidated baseline for acceptance instructions and limitations.
+Only the ordinary application entry point is built. Keep the existing SDK settings, partition table, NVS identity and SD data. Do not erase flash or format the card. Initial checkout setup and development conventions: [DEVELOPMENT.md](docs/DEVELOPMENT.md). Pin and compatibility details: [MeshCorePort.md](docs/MeshCorePort.md).
 
-## Documentation
+## Architecture and documentation
 
-- Current status, build policy, ownership, protocol/storage contract and roadmap: [MeshCoreProductionBaseline.md](docs/MeshCoreProductionBaseline.md).
-- Historical design and decisions: [ARCHITECTURE.md](docs/ARCHITECTURE.md), [DECISIONS.md](docs/DECISIONS.md), [ROADMAP.md](docs/ROADMAP.md), [DEVELOPMENT.md](docs/DEVELOPMENT.md).
-- Refactoring plan and implemented organization: [MeshCoreRefactoringPlan.md](docs/MeshCoreRefactoringPlan.md), [MeshCoreRestructuring.md](docs/MeshCoreRestructuring.md).
-- Protocol, storage and engine details: [MeshCoreProductionV14.md](docs/MeshCoreProductionV14.md), [MeshCoreProtocolConformance.md](docs/MeshCoreProtocolConformance.md), [MeshCoreStorage.md](docs/MeshCoreStorage.md), [MeshCoreEngine.md](docs/MeshCoreEngine.md), [MeshCoreTask.md](docs/MeshCoreTask.md).
-- Regression implementation and historical results: [Part 1](docs/MeshCoreIntegratedRegression.md), [Part 2](docs/MeshCoreLiveIntegration.md), [Part 3](docs/MeshCoreFinalIntegration.md).
+- [Architecture](docs/ARCHITECTURE.md), [decisions](docs/DECISIONS.md), [roadmap](docs/ROADMAP.md).
+- [Production baseline and historical evidence](docs/MeshCoreProductionBaseline.md).
+- [Owner task](docs/MeshCoreTask.md), [native engine](docs/MeshCoreEngine.md), [companion](docs/MeshCoreCompanion.md), [protocol contract](docs/MeshCoreProtocolConformance.md), [storage](docs/MeshCoreStorage.md).
+- Individual component references under `docs/` describe current behavior. Superseded milestone reports and removed development-only code remain available in the linked historical Git revision, not in the active source tree.
 
-No release, commit, push or publication is authorized by this milestone. Review the current baseline before developing the public application API in 4.7.
+Companion protocol v14 is unconditional. The watch does not forward/repeat mesh packets. Current capacities are 400 contacts, 40 channels, 32 native packets, 1000 text messages, 64 binary records and 32 CLI records. Message history is RAM-only. A protocol capability is not proof of interoperability with every remote device; see the production baseline for remaining physical checks.

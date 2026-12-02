@@ -1,4 +1,5 @@
 #include "EngineInternal.h"
+#include <cstdio>
 namespace meshcore::engine {
     using namespace internal;
     void NativeEngine::Chat::onAckRecv(mesh::Packet *p,uint32_t crc){
@@ -43,12 +44,7 @@ namespace meshcore::engine {
         if(r.path_len!=0xff && mesh::Packet::isValidPathLen(r.path_len))std::memcpy(r.path,p->path,p->getPathByteLen());
     }
     void NativeEngine::retain_receive(const MessageRecord &r){
-        bool inserted=false;auto &record=inbox_.retain(r,inserted);
-#ifdef MESHCORE_VERIFY_LIVE_SYNC
-        if(radio_view_.fixture_active && inserted)fixture_received_id_=record.id;
-#else
-        (void)record;
-#endif
+        bool inserted=false;inbox_.retain(r,inserted);
         if(inserted)++status_.messages_received;else ++status_.message_duplicates;
     }
     void NativeEngine::record_cli(const ContactInfo &c,mesh::Packet *p,uint32_t stamp,uint8_t type,const char *text){
@@ -185,57 +181,4 @@ namespace meshcore::engine {
         inbox_.expire(now);
         if(publish_unlock_)publish_unlock_();
     }
-#ifdef MESHCORE_VERIFY_LIVE_SYNC
-    esp_err_t NativeEngine::inject_live_sync_test(uint8_t step,uint64_t &id){
-        id=0;
-        if(step<1 || step>3)return ESP_ERR_INVALID_ARG;
-        if(!status_.messaging_ready || !chat_ || busy() || !radio_.status().available ||
-            !radio_.isInRecvMode() || radio_.irq_pending())return ESP_ERR_INVALID_STATE;
-        // Never change a channel or use a private PSK. Match the official Public key
-        // in an existing configured slot (including a renamed Public channel).
-        constexpr uint8_t public_key[32]={0x8b,0x33,0x87,0xe9,0xc5,0xcd,0xea,0x6a,0xc9,0xe5,0xed,0xba,0xa1,0x15,0xcd,0x72};
-        ChannelDetails channel{};bool found=false;
-        for(size_t i=0;i<storage_config::max_channels;++i){
-            if(chat_->getChannel(int(i),channel) && channel.name[0] &&
-                !std::memcmp(channel.channel.secret,public_key,sizeof(public_key))){found=true;break;}
-        }
-        if(!found){meshcore_port::crypto::wipe(&channel,sizeof(channel));return ESP_ERR_NOT_FOUND;}
-        uint32_t timestamp=clock_.getCurrentTime(),nonce=0;
-        if(!timestamp){meshcore_port::crypto::wipe(&channel,sizeof(channel));return ESP_ERR_INVALID_STATE;}
-        rng_.random(reinterpret_cast<uint8_t *>(&nonce),sizeof(nonce));
-        uint8_t plain[5+message_text_max+1]{};
-        std::memcpy(plain,&timestamp,4); // ESP32 little endian, TXT_TYPE_PLAIN=0
-        const int n=std::snprintf(reinterpret_cast<char *>(plain+5),sizeof(plain)-5,
-            "MC465-Test: %s %08lx",step==1?"Connected 1":step==2?"Offline 2":"Offline 3",static_cast<unsigned long>(nonce));
-        if(n<=0 || n>int(message_text_max)){meshcore_port::crypto::wipe(&channel,sizeof(channel));return ESP_ERR_INVALID_SIZE;}
-        // Use the actual upstream encryption/MAC builder. Do not sendFlood(),
-        // sendZeroHop() or mark the packet seen as a locally transmitted packet.
-        auto *packet=chat_->createGroupDatagram(PAYLOAD_TYPE_GRP_TXT,channel.channel,plain,size_t(n)+5);
-        meshcore_port::crypto::wipe(&channel,sizeof(channel));meshcore_port::crypto::wipe(plain,sizeof(plain));
-        if(!packet)return ESP_ERR_NO_MEM;
-        packet->header=uint8_t((PAYLOAD_TYPE_GRP_TXT<<PH_TYPE_SHIFT)|ROUTE_TYPE_FLOOD);
-        packet->path_len=0;
-        radio_view_.fixture_length=packet->writeTo(radio_view_.fixture_raw);
-        pool_.free(packet);
-        if(!valid_envelope(radio_view_.fixture_raw,radio_view_.fixture_length)){
-            radio_view_.fixture_length=0;return ESP_ERR_INVALID_SIZE;
-        }
-        // Owner is idle and owns every packet. Run exactly one Dispatcher pass
-        // with synthetic RX and TX disabled; normal RF resumes immediately.
-        fixture_received_id_=0;radio_view_.fixture_active=true;
-        const auto blocked=status_.blocked_tx;
-        chat_->loop();
-        const bool clean=!busy() && status_.blocked_tx==blocked;
-        // Precondition was an entirely free pool and this pass consumed only
-        // fixture RX. Fail closed if unexpected group processing queued TX.
-        for(size_t i=0;i<PacketPool::capacity && pool_.getOutboundTotal()>0;++i){
-            auto *unexpected=pool_.removeOutboundByIdx(0);if(!unexpected)break;
-            pool_.free(unexpected);
-        }
-        radio_view_.fixture_active=false;radio_view_.fixture_length=0;
-        meshcore_port::crypto::wipe(radio_view_.fixture_raw,sizeof(radio_view_.fixture_raw));
-        id=fixture_received_id_;fixture_received_id_=0;
-        return id && clean?ESP_OK:ESP_FAIL;
-    }
-#endif
 }

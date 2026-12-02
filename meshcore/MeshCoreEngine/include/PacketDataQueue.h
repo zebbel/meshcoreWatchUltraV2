@@ -6,7 +6,7 @@
 #include <helpers/BaseChatMesh.h>
 #include "esp_err.h"
 namespace meshcore::engine {
-    // Shared by native owner and isolated upstream fixture. Caller validates
+    // Owner-only packet construction. Caller validates
     // authenticated session, radio state and tuning; d came from strict parser.
     inline esp_err_t queue_data_packet(BaseChatMesh &chat,PacketPool &pool,const DataCommand &d){
         static_assert(MAX_PACKET_PAYLOAD==184 && MAX_TRANS_UNIT==255 && MAX_PATH_SIZE==64);

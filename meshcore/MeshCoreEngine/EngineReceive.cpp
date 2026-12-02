@@ -2,28 +2,14 @@
 namespace meshcore::engine {
     using namespace internal;
     int NativeEngine::RadioView::recvRaw(uint8_t *bytes,int size){
-        int length=0;
-#ifdef MESHCORE_VERIFY_LIVE_SYNC
-        if(fixture_active){
-            if(fixture_length<=0 || fixture_length>size)return 0;
-            length=fixture_length;std::memcpy(bytes,fixture_raw,length);fixture_length=0;
-        }else
-#endif
-        length=radio_.recvRaw(bytes,size);
+        const int length=radio_.recvRaw(bytes,size);
         if(length<=0 || length>size || length>MAX_TRANS_UNIT)return 0;
         // Upstream raw log includes packets that subsequently fail validation.
-#ifdef MESHCORE_VERIFY_LIVE_SYNC
-        if(!fixture_active)
-#endif
         push_.push(0x88,getLastSNR(),getLastRSSI(),0xff,bytes,size_t(length));
         if(!valid_envelope(bytes,length)){++status_.malformed_rx;return 0;}
         return length;
     }
     bool NativeEngine::RadioView::startSendRaw(const uint8_t *bytes,int size){
-#ifdef MESHCORE_VERIFY_LIVE_SYNC
-        // The isolated RX pass must never start a physical transmission.
-        if(fixture_active){++status_.blocked_tx;return false;}
-#endif
         // Explicit command 65 can supply any structurally valid v1 packet,
         // including reserved payload types. Ordinary construction stays upstream.
         if(!valid_envelope(bytes,size)){++status_.blocked_tx;return false;}
@@ -32,9 +18,6 @@ namespace meshcore::engine {
         return radio_.startSendRaw(bytes,size); // native final CAD gate remains mandatory
     }
     float NativeEngine::RadioView::getLastSNR() const {
-#ifdef MESHCORE_VERIFY_LIVE_SYNC
-        if(fixture_active)return 5.f;
-#endif
         const float snr=radio_.getLastSNR();
         return std::isfinite(snr)?std::max(-32.f,std::min(31.75f,snr)):0.f;
     }

@@ -1,6 +1,5 @@
 #pragma once
 #include "MeshCoreTask.h"
-#include "LiveSyncVerification.h"
 #include "CommandQueue.h"
 #include "RadioAdapter.h"
 #include "RandomAdapter.h"
@@ -45,10 +44,6 @@ namespace meshcore::owner {
             detail::InboxCommand inbox{};
             CompanionOperation companion = CompanionOperation::none;
             bool advert=false, flood=false;
-#ifdef MESHCORE_VERIFY_LIVE_SYNC
-            uint8_t live_sync_step=0;
-            int64_t live_sync_due=0;
-#endif
         };
         struct Runtime {
             RadioAdapter radio;
@@ -65,9 +60,6 @@ namespace meshcore::owner {
             uint32_t bond_record_generation=0;
             detail::CommandQueue<Command, queue_capacity> commands;
         };
-#ifdef MESHCORE_VERIFY_LIVE_SYNC
-        extern verification::LiveSyncResult live_sync_snapshot;
-#endif
         extern RadioStatus radio_snapshot;
         extern IdentityInfo identity_snapshot;
         extern StorageStatus storage_snapshot;

@@ -15,9 +15,6 @@
 #include <cmath>
 #include <cstring>
 #include <new>
-#ifdef MESHCORE_VERIFY_LIVE_SYNC
-#include <cstdio>
-#endif
 namespace meshcore::engine::internal {
         inline constexpr char tag[]="MeshEngine";
         inline constexpr int64_t pending_service_us=20000;

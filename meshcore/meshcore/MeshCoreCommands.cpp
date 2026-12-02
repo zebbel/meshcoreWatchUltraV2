@@ -84,19 +84,6 @@ namespace meshcore::owner {
             give_state();
         }
         void dispatch(const Command &command){
-#ifdef MESHCORE_VERIFY_LIVE_SYNC
-            if(command.live_sync_step){
-                uint64_t id=0;const auto c=runtime->companion.status();
-                // Recheck the requested phase in the owner. Never synthesize
-                // an offline message after a reconnect already observed by BLE.
-                const bool valid=command.live_sync_step==1?c.ready:!c.connected;
-                const auto result=scheduler::now_us()>=command.live_sync_due?ESP_ERR_TIMEOUT:
-                    valid?runtime->engine.inject_live_sync_test(command.live_sync_step,id):ESP_ERR_INVALID_STATE;
-                take_state();++live_sync_snapshot.revision;live_sync_snapshot.step=command.live_sync_step;
-                live_sync_snapshot.result=result;live_sync_snapshot.message_id=id;give_state();
-                return;
-            }
-#endif
             if(command.inbox.operation!=InboxOperation::none){dispatch_inbox(command.inbox);return;}
             if(command.advert){(void)owner_advert(command.flood);return;}
             if(command.companion!=CompanionOperation::none){

@@ -1,7 +1,4 @@
 #include "OwnerInternal.h"
-#ifdef MESHCORE_VERIFY_INTEGRATION
-#include "OwnerVerification.h"
-#endif
 namespace meshcore {
     namespace owner {
         constexpr size_t stack_bytes = 16 * 1024;
@@ -16,34 +13,10 @@ namespace meshcore {
         // Static internal mutex covers only bounded copies / RAM mutations, not I/O.
         StaticSemaphore_t state_mutex_storage{};
         SemaphoreHandle_t state_mutex = nullptr;
-#ifdef MESHCORE_VERIFY_INTEGRATION
-        // These fields are accessed only with state_mutex held. Timestamp
-        // immediately after acquisition and before release, not around a getter.
-        verification::OwnerMetrics owner_probe{};
-        int64_t hold_started=0;
-        void take_state(){
-            if(!state_mutex)return;
-            const auto requested=scheduler::now_us();
-            if(xSemaphoreTake(state_mutex,portMAX_DELAY)!=pdTRUE)std::abort();
-            hold_started=scheduler::now_us();
-            ++owner_probe.acquisitions;
-            owner_probe.max_wait_us=std::max(owner_probe.max_wait_us,uint64_t(hold_started-requested));
-        }
-        void give_state(){
-            if(!state_mutex)return;
-            const auto elapsed=uint64_t(scheduler::now_us()-hold_started);
-            owner_probe.max_hold_us=std::max(owner_probe.max_hold_us,elapsed);
-            xSemaphoreGive(state_mutex);
-        }
-#else
         void take_state(){ if(state_mutex && xSemaphoreTake(state_mutex,portMAX_DELAY)!=pdTRUE) std::abort(); }
         void give_state(){ if(state_mutex) xSemaphoreGive(state_mutex); }
-#endif
         TaskHandle_t worker = nullptr;
         Status status{};
-#ifdef MESHCORE_VERIFY_LIVE_SYNC
-        verification::LiveSyncResult live_sync_snapshot{};
-#endif
         RadioStatus radio_snapshot{};
         IdentityInfo identity_snapshot{};
         StorageStatus storage_snapshot{};
@@ -83,16 +56,10 @@ namespace meshcore {
                 result = ESP_ERR_INVALID_STATE;
             }else if(!runtime->commands.push(command)){
                 result = ESP_ERR_NO_MEM;
-#ifdef MESHCORE_VERIFY_INTEGRATION
-                ++owner_probe.queue_full_rejections;
-#endif
             }else{
                 ++status.commands_accepted;
                 status.commands_pending = runtime->commands.size();
                 target = worker;
-#ifdef MESHCORE_VERIFY_INTEGRATION
-                owner_probe.queue_high_water=std::max(owner_probe.queue_high_water,uint32_t(status.commands_pending));
-#endif
             }
             if(result != ESP_OK) ++status.commands_rejected;
             give_state();
@@ -162,9 +129,6 @@ namespace meshcore {
             auto host=make_host();
 
             for(;;){
-#ifdef MESHCORE_VERIFY_INTEGRATION
-                uint32_t processed_this_pass=0;
-#endif
                 for(size_t i = 0; !runtime->lifecycle_pending && i < command_budget; ++i){
                     Command command{};
                     take_state();
@@ -176,9 +140,6 @@ namespace meshcore {
                     meshcore_port::crypto::wipe(&command.data, sizeof(command.data));
                     take_state();
                     ++status.commands_processed;
-#ifdef MESHCORE_VERIFY_INTEGRATION
-                    ++processed_this_pass;
-#endif
                     give_state();
                     publish_radio_status();
                     publish_storage_status();
@@ -189,12 +150,7 @@ namespace meshcore {
                 // Dispatcher owns both RX and TX; never release its held packet
                 // through the former raw-stage completion path.
                 runtime->companion.check_advanced_session(host);
-#ifdef MESHCORE_VERIFY_INTEGRATION
-                const bool engine_serviced=!runtime->lifecycle_pending&&runtime->engine.initialized();
-                if(engine_serviced)runtime->engine.service(scheduler::now_us());
-#else
                 if(!runtime->lifecycle_pending&&runtime->engine.initialized()) runtime->engine.service(scheduler::now_us());
-#endif
                 publish_engine_status();
                 publish_radio_status();
                 const bool ble_work=runtime->companion.service(host,scheduler::now_us());
@@ -229,18 +185,6 @@ namespace meshcore {
                 take_state();
                 status.stack_high_watermark_bytes = free_stack;
                 const bool pending = runtime->commands.size() != 0;
-#ifdef MESHCORE_VERIFY_INTEGRATION
-                ++owner_probe.service_passes;
-                owner_probe.commands_serviced+=processed_this_pass;
-                if(engine_serviced)++owner_probe.engine_passes;
-                ++owner_probe.ble_passes;
-                if(pending){
-                    ++owner_probe.backlogged_passes;
-                    if(engine_serviced)++owner_probe.backlogged_engine_passes;
-                    ++owner_probe.backlogged_ble_passes;
-                }
-                owner_probe.max_commands_per_pass=std::max(owner_probe.max_commands_per_pass,processed_this_pass);
-#endif
                 give_state();
                 if(pending || ble_work || runtime->radio.irq_pending()){
                     // A sustained backlog must not monopolize the CPU. No idle polling.
@@ -356,19 +300,5 @@ namespace meshcore {
             return copy;
         }
     }
-#ifdef MESHCORE_VERIFY_INTEGRATION
-    namespace verification {
-        OwnerMetrics owner_metrics(){take_state();const auto copy=owner_probe;give_state();return copy;}
-    }
-#endif
-#ifdef MESHCORE_VERIFY_LIVE_SYNC
-    namespace verification {
-        esp_err_t inject_public_message(uint8_t step,int64_t deadline_us){
-            if(step<1 || step>3 || deadline_us<=scheduler::now_us())return ESP_ERR_INVALID_ARG;
-            Command c{};c.live_sync_step=step;c.live_sync_due=deadline_us;return submit_command(c);
-        }
-        LiveSyncResult live_sync_result(){take_state();const auto copy=live_sync_snapshot;give_state();return copy;}
-    }
-#endif
 
 }

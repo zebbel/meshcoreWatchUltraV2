@@ -5,7 +5,7 @@ namespace meshcore {
         [[maybe_unused]] const auto *p=input_.data;[[maybe_unused]] const size_t n=input_.length;
         [[maybe_unused]] auto settings=h.store.settings();[[maybe_unused]] auto *o=output_.data;
         switch(p[0]){
-            case 1: { // APP_START, v7 SELF_INFO layout
+            case 1: { // APP_START, compatible SELF_INFO layout
                 if(n<8){error(illegal_arg);break;}
                 signing_.clear();app_started_=false;app_start_response_=true;waiting_latch_.reset();
                 if(h.advanced_session)h.advanced_session(false,session_);
@@ -23,7 +23,7 @@ namespace meshcore {
             case 22: // DEVICE_QUERY
                 if(n<2){error(illegal_arg);break;}
                 app_target_version_=p[1];
-                output_.length=uint16_t(companion::device_info(companion::advertised_protocol,settings,h.configured_pin?h.configured_pin():0,
+                output_.length=uint16_t(companion::device_info(settings,h.configured_pin?h.configured_pin():0,
                     __DATE__,"LilyGO T-Watch Ultra",companion::firmware_identification,o,sizeof(output_.data)));
                 if(!output_.length)error(bad_state);
                 break;

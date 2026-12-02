@@ -7,7 +7,7 @@
 #include <helpers/BaseChatMesh.h>
 namespace meshcore::engine {
     static_assert(cli_text_max==message_text_max);
-    // Shared by native owner and verification fixture. Caller validates the
+    // Owner-only packet construction. Caller validates the
     // unique permanent peer, radio state, tuning and valid RTC before composing.
     inline esp_err_t queue_cli_packet(BaseChatMesh &chat,PacketPool &pool,const ContactInfo &peer,uint32_t stamp,uint8_t type,uint8_t attempt,const char *text,size_t len,MessageSendResult &out){
         out={};if(!stamp||!cli_type(type)||peer.type==ADV_TYPE_NONE||!valid_outgoing_text(text,len))return ESP_ERR_INVALID_ARG;

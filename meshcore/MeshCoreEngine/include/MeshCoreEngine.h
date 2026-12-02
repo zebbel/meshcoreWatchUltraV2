@@ -32,10 +32,6 @@ namespace meshcore::engine {
         void service(int64_t now_us);
         using ReadTelemetry=telemetry::Sample (*)(const NodeSettings &,uint8_t);
         void set_telemetry_reader(ReadTelemetry reader){read_telemetry_=reader;}
-#ifdef MESHCORE_VERIFY_LIVE_SYNC
-        // Owner-only, fixed Public test messages; no arbitrary packet injection API.
-        esp_err_t inject_live_sync_test(uint8_t step,uint64_t &id);
-#endif
         esp_err_t advertise(bool flood, bool position_valid, int32_t lat, int32_t lon);
         esp_err_t send_private(const uint8_t prefix[6],uint32_t timestamp,uint8_t attempt,const char *text,size_t len,uint32_t session,MessageSendResult &out);
         esp_err_t send_cli(const uint8_t prefix[6],uint8_t type,uint8_t attempt,const char *text,size_t len,uint32_t session,MessageSendResult &out);
@@ -113,25 +109,14 @@ namespace meshcore::engine {
             bool isInRecvMode() const override { return radio_.isInRecvMode(); }
             bool isReceiving() override { return radio_.isReceiving(); }
             float getLastRSSI() const override {
-#ifdef MESHCORE_VERIFY_LIVE_SYNC
-                if(fixture_active)return -90.f;
-#endif
                 return radio_.getLastRSSI();
             }
-#ifdef MESHCORE_VERIFY_LIVE_SYNC
-            bool fixture_active=false;
-            uint8_t fixture_raw[MAX_TRANS_UNIT]{};
-            int fixture_length=0;
-#endif
             float getLastSNR() const override;
         private:
             RadioAdapter &radio_;
             EngineStatus &status_;
             DataPushQueue &push_;
         };
-#ifdef MESHCORE_VERIFY_LIVE_SYNC
-        uint64_t fixture_received_id_=0;
-#endif
         class Chat final : public BaseChatMesh {
         public:
             Chat(mesh::Radio &radio, mesh::MillisecondClock &ms, mesh::RNG &rng,
