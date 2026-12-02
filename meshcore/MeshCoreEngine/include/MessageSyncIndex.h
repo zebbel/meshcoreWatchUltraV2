@@ -25,21 +25,27 @@ namespace meshcore::engine {
         void set_channel(size_t i,const uint8_t key[32]){
             if(i<storage_config::max_channels){std::memcpy(channels_[i].data(),key,32);used_[i]=true;}
         }
+        bool resolve_channel(const uint8_t *key,uint8_t &slot) const {
+            slot=0xff;for(size_t i=0;i<storage_config::max_channels;++i){
+                if(used_[i] && !std::memcmp(channels_[i].data(),key,32)){slot=uint8_t(i);return true;}
+            }
+            return false;
+        }
         bool resolve(const MessageInfo &r,uint8_t &slot) const {
             slot=0xff;
             if(r.kind==MessageKind::channel){
-                for(size_t i=0;i<storage_config::max_channels;++i){
-                    if(used_[i] && !std::memcmp(channels_[i].data(),r.conversation,32)){slot=uint8_t(i);return true;}
-                }
-                return false;
+                return resolve_channel(r.conversation,slot);
             }
             if(r.kind!=MessageKind::direct && r.kind!=MessageKind::signed_direct)return false;
+            return resolve_peer(r.conversation);
+        }
+        bool resolve_peer(const uint8_t *key) const {
             // Six-byte wire prefix must uniquely identify the original full key.
             const auto *end=contacts_+contacts_count_;
-            const auto *first=std::lower_bound(contacts_,end,r.conversation,
+            const auto *first=std::lower_bound(contacts_,end,key,
                 [](const Key &a,const uint8_t *b){return std::memcmp(a.data(),b,6)<0;});
-            return first!=end && !std::memcmp(first->data(),r.conversation,32) &&
-                (first+1==end || std::memcmp((first+1)->data(),r.conversation,6)!=0);
+            return first!=end && !std::memcmp(first->data(),key,32) &&
+                (first+1==end || std::memcmp((first+1)->data(),key,6)!=0);
         }
     };
 }

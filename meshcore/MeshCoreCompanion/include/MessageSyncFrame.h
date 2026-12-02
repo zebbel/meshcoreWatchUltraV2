@@ -6,9 +6,31 @@
 #include <cstring>
 
 namespace meshcore::companion {
+    inline uint64_t sync_id(const MessageSyncCandidate &c){return c.cli.id?c.cli.id:c.binary.id?c.binary.id:c.message.id;}
     // Pinned upstream companion protocol (75b04ef0). No truncation, no key
     // disclosure. Preserve sender timestamp and encoded flood path length.
     inline size_t encode_message(const MessageSyncCandidate &candidate,uint8_t app_version,uint8_t *out,size_t cap){
+        if(candidate.cli.id){
+            const auto &r=candidate.cli;
+            if(!out||(r.id&(cli_id_mask|binary_id_mask))!=cli_id_mask||(r.type!=1&&r.type!=3)||
+                !r.length||r.length>cli_text_max||std::memchr(r.text,0,r.length)||r.text[r.length]!=0||
+                (r.path_len!=0xff&&((r.path_len>>6)==3||size_t(r.path_len&63)*((r.path_len>>6)+1)>64)))return 0;
+            const size_t header=1+(app_version>=3?3:0)+6+2+4;
+            if(cap<header+r.length)return 0;
+            size_t i=0;out[i++]=app_version>=3?16:7;
+            if(app_version>=3){out[i++]=uint8_t(r.snr_q4);out[i++]=0;out[i++]=0;}
+            std::memcpy(out+i,r.peer,6);i+=6;out[i++]=r.path_len;out[i++]=r.type;
+            for(unsigned b=0;b<4;++b)out[i++]=uint8_t(r.sender_timestamp>>(8*b));
+            std::memcpy(out+i,r.text,r.length);return i+r.length;
+        }
+        if(candidate.binary.id){
+            const auto &b=candidate.binary;
+            if(!out || b.length>binary_payload_max || candidate.channel_slot>=storage_config::max_channels || cap<size_t(9+b.length) || !(b.id&binary_id_mask))return 0;
+            if(b.path_len!=0xff && ((b.path_len>>6)==3 || size_t(b.path_len&63)*((b.path_len>>6)+1)>64))return 0;
+            out[0]=27;out[1]=uint8_t(b.snr_q4);out[2]=out[3]=0;out[4]=candidate.channel_slot;out[5]=b.path_len;
+            out[6]=uint8_t(b.type);out[7]=uint8_t(b.type>>8);out[8]=b.length;
+            std::memcpy(out+9,b.payload,b.length);return 9+b.length;
+        }
         const auto &r=candidate.message;
         if(!out || !r.id || r.outgoing || r.companion_synced)return 0;
         const bool channel=r.kind==MessageKind::channel,signed_dm=r.kind==MessageKind::signed_direct;

@@ -1,4 +1,5 @@
 #include "AXP2101.h"
+#include "AXP2101PowerOff.h"
 #include "Board.h"
 #include "NVS.h"
 #include "EventBus.h"
@@ -297,6 +298,11 @@ namespace hardware::axp2101 {
     bool is_power_enabled(Rail rail){
         bool enabled = false;
         return get_power(rail, enabled) == ESP_OK && enabled;
+    }
+    esp_err_t power_off(){
+        if(device == nullptr) return ESP_ERR_INVALID_STATE;
+        Guard guard;
+        return detail::request_power_off(read,write);
     }
     BatteryState get_battery_state(){
         portENTER_CRITICAL(&state_lock);

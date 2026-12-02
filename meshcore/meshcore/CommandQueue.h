@@ -20,6 +20,10 @@ namespace meshcore::detail {
         bool pop(T &command){
             if(count_ == 0) return false;
             command = entries_[head_];
+            // Remove all previous bytes, including padding. Restore valid defaults
+            // (some command fields have nonzero default values) after the wipe.
+            auto *p=reinterpret_cast<volatile unsigned char *>(&entries_[head_]);
+            for(size_t i=0;i<sizeof(T);++i)p[i]=0;
             entries_[head_] = T{};
             head_ = (head_ + 1) % Capacity;
             --count_;

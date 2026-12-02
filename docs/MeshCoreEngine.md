@@ -238,3 +238,33 @@ The separately opted-in `MESHCORE_VERIFY_LIVE_SYNC` macro adds a bounded owner c
 ### 4.6.5 cleanup note (2026-12-01)
 
 Target compilation, all five isolated suites, and the opt-in connected/offline/reconnect Public-channel app test passed. The user confirmed that all three named messages appeared exactly once in the official app. Fixture-free production startup and user GitHub update remain pending; controlled physical RF-to-app and private/signed app synchronization are deferred. See MeshCoreSync.md for evidence and production commands. All 16 source/build files retained byte-for-byte from the latest delivered overlays. The optional live-sync fixture stays opt-in; explicitly set MESHCORE_HARDWARE_VERIFICATION, MESHCORE_VERIFY_LIVE_SYNC, MESHCORE_VERIFY_STORAGE_WRITES and MESHCORE_VERIFY_BLE_RESTART OFF and use the normal 1800-second SD interval for production. See the current MeshCoreSync.md and MeshCoreCheckpoint.md rather than older milestone-specific build/status instructions above. No message persistence, upstream changes or GitHub writes.
+
+## 4.6.6 advanced commands (candidate)
+
+NativeEngine retains one advanced request, one result frame, a 128-entry volatile signed-advertisement cache and a 16-entry connection table alongside the independent MessageTracker/MessageInbox/MessageSyncIndex. Upstream packet generation, signature checks and encrypted response/path callbacks are reused; native scheduling adapts the upstream keepalive packet/token/interval policy to monotonic deadlines rather than accessing its private connection table. Deadline includes advanced timeout, next ping and connection expiry; due SD writes defer while a request is active. Validate incoming response envelopes and extra PATH payload bounds before upstream parsing. Matched path discovery reports both paths without updating the saved route, matching pinned companion behavior. Native request cancellation never frees Dispatcher-owned packets. No new task, SD schema, upstream modification, RF forwarding or idle polling. Full scope and remaining test gates: **MeshCoreAdvanced.md**. Target runtime/stack measurement pending; no claim of target compilation or live remote response at this checkpoint.
+
+## Region scope selection and full companion protocol target
+
+`ScopeSelection` is a small owner-only session state with a 16-byte override and explicit-unscoped flag. `advanced_session` clears on inactive or changed generation, including APP_START reset; `destroy_chat` also clears. The existing scoped flood callback chooses override, saved default, or no scope at packet creation, but self adverts explicitly select saved default. Upstream direct routing and already queued packet bytes unchanged. The HMAC calculation now lives in `ScopeTransportCode.h` and is shared with the verification known-answer fixture. No new task, SD schema, region database or idle polling. This is the first expansion toward complete v14 companion parity, not a completed version-14 implementation. See MeshCoreProtocolV14.md for current inventory, host evidence and remaining target tests.
+
+
+## 4.6.6c data-plane checkpoint
+
+4.6.6c adds BinaryRepository (64) and DataPushQueue (8), shared strict packet parser/queue helper, upstream raw/control and group-data callbacks, raw RF logging before envelope rejection, and Dispatcher-backed stats. All storage remains RAM-only except unchanged existing settings/contacts/channels. Packet send uses upstream composition and the same final CAD gate, with no new tasks. Text sync cache is unchanged except combined binary candidate selection. Target and actual RF tests pending; detailed evidence in MeshCoreDataPlane.md.
+
+## 4.6.6d checkpoint
+
+NativeEngine adds 32 CLI records in PSRAM, shared CLI packet composition and transient-peer lifecycle over upstream reserved slots. No permanent task or SD schema change. Clear temporary slots in place only after Dispatcher releases callback references, restore after manual discovery if needed, preserve promoted contacts. CLI receive cannot affect text counters and has no automatic execution. Generic known-peer responses are bounded and tag-collision guarded. See MeshCoreRemoteCLI.md; target pending.
+
+## 4.6.6e partial remote execution and lifecycle
+
+4.6.6e Part 1 target accepted (ELF `34ee430b8...`, ESP-IDF 6.1.1): LOCAL 17/17, enclosing STORAGE 34/34 and all previous suites passed. Runtime PSRAM 640656 B, native engine 633040 B, after BLE internal free 226331 B, PSRAM free 7729940 B; worker/Main stack free 12704/1424 B. 108 contacts/two channels restored, clean; 48 commands/157 responses submitted, no reported failures. Part 2 implements guarded factory reset with new identity, persistent card-bound recovery marker, exclusive BLE bond ledger, and real PMU shutdown. Target compilation and isolated RESET 17/17, STORAGE 35/35 pending. Unknown/shared bonds refuse reset; normal startup may persist ownership metadata. No actual destructive verification, SD formatting, version bump or GitHub writes. See [MeshCoreResetLifecycle.md](MeshCoreResetLifecycle.md) for precise policy, implementation and test limits. Protocol v7 remains advertised until 4.6.6f conformance audit.
+
+
+## 4.6.6f candidate — inbound telemetry and RX-delay behavior
+
+Known permanent authenticated peers may request telemetry type 3. Shared permission helper applies mode, contact flags, inverse mask, base requirement and extra location-sharing gate before sampling cached/platform measurements outside the snapshot mutex. Upstream creates tagged encrypted direct/PATH responses. Unknown/anonymous inbound requests are not served. RX delay now uses pinned score formula bounded at 32 seconds; metadata follows pool slot across delay/reuse. Receipt timestamps retain processing-time semantics. Existing pending-packet wake policy and mandatory final CAD remain unchanged; no new task. Nonzero delay can postpone storage/lifecycle operations because inbound queue is busy. Target integration remains pending. See [MeshCoreProtocolConformance.md](MeshCoreProtocolConformance.md).
+
+## 4.6.7b implementation organization
+
+NativeEngine methods now live in `MeshCoreEngine.cpp`, `EngineReceive.cpp`, `EngineDataset.cpp`, `EngineMessaging.cpp`, `EngineSync.cpp`, `EngineScope.cpp`, `EngineAdvanced.cpp`, and `EngineData.cpp`; shared private helpers in `EngineInternal.h`. All original engine method bodies relocated without changing public class layout. Binary/CLI slot mechanics share `RepositorySlots.h`; distinct ID and resolution policies remain. See `MeshCoreRestructuring.md`; target verification pending.

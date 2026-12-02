@@ -35,4 +35,7 @@ namespace hardware::axp2101 {
     bool is_power_enabled(Rail rail);
     // Thread-safe cached copy; no I2C transaction.
     BatteryState get_battery_state();
+    // Task context, after all application I/O is quiescent. Requests PMU
+    // power-off (not sleep). An ACK to the register write is not proof of off.
+    esp_err_t power_off();
 }

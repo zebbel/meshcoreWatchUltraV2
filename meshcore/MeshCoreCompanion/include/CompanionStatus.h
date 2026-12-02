@@ -18,6 +18,6 @@ namespace meshcore {
         uint32_t operation_revision = 0;
         // Host-submission evidence, not acknowledgement by the phone app.
         uint32_t sync_submitted=0,sync_marked=0,sync_missing=0,sync_aborted=0;
-        uint32_t waiting_submitted=0;
+        uint32_t waiting_submitted=0,data_push_dropped=0;
     };
 }

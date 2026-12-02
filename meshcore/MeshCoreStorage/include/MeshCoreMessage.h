@@ -1,5 +1,6 @@
 #pragma once
 #include "esp_err.h"
+#include "CompanionData.h"
 #include <stddef.h>
 #include <stdint.h>
 
@@ -58,6 +59,8 @@ namespace meshcore {
         MessageInfo message{};
         uint8_t channel_slot=0xff;
         uint64_t latest_received_id=0;
+        BinaryRecord binary{}; // binary.id nonzero selects response 27
+        CliRecord cli{}; // CLI types 1/3, independent of text conversations
     };
     struct MessageSendResult {
         bool flood=false;

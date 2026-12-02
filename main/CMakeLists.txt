@@ -5,13 +5,27 @@ idf_build_get_property(verify_writes MESHCORE_VERIFY_STORAGE_WRITES)
 idf_build_get_property(verify_restart MESHCORE_VERIFY_BLE_RESTART)
 set(app_source "main.cpp")
 set(verification_requires "")
+set(verification_include "")
 if(verification)
-    set(app_source "../hardware/hardware/HardwareVerification.cpp")
+    set(app_source "../hardware/hardware/HardwareVerification.cpp"
+        "verification/VerifyAdverts.cpp"
+        "verification/VerifyMessages.cpp"
+        "verification/VerifyInbox.cpp"
+        "verification/VerifySync.cpp"
+        "verification/VerifyAdvanced.cpp"
+        "verification/VerifyProtocol.cpp"
+        "verification/VerifyScope.cpp"
+        "verification/VerifyData.cpp"
+        "verification/VerifyCli.cpp"
+        "verification/VerifyLocal.cpp"
+        "verification/VerifyReset.cpp"
+    )
+    set(verification_include "verification")
     set(verification_requires Scheduler MeshCoreStorage Bluetooth AXP2101 heap esp_pm esp_hw_support log)
 endif()
 idf_component_register(
-    SRCS "${app_source}"
-    PRIV_INCLUDE_DIRS "."
+    SRCS ${app_source}
+    PRIV_INCLUDE_DIRS "." ${verification_include}
     PRIV_REQUIRES core hardware meshcore services watch_ui ${verification_requires}
 )
 if(verification AND MESHCORE_VERIFY_LIVE_SYNC)

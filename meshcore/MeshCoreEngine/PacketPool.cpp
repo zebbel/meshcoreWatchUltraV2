@@ -7,6 +7,12 @@ namespace meshcore::engine {
         for(size_t i = 0; i < capacity; ++i) if(packet == &packets_[i]) return i;
         return capacity;
     }
+    void PacketPool::record_signal(mesh::Packet *packet,float rssi,float snr){
+        const auto i=index_of(packet);if(i<capacity&&slots_[i]==Slot::held)signals_[i]={rssi,snr,true};
+    }
+    PacketPool::ReceiveSignal PacketPool::receive_signal(const mesh::Packet *packet) const {
+        const auto i=index_of(packet);return i<capacity&&slots_[i]!=Slot::free?signals_[i]:ReceiveSignal{};
+    }
     bool PacketPool::due(uint32_t when, uint32_t now){
         // Upstream schedules within the signed 32-bit half range, including wrap.
         return static_cast<uint32_t>(now - when) < UINT32_C(0x80000000);
@@ -23,6 +29,7 @@ namespace meshcore::engine {
             slots_[i] = Slot::held;
             ++used_; if(used_ > high_water_) high_water_ = used_;
             reset_packet(packets_[i]);
+            signals_[i]={};
             return &packets_[i];
         }
         ++exhaustions_;
@@ -33,6 +40,7 @@ namespace meshcore::engine {
         const auto i = index_of(packet);
         if(i == capacity || slots_[i] != Slot::held){ ++invalid_operations_; return; }
         reset_packet(packets_[i]);
+        signals_[i]={};
         slots_[i] = Slot::free;
         --used_;
     }

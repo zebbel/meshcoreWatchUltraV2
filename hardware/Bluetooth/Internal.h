@@ -1,18 +1,11 @@
 #pragma once
 #include "BluetoothTransport.h"
+#include "FrameQueue.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 #include "host/ble_hs.h"
 #include "nimble/nimble_npl.h"
 namespace hardware::bluetooth::detail {
-    struct Ring {
-        Frame frames[queue_capacity]{};
-        size_t head=0, count=0;
-        void clear(){head=count=0;}
-        bool push(const Frame &f){if(count==queue_capacity)return false;frames[(head+count)%queue_capacity]=f;++count;return true;}
-        Frame &front(){return frames[head];}
-        void pop(){if(count){head=(head+1)%queue_capacity;--count;}}
-    };
     struct Slot {
         char name[max_name_length+1]{};
         Uuids uuids{};
@@ -37,6 +30,9 @@ namespace hardware::bluetooth::detail {
     struct LifecycleGuard { SemaphoreHandle_t m; bool held; LifecycleGuard(); ~LifecycleGuard(); LifecycleGuard(const LifecycleGuard&)=delete; };
     Slot *find(const char *name);
     bool valid_name(const char *name);
+    // Called with lifecycle guard held and host off; never hold data mutex
+    // across this persistent scope update.
+    esp_err_t note_bond_scope(const char *consumer);
     void notify(Slot &s);
     void notify_all();
     void clear_frames(Slot &s);

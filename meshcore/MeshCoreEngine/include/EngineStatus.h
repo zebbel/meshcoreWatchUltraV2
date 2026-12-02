@@ -24,5 +24,14 @@ namespace meshcore {
         size_t inbox_count=0,inbox_capacity=0;
         uint32_t inbox_evictions=0,inbox_unsynced_evictions=0,confirmation_dropped=0;
         size_t pool_capacity = 0, pool_free = 0, pool_high_water = 0;
+        uint32_t advanced_queued=0,advanced_completed=0,advanced_timeouts=0,advanced_cancelled=0,advanced_tx_failed=0;
+        uint32_t keepalives_queued=0,keepalives_acked=0;
+        size_t signed_adverts=0,active_connections=0;
+        bool advanced_pending=false;
+        size_t binary_pending=0,data_push_pending=0;
+        uint32_t binary_evictions=0,data_push_dropped=0,binary_received=0;
+        size_t cli_pending=0;bool anonymous_peer_active=false;
+        uint32_t cli_received=0,cli_evictions=0,cli_queued=0;
+        uint32_t data_tx_queued=0,tx_flood_completed=0,tx_direct_completed=0;
     };
 }

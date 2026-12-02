@@ -22,6 +22,9 @@ namespace meshcore::engine {
         mesh::Packet *removeOutboundByIdx(int i) override;
         void queueInbound(mesh::Packet *packet, uint32_t scheduled_for) override;
         mesh::Packet *getNextInbound(uint32_t now) override;
+        struct ReceiveSignal { float rssi=0,snr=0; bool valid=false; };
+        void record_signal(mesh::Packet *packet,float rssi,float snr);
+        ReceiveSignal receive_signal(const mesh::Packet *packet) const;
         size_t inbound_count() const { return inbound_.count; }
         size_t high_water() const { return high_water_; }
         uint32_t exhaustions() const { return exhaustions_; }
@@ -32,6 +35,7 @@ namespace meshcore::engine {
         struct Queue { Entry entries[capacity]{}; size_t count = 0; };
         mesh::Packet packets_[capacity]{};
         Slot slots_[capacity]{};
+        ReceiveSignal signals_[capacity]{};
         Queue outbound_{}, inbound_{};
         size_t used_ = 0, high_water_ = 0;
         uint32_t exhaustions_ = 0, invalid_operations_ = 0;
