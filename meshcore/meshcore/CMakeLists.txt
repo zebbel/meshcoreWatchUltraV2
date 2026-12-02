@@ -7,6 +7,10 @@ idf_component_register(
 
 # Explicit test-only hooks. Never enable for the ordinary app_main.
 idf_build_get_property(verification MESHCORE_HARDWARE_VERIFICATION)
-if(verification AND MESHCORE_VERIFY_LIVE_SYNC)
+idf_build_get_property(verify_live_sync MESHCORE_VERIFY_LIVE_SYNC)
+if(verification AND verify_live_sync)
     target_compile_definitions(${COMPONENT_LIB} PRIVATE MESHCORE_VERIFY_LIVE_SYNC=1)
+endif()
+if(verification)
+    target_compile_definitions(${COMPONENT_LIB} PRIVATE MESHCORE_VERIFY_INTEGRATION=1)
 endif()

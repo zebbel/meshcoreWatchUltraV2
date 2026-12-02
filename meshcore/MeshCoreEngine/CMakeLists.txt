@@ -6,6 +6,7 @@ idf_component_register(
 )
 # PUBLIC because verification changes the NativeEngine class layout.
 idf_build_get_property(verification MESHCORE_HARDWARE_VERIFICATION)
-if(verification AND MESHCORE_VERIFY_LIVE_SYNC)
+idf_build_get_property(verify_live_sync MESHCORE_VERIFY_LIVE_SYNC)
+if(verification AND verify_live_sync)
     target_compile_definitions(${COMPONENT_LIB} PUBLIC MESHCORE_VERIFY_LIVE_SYNC=1)
 endif()

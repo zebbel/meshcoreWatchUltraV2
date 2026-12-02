@@ -1,6 +1,9 @@
 #include "PacketFixtures.h"
 namespace watch_verification {
-    AdvertResult verify_protocol(){
+    bool run_integration_verification();
+    bool run_live_integration_verification();
+    bool run_stability_verification();
+    static AdvertResult verify_protocol_core(){
         AdvertResult result{};constexpr char t[]="PROTOCOL_TEST";
         auto expect=[&](bool ok,const char *label){if(ok){++result.passed;ESP_LOGI(t,"PASS: %s",label);}else{++result.failed;ESP_LOGE(t,"FAIL: %s",label);}};
         NodeSettings settings{};uint8_t out[258]{};
@@ -12,9 +15,9 @@ namespace watch_verification {
             lengths&=accepted&&!companion::valid_command_length(uint8_t(id),0)&&!companion::valid_command_length(uint8_t(id),259);
         }
         expect(commands==59&&lengths,"all 59 defined IDs have bounded accepted lengths");
-        expect(companion::device_info(14,settings,123456,"Dec  2 2026","LilyGO T-Watch Ultra","native-v2/4.6.6",out,sizeof(out))==82&&out[0]==13&&out[1]==14&&out[2]==200&&out[3]==40&&out[4]==0x40&&out[5]==0xe2&&out[6]==1&&!out[7]&&!out[19]&&!out[59]&&!out[79]&&!out[80]&&!out[81],"v14 device information and little-endian PIN");
+        expect(companion::device_info(companion::advertised_protocol,settings,123456,"Dec  2 2026","LilyGO T-Watch Ultra",companion::firmware_identification,out,sizeof(out))==82&&out[0]==13&&out[1]==14&&out[2]==200&&out[3]==40&&out[4]==0x40&&out[5]==0xe2&&out[6]==1&&!out[7]&&!out[19]&&!out[59]&&!out[79]&&!out[80]&&!out[81]&&!std::strcmp(reinterpret_cast<const char*>(out+60),companion::firmware_identification),"permanent v14 device information, firmware identity and little-endian PIN");
         settings.path_hash_mode=2;settings.repeating=true;
-        expect(companion::device_info(14,settings,0,"date","name","version",out,82)==82&&out[80]==0&&out[81]==2&&!companion::device_info(14,settings,0,"date","name","version",out,81),"companion-only repeat flag, hash mode and capacity guard");
+        expect(companion::device_info(companion::advertised_protocol,settings,0,"date","name","version",out,82)==82&&out[80]==0&&out[81]==2&&!companion::device_info(companion::advertised_protocol,settings,0,"date","name","version",out,81),"companion-only repeat flag, hash mode and capacity guard");
         expect(companion::device_info(7,settings,0,"date","name","version",out,80)==80&&out[1]==7,"legacy device information length");
         expect(companion::valid_command_length(14,9)&&companion::valid_command_length(14,13)&&!companion::valid_command_length(14,10)&&!companion::valid_command_length(63,47)&&companion::valid_command_length(63,48),"optional fields accepted only at complete boundaries");
         telemetry::Sample sample{};sample.battery_mv=3700;sample.temperature_valid=true;sample.temperature_c=-5.5f;
@@ -67,4 +70,25 @@ namespace watch_verification {
         meshcore_port::crypto::wipe(am,sizeof(MessageFixture));meshcore_port::crypto::wipe(bm,sizeof(MessageFixture));heap_caps_free(am);heap_caps_free(bm);return result;
     }
 
+    AdvertResult verify_protocol(){
+        auto result=verify_protocol_core();
+        // Independent INTEGRATION_TEST count; the existing runner must not
+        // accept a partially executed or failed integration suite. Run after
+        // the protocol fixture returns, so its stack and PSRAM are released.
+        if(result.failed==0 && result.passed==20){
+            if(!run_integration_verification()){
+                ++result.failed;
+                ESP_LOGE("LIVE_INTEGRATION_TEST","SKIPPED: Part 1 integration checks failed");
+                ESP_LOGE("STABILITY_TEST","SKIPPED: Part 1 integration checks failed");
+            }else if(!run_live_integration_verification()){
+                ++result.failed;
+                ESP_LOGE("STABILITY_TEST","SKIPPED: Part 2 integration checks failed");
+            }else if(!run_stability_verification())++result.failed;
+        }else{
+            ESP_LOGE("INTEGRATION_TEST","SKIPPED: baseline protocol checks failed");
+            ESP_LOGE("LIVE_INTEGRATION_TEST","SKIPPED: baseline protocol checks failed");
+            ESP_LOGE("STABILITY_TEST","SKIPPED: baseline protocol checks failed");
+        }
+        return result;
+    }
 }

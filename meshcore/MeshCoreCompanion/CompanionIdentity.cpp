@@ -24,7 +24,7 @@ namespace meshcore {
                 if(n<2){error(illegal_arg);break;}
                 app_target_version_=p[1];
                 output_.length=uint16_t(companion::device_info(companion::advertised_protocol,settings,h.configured_pin?h.configured_pin():0,
-                    __DATE__,"LilyGO T-Watch Ultra","native-v2/4.6.6",o,sizeof(output_.data)));
+                    __DATE__,"LilyGO T-Watch Ultra",companion::firmware_identification,o,sizeof(output_.data)));
                 if(!output_.length)error(bad_state);
                 break;
             case 19: // controlled reboot; acknowledge before teardown

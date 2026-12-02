@@ -3,13 +3,11 @@
 #include <algorithm>
 #include <cstring>
 namespace meshcore::companion {
-// Keep production advertisement conservative until full conformance acceptance.
-#ifdef MESHCORE_VERIFY_PROTOCOL_V14
+// Firmware protocol capability is independent of the app's requested version.
 constexpr uint8_t advertised_protocol=14;
-#else
-constexpr uint8_t advertised_protocol=7;
-#endif
-constexpr uint8_t candidate_protocol=14;
+constexpr uint8_t candidate_protocol=advertised_protocol; // retained source compatibility
+inline constexpr char firmware_identification[]="native-v2/4.6.7c";
+static_assert(sizeof(firmware_identification)<=20, "DEVICE_QUERY firmware field overflow");
 constexpr size_t device_info_v7_size=80,device_info_v14_size=82;
 constexpr bool known_command(uint8_t id){return (id>=1&&id<=43)||(id>=50&&id<=52)||(id>=54&&id<=66);}
 // Accepted wire lengths, including the command byte. Content checks remain
