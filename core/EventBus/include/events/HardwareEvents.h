@@ -14,4 +14,5 @@ namespace events {
     struct ChargerDisconnected {};
     struct PowerKeyShortPressed {};
     struct ButtonLongPressed { ButtonId button; }; // POWER hardware classification
+    struct MotionStatusChanged { uint32_t revision; };
 }

@@ -60,13 +60,17 @@ User owns EEZ design, exports and application logic. LVGL 9.5.0 exactly for both
 | 6.0 | EEZ configuration and generated source | User-published `08286ec` |
 | 6.1 | [CO5300](CO5300.md) driver; ordinary controller sleep, retain ALDO2; official Espressif 2.2.0 | Ordinary startup confirmed; warning cleanup confirmed; user-published `8381773` |
 | 6.2 | [CST9217/CST9220](CST9217.md) native driver; normal scanning for active/wake-only, reset-required sleep if touch wake disabled | Target startup confirmed; user-published `105dd8b`; physical touch/wake not fully verified |
-| 6.3 | [Buttons](Buttons.md): GPIO0 debounce and level wake; PMU POWER edges/long/short; events only | Implemented locally; target build/startup pending |
-| 6.4 | BHI260AP on-sensor low-power wrist recognition | Planned |
+| 6.3 | [Buttons](Buttons.md): GPIO0 debounce and level wake; PMU POWER edges/long/short; events only | Ordinary target startup confirmed; user-published `b84ae8b`; physical press/wake checks deferred |
+| 6.4 | [BHI260AP](BHI260AP.md): pinned Bosch API/Klio, wrist, steps, activity, stationary/significant motion, orientation and independent one-shot IMU | Implemented locally; Bosch dependency uses a pinned Git submodule, unmodified upstream API compiled directly; target build/startup pending |
 | 6.5 | LVGL 9.5.0 port and display buffers | Planned |
 | 6.6 | WatchUI owner, event-driven sleep/wake and scheduling | Planned |
 | 6.7 | User EEZ export and application integration interface | Planned |
 
 Stage 7 addresses overall power consumption using complete display/touch/motion infrastructure. Stage 8 is the user application. No automatic GitHub publication or release.
+
+## Stage 7 — Coordinated shutdown (user-approved addition)
+
+Short POWER press wakes the display. A POWER hold of 2 seconds notifies the UI to show the user-owned shutdown confirmation screen; no unconfirmed software shutdown. On confirmation, expose a public shutdown request API, reuse the existing MeshCore lifecycle, freeze new operations, save dirty MeshCore state, stop LoRa/Bluetooth/GPS, suspend LVGL and sleep the display, disable unused peripherals and request AXP2101 power-off. Recover if the request fails. Verify persistence, shutdown and subsequent power-on. Configure and verify the PMU independent 10-second emergency cutoff; it must work even when ESP32 firmware is frozen. Pressing POWER when off powers on the watch. Emergency cutoff cannot guarantee graceful persistence. Normal display sleep remains independent of shutdown. These are Stage 7 requirements, not implemented in 6.4.
 
 ## Deferred work
 

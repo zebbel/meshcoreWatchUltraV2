@@ -7,6 +7,7 @@
 #include "CO5300.h"
 #include "CST9217.h"
 #include "Buttons.h"
+#include "BHI260AP.h"
 #include "Startup.h"
 
 #include "esp_log.h"
@@ -34,6 +35,8 @@ namespace hardware {
         if(touch_error != ESP_OK) ESP_LOGW("hardware", "Touch unavailable: %s; continuing", esp_err_to_name(touch_error));
         const auto button_error = buttons::init();
         if(button_error != ESP_OK) ESP_LOGW("hardware", "BOOT unavailable: %s; continuing", esp_err_to_name(button_error));
+        const auto motion_error = bhi260ap::init();
+        if(motion_error != ESP_OK) ESP_LOGW("hardware", "Motion sensor unavailable: %s; continuing", esp_err_to_name(motion_error));
         ESP_LOGI("hardware", "Foundation initialized");
     }
 
@@ -42,6 +45,7 @@ namespace hardware {
         axp2101::loop();
         buttons::loop();
         cst9217::loop();
+        bhi260ap::loop();
         update_usb_sleep_policy();
     }
 }
