@@ -10,12 +10,15 @@ namespace hardware::axp2101 {
         uint8_t percentage = 0;
         uint16_t voltage_mv = 0;
         bool charging = false;
-        bool charger_connected = false;
+        bool charger_connected = false; // Normal charger indication (VBUS good and not VINDPM).
         bool battery_present = false;
         bool valid = false; // Status registers read successfully.
         bool percentage_valid = false;
         bool voltage_valid = false;
         int64_t sampled_at_us = 0;
+        // Conservative safety indication; meaningful only when valid.
+        // Do not use this flag for the display stay-awake policy.
+        bool external_power_possible = false;
     };
 
     // Observed PMU flags, not a direct level register or exact edge history.
@@ -32,7 +35,7 @@ namespace hardware::axp2101 {
     PowerKeyState get_power_key_state(); // Task-safe cached copy.
 
     // Published events (EventBus: events/HardwareEvents.h):
-    // events::ChargerConnected / ChargerDisconnected: observed valid VBUS transition.
+    // events::ChargerConnected / ChargerDisconnected: observed valid charger_connected transition.
     //     Empty payload. Initial state is pulled; rapid transitions may coalesce.
     // events::PowerKeyShortPressed: PMU short-key interrupt, empty payload.
     //     Existing compatibility event; rejected short/charger publications retry.

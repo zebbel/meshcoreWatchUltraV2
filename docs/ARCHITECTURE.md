@@ -91,7 +91,7 @@ sequenceDiagram
 
 ## Power modes
 
-Display sleep, ESP32 automatic light sleep and PMU power-off are independent. Screen inactivity stops LVGL/app ticks and sleeps the CO5300 while MeshCore remains available. Touch wake-only continues normal scanning; step sensing may retain ALDO4. External power keeps the screen awake and prevents automatic light sleep through VBUS protection. CPU DFS remains 80–160 MHz; actual residency depends on locks and runnable work.
+Display sleep, ESP32 automatic light sleep and PMU power-off are independent. Screen inactivity stops LVGL/app ticks and sleeps the CO5300 while MeshCore remains available. Touch wake-only continues normal scanning; step sensing may retain ALDO4. Normal charger detection keeps the screen awake. The separate conservative external-power-possible indication protects automatic light sleep and shutdown even when the display may sleep. CPU DFS remains 80–160 MHz; actual residency depends on locks and runnable work.
 
 Graceful shutdown is battery-only, confirmed by a user action, and coordinated by Main. MeshCore drains accepted work and saves dirty state, then releases RF/BLE; the coordinator suspends GPS, UI, touch and motion, checks rails/power and requests PMU off. A failure initiates recovery rather than forced sleep/reboot. Independent 10 s POWER cutoff does not require firmware cooperation and can lose unsaved state. See [PowerService](services/PowerService.md).
 

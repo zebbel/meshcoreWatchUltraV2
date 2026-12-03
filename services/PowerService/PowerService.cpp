@@ -34,7 +34,7 @@ uint32_t long_sequence=0;
 bool power_seen=false,observed_any=false,previous_valid=false,previous_usb=false;
 int64_t deadline=0;
 
-bool battery_only(const pmu::BatteryState &b){return b.valid&&b.battery_present&&!b.charger_connected;}
+bool battery_only(const pmu::BatteryState &b){return b.valid&&b.battery_present&&!b.external_power_possible;}
 void publish(bool reset_ack=false,bool terminal=false){
     ++state.revision;
     portENTER_CRITICAL(&lock);
@@ -109,7 +109,7 @@ void observe(const pmu::BatteryState &b){
         if(power_seen && b.charger_connected!=previous_usb){
             if(b.charger_connected)++state.usb_connects;else ++state.usb_disconnects;
             changed=true;
-            ESP_LOGI(tag,"USB %s; existing VBUS light-sleep guard retained",b.charger_connected?"connected":"disconnected");
+            ESP_LOGI(tag,"Normal charger indication %s; external power possible=%u",b.charger_connected?"connected":"disconnected",unsigned(b.external_power_possible));
         }
         previous_usb=b.charger_connected;power_seen=true;
     }
@@ -215,6 +215,7 @@ void loop(){
 Diagnostics get_diagnostics(){
     Diagnostics d;d.shutdown=get_status();const auto b=pmu::get_battery_state();
     d.battery_valid=b.valid;d.battery_present=b.battery_present;d.vbus=b.charger_connected;d.charging=b.charging;
+    d.external_power_possible=b.external_power_possible;
     d.voltage_valid=b.voltage_valid;d.percentage_valid=b.percentage_valid;d.voltage_mv=b.voltage_mv;
     d.percentage=b.percentage;d.battery_sample_us=b.sampled_at_us;
     d.internal_free=heap_caps_get_free_size(MALLOC_CAP_INTERNAL|MALLOC_CAP_8BIT);

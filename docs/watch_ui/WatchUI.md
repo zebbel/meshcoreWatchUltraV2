@@ -17,7 +17,7 @@ T -->|Shutdown transaction| Q["Quiesce and acknowledge"]
 Q -->|Recovery| W
 ```
 
-Default 10 s timeout, 40% brightness, touch/wrist wake true. POWER short and BOOT reset activity; 2 s POWER wakes for confirmation; wrist wakes asleep only. Touch wake is consumed until active release. Valid VBUS keeps display awake even fully charged; disconnect restarts timeout. Retain last valid VBUS on invalid sample. Awake app tick roughly every 100 ms; held input processed 33 ms; LVGL schedules its own deadlines. No periodic UI tick asleep and no wake on network activity. Startup 250 ms blank animation window accommodates existing 200 ms fade, followed by full successful redraw. Future longer animations may require review. Fault stays headless; no automatic retry.
+Default 10 s timeout, 40% brightness, touch/wrist wake true. POWER short and BOOT reset activity; 2 s POWER wakes for confirmation; wrist wakes asleep only. Touch wake is consumed until active release. A valid normal charger indication (`BatteryState::charger_connected`, VBUS good AND NOT VINDPM) keeps the display awake even fully charged; loss of that indication restarts timeout. Retain the last valid indication on invalid sample. The separate conservative `external_power_possible` flag is for System and shutdown safety, not display wake. Awake app tick roughly every 100 ms; held input processed 33 ms; LVGL schedules its own deadlines. No periodic UI tick asleep and no wake on network activity. Startup 250 ms blank animation window accommodates existing 200 ms fade, followed by full successful redraw. Future longer animations may require review. Fault stays headless; no automatic retry.
 
 ## Public API
 

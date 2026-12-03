@@ -36,10 +36,10 @@ D -->|No| L["Hold VBUS lock"]
 
 ## Public types and constants
 
-No public custom structures or constants. Parameters are booleans: `valid` indicates a successful PMU status read; `connected` indicates external power.
+No public custom structures or constants. Parameters are booleans: `valid` indicates a successful PMU status read; `connected` is supplied from `BatteryState::external_power_possible` (VBUS good OR VINDPM), not the normal charger indication used by WatchUI.
 ## Operation, errors and power behavior
 
-Requires SDK PM, tickless idle and USB Serial/JTAG connection protection. An invalid sample retains/acquires protection, not evidence that USB is unplugged. The lock is independent of other SDK/driver locks; releasing it does not guarantee sleep. Display sleep does not imply system light sleep. Active GPS and SD work may prevent light sleep. No deep-sleep substitution or power-off API here; use [PowerService](../services/PowerService.md).
+Requires SDK PM, tickless idle and USB Serial/JTAG connection protection. An invalid sample retains/acquires protection, not evidence that USB is unplugged. The lock is independent of other SDK/driver locks; releasing it does not guarantee sleep. Display sleep does not imply system light sleep. An ambiguous PMU input can keep this guard held without keeping the display awake. Active GPS and SD work may prevent light sleep. No deep-sleep substitution or power-off API here; use [PowerService](../services/PowerService.md).
 
 ## Usage
 

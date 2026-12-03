@@ -11,7 +11,7 @@
 
 namespace hardware::system {
     namespace {
-        // Main-owned, permanent handle. Hold only while USB power is present
+        // Main-owned, permanent handle. Hold only while external power is possible
         // or the PMU has not provided a valid power sample.
         esp_pm_lock_handle_t usb_sleep_lock = nullptr;
         bool usb_sleep_locked = false;
@@ -43,7 +43,7 @@ namespace hardware::system {
         if(hold){
             ESP_ERROR_CHECK(esp_pm_lock_acquire(usb_sleep_lock));
             usb_sleep_locked = true;
-            ESP_LOGI("System", "VBUS sleep guard acquired (%s)", valid ? "USB power present" : "PMU state unknown");
+            ESP_LOGI("System", "VBUS sleep guard acquired (%s)", valid ? "external power possible" : "PMU state unknown");
         }else{
             ESP_ERROR_CHECK(esp_pm_lock_release(usb_sleep_lock));
             usb_sleep_locked = false;

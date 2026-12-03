@@ -39,6 +39,7 @@ namespace hardware::axp2101 {
         bool announced_charger = false;
         bool charger_known = false;
         bool charger_target = false;
+        uint8_t last_input_flags = 0xff; // Main only; log first valid sample and changes.
         uint32_t pending_keys = 0;
 
         struct Guard {
@@ -156,9 +157,12 @@ namespace hardware::axp2101 {
                 state.valid = read(0x00, status, sizeof(status)) == ESP_OK;
                 if(state.valid){
                     state.battery_present = (status[0] & 0x08) != 0;
-                    // VINDPM means input-voltage limiting, not a disconnected cable.
-                    // Conservatively retain the VBUS guard on either indication.
-                    state.charger_connected = (status[0] & 0x20) != 0 || (status[1] & 0x08) != 0;
+                    const bool vbus_good = (status[0] & 0x20) != 0;
+                    const bool vindpm = (status[1] & 0x08) != 0;
+                    // Preserve Stage 6 normal charger detection for display/events.
+                    // Safety consumers must continue to treat either bit conservatively.
+                    state.charger_connected = vbus_good && !vindpm;
+                    state.external_power_possible = vbus_good || vindpm;
                     state.charging = ((status[1] >> 5) & 3) == 1 && (status[1] & 7) <= 3;
                 }
                 if(state.battery_present){
@@ -177,10 +181,18 @@ namespace hardware::axp2101 {
             cached = state;
             portEXIT_CRITICAL(&state_lock);
             if(state.valid){
+                const bool vbus_good = (status[0] & 0x20) != 0;
+                const bool vindpm = (status[1] & 0x08) != 0;
+                const uint8_t input_flags = (vbus_good ? 1U : 0U) | (vindpm ? 2U : 0U);
+                if(input_flags != last_input_flags){
+                    last_input_flags = input_flags;
+                    ESP_LOGI("AXP2101", "VBUS status: good=%u VINDPM=%u charger_connected=%u external_power_possible=%u",
+                             unsigned(vbus_good), unsigned(vindpm), unsigned(state.charger_connected), unsigned(state.external_power_possible));
+                }
                 charger_target = state.charger_connected;
                 if(!charger_known){ announced_charger = charger_target; charger_known = true; }
             }
-            next_sample = state.sampled_at_us + (!state.valid ? retry_us : state.charger_connected ? usb_interval_us : battery_interval_us);
+            next_sample = state.sampled_at_us + (!state.valid ? retry_us : state.external_power_possible ? usb_interval_us : battery_interval_us);
             return state.valid;
         }
 

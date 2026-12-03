@@ -15,12 +15,13 @@ namespace services::power_service {
     };
     struct Diagnostics {
         Status shutdown{};
-        bool battery_valid=false, battery_present=false, vbus=false, charging=false;
+        bool battery_valid=false, battery_present=false, vbus=false, charging=false; // vbus: normal charger indication
         bool voltage_valid=false, percentage_valid=false;
         uint16_t voltage_mv=0;
         uint8_t percentage=0;
         int64_t battery_sample_us=0;
         uint32_t internal_free=0, internal_largest=0, psram_free=0;
+        bool external_power_possible=false; // conservative safety indication; use battery_valid
     };
     void init(); // Main only, before Startup release
     void loop(); // Main only; no new task

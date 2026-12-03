@@ -16,7 +16,8 @@ namespace hardware {
     namespace {
         void update_usb_sleep_policy(){
             const auto power = axp2101::get_battery_state();
-            system::update_usb_power(power.valid, power.charger_connected);
+            // Safety guard is deliberately independent of the display charger policy.
+            system::update_usb_power(power.valid, power.external_power_possible);
         }
     }
 

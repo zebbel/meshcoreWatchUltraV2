@@ -42,7 +42,7 @@ sequenceDiagram
     Note over P,H: If request fails or CPU remains running, recover owners
 ```
 
-Wait up to 30 s for MeshCore safe preparation. Native reception can continue during drain, so traffic may prevent safe preparation. Existing commands and response/ACK windows finish; no forced packet discard or skipped dirty flush. Then 15 s peripheral cleanup deadline. Verify touch/GPS state and motion rail off, ALDO2 retained, no other owned peripheral rails on. Final VBUS good or VINDPM denies power-off. Observe up to 1 s after request (also on ambiguous I/O failure). On failure initiate MeshCore cancel and UI/GPS/motion restore; 15 s recovery deadline; report original and recovery errors separately. No automatic retry or fallback reboot/sleep. One-shot motion work canceled, not reissued. These deadlines bound coordinator waits, not a hardware operation already blocking inside a driver. See [MeshCore power interface](../meshcore/Architecture.md).
+Wait up to 30 s for MeshCore safe preparation. Native reception can continue during drain, so traffic may prevent safe preparation. Existing commands and response/ACK windows finish; no forced packet discard or skipped dirty flush. Then 15 s peripheral cleanup deadline. Verify touch/GPS state and motion rail off, ALDO2 retained, no other owned peripheral rails on. Cached admission and continued shutdown require valid battery-present state with neither VBUS good nor VINDPM (`external_power_possible=false`). The final fresh PMU check still denies power-off for either bit. Normal charger detection may be false when safety eligibility is false; do not bypass the safety check. Observe up to 1 s after request (also on ambiguous I/O failure). On failure initiate MeshCore cancel and UI/GPS/motion restore; 15 s recovery deadline; report original and recovery errors separately. No automatic retry or fallback reboot/sleep. One-shot motion work canceled, not reissued. These deadlines bound coordinator waits, not a hardware operation already blocking inside a driver. See [MeshCore power interface](../meshcore/Architecture.md).
 
 ## API
 
@@ -73,7 +73,8 @@ Wait up to 30 s for MeshCore safe preparation. Native reception can continue dur
 | Field(s) | Meaning |
 | --- | --- |
 | `shutdown` | Status snapshot. |
-| `battery_valid, battery_present, vbus, charging` | Cached power validity and state. |
+| `battery_valid, battery_present, vbus, charging` | Cached power validity and state; `vbus` is the normal charger indication. USB transition counters track this normal indication, not physical cable events. |
+| `external_power_possible` | Conservative safety indication, meaningful with `battery_valid`. |
 | `voltage_valid, percentage_valid, voltage_mv, percentage` | Validity and battery measurements. |
 | `battery_sample_us` | Monotonic sample time. |
 | `internal_free, internal_largest, psram_free` | Bytes of current heap and largest internal block. |
