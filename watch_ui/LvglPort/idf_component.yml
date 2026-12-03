@@ -1,0 +1,5 @@
+dependencies:
+  idf: ">=6.1.1"
+  lvgl/lvgl:
+    version: "==9.5.0"
+    public: true

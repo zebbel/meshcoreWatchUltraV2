@@ -2,7 +2,7 @@
 
 ## Checkout and build
 
-Use the V2 repository with ESP-IDF 6.1.1, ESP32-S3 target, existing `sdkconfig`, `sdkconfig.defaults`, partition table and pinned submodules. Do not silently update dependencies or recreate the SDK configuration. Stage 6.1 adds the exact `espressif/esp_lcd_co5300==2.2.0` managed dependency (including its declared transitive dependency); leave IDF Component Manager enabled and permit initial registry retrieval. Review the resolved lockfile from the real build. No LVGL dependency until 6.5; then pin 9.5.0 to match EEZ. `git submodule status` should show the pins documented in [MeshCorePort](MeshCorePort.md). Initialize registered submodules on a new clone with `git submodule update --init --recursive`.
+Use the V2 repository with ESP-IDF 6.1.1, ESP32-S3 target, existing `sdkconfig`, `sdkconfig.defaults`, partition table and pinned submodules. Do not silently update dependencies or recreate the SDK configuration. Stage 6.1 adds the exact `espressif/esp_lcd_co5300==2.2.0` managed dependency (including its declared transitive dependency); leave IDF Component Manager enabled and permit initial registry retrieval. Review the resolved lockfile from the real build. Stage 6.4 uses the pinned official Bosch Git submodule (see [BHI260AP](BHI260AP.md)). Stage 6.5 adds the exact `lvgl/lvgl==9.5.0` managed dependency to match EEZ and adds LVGL settings to `sdkconfig.defaults`. See [LvglPort](LvglPort.md) for existing-config handling; preserve the real `sdkconfig` and `dependencies.lock` and never edit managed sources. `git submodule status` should show the pins documented in [MeshCorePort](MeshCorePort.md). Initialize registered submodules on a new clone with `git submodule update --init --recursive`.
 
 ```powershell
 idf.py fullclean
@@ -35,3 +35,7 @@ Current baseline and limitations: [MeshCoreProductionBaseline](MeshCoreProductio
 ### Stage 6.2
 
 Baseline `8381773` (6.1 published). Native CST9217 requires no new managed dependency. Keep `dependencies.lock` tracked and `/managed_components/` ignored. Normal `idf.py reconfigure`, `idf.py build`, `idf.py flash monitor`; no erase. Check ordinary touch identity/mode log and MeshCore ready. Display remains dark until later WatchUI integration. Preserve user-maintained designer/export/application files. See [CST9217](CST9217.md) and [ROADMAP](ROADMAP.md).
+
+### Stage 6.5
+
+Baseline `9998bbf`, Stage 6.4 published and native sensor initialization confirmed. Apply the source ZIP at the repository root; no deletion or submodule registration needed. Use normal `idf.py reconfigure`, `idf.py build`, `idf.py flash monitor`; LVGL must resolve to 9.5.0. No user-authored EEZ files in the overlay. The display stays off, no task or input consumer until Stage 6.6. Verify `LvglPort: Ready` and the existing BHI260AP/MeshCore ready logs; keep functional tests deferred as agreed. See [LvglPort](LvglPort.md) for the approved memory/transport design and host evidence.

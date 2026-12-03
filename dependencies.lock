@@ -27,9 +27,17 @@ dependencies:
     source:
       type: idf
     version: 6.1.1
+  lvgl/lvgl:
+    component_hash: 184e532558c1c45fefed631f3e235423d22582aafb4630f3e8885c35281a49ae
+    dependencies: []
+    source:
+      registry_url: https://components.espressif.com/
+      type: service
+    version: 9.5.0
 direct_dependencies:
 - espressif/esp_lcd_co5300
 - idf
-manifest_hash: 27ad1906700ad29f1699c3c686c5bdcd0c37626f0a2aaf1e8f3b34d175dcd33b
+- lvgl/lvgl
+manifest_hash: 45dd8a9dd96e17d53a2c4a6c44868dd24d59f92675e4b9ee2362a027f006b2d5
 target: esp32s3
 version: 3.0.0

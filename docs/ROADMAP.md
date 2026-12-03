@@ -1,6 +1,6 @@
 # Development roadmap
 
-Current: Stage 5 ordinary startups confirmed and user-published at `838a2d3`; 4.7.4 deferred and 4.8 skipped. Stage 6 EEZ preparation baseline `08286ec`; 6.1 CO5300 driver startup and warning cleanup confirmed, user-published at `8381773`; 6.2 native CST9217/CST9220 initialized on target, user-published at `105dd8b`; 6.3 button foundation implemented locally, target build/startup pending. User deferred physical GPS checks because reception is unavailable at the PC. See [baseline](MeshCoreProductionBaseline.md) for recorded evidence and remaining physical checks.
+Current: Stage 5 ordinary startups confirmed and user-published at `838a2d3`; 4.7.4 deferred and 4.8 skipped. Stage 6 EEZ preparation baseline `08286ec`; 6.1 CO5300 driver startup and warning cleanup confirmed, user-published at `8381773`; 6.2 native CST9217/CST9220 initialized on target, user-published at `105dd8b`; 6.3 button foundation and 6.4 motion driver published by user; 6.4 native build/startup and motion firmware boot confirmed on 3 December 2026. Current development baseline `9998bbf`. User deferred physical GPS checks because reception is unavailable at the PC. See [baseline](MeshCoreProductionBaseline.md) for recorded evidence and remaining physical checks.
 
 | Stage | Scope and status |
 |---|---|
@@ -61,8 +61,8 @@ User owns EEZ design, exports and application logic. LVGL 9.5.0 exactly for both
 | 6.1 | [CO5300](CO5300.md) driver; ordinary controller sleep, retain ALDO2; official Espressif 2.2.0 | Ordinary startup confirmed; warning cleanup confirmed; user-published `8381773` |
 | 6.2 | [CST9217/CST9220](CST9217.md) native driver; normal scanning for active/wake-only, reset-required sleep if touch wake disabled | Target startup confirmed; user-published `105dd8b`; physical touch/wake not fully verified |
 | 6.3 | [Buttons](Buttons.md): GPIO0 debounce and level wake; PMU POWER edges/long/short; events only | Ordinary target startup confirmed; user-published `b84ae8b`; physical press/wake checks deferred |
-| 6.4 | [BHI260AP](BHI260AP.md): pinned Bosch API/Klio, wrist, steps, activity, stationary/significant motion, orientation and independent one-shot IMU | Implemented locally; Bosch dependency uses a pinned Git submodule, unmodified upstream API compiled directly; target build/startup pending |
-| 6.5 | LVGL 9.5.0 port and display buffers | Planned |
+| 6.4 | [BHI260AP](BHI260AP.md): pinned Bosch API/Klio, wrist, steps, activity, stationary/significant motion, orientation and independent one-shot IMU | User-published; native build/startup, firmware boot and default IDs 67/52 enabled; physical motion tests deferred by user |
+| 6.5 | [LVGL 9.5.0 port and display buffers](LvglPort.md) | Implemented locally; target build/startup pending |
 | 6.6 | WatchUI owner, event-driven sleep/wake and scheduling | Planned |
 | 6.7 | User EEZ export and application integration interface | Planned |
 
@@ -70,8 +70,10 @@ Stage 7 addresses overall power consumption using complete display/touch/motion 
 
 ## Stage 7 — Coordinated shutdown (user-approved addition)
 
-Short POWER press wakes the display. A POWER hold of 2 seconds notifies the UI to show the user-owned shutdown confirmation screen; no unconfirmed software shutdown. On confirmation, expose a public shutdown request API, reuse the existing MeshCore lifecycle, freeze new operations, save dirty MeshCore state, stop LoRa/Bluetooth/GPS, suspend LVGL and sleep the display, disable unused peripherals and request AXP2101 power-off. Recover if the request fails. Verify persistence, shutdown and subsequent power-on. Configure and verify the PMU independent 10-second emergency cutoff; it must work even when ESP32 firmware is frozen. Pressing POWER when off powers on the watch. Emergency cutoff cannot guarantee graceful persistence. Normal display sleep remains independent of shutdown. These are Stage 7 requirements, not implemented in 6.4.
+Short POWER press wakes the display. A POWER hold of 2 seconds notifies the UI to show the user-owned shutdown confirmation screen; no unconfirmed software shutdown. On confirmation, expose a public shutdown request API, reuse the existing MeshCore lifecycle, freeze new operations, save dirty MeshCore state, stop LoRa/Bluetooth/GPS, suspend LVGL and sleep the display, disable unused peripherals and request AXP2101 power-off. Recover if the request fails. Verify persistence, shutdown and subsequent power-on. Configure and verify the PMU independent 10-second emergency cutoff; it must work even when ESP32 firmware is frozen. Pressing POWER when off powers on the watch. Emergency cutoff cannot guarantee graceful persistence. Normal display sleep remains independent of shutdown. These are Stage 7 requirements, not implemented in 6.5.
 
 ## Deferred work
 
 4.8 was explicitly skipped; Stage 4 is closed for development. Unverified scenarios remain unverified: concurrent workloads, local sends with Bluetooth fully disabled, target EventBus saturation with the current API, remote interoperability, physical storage recovery and prolonged stability. Investigate actual defects when observed rather than requiring another dedicated regression stage. Destructive identity/reset/bond deletion and hardware shutdown need separate authorization and suitable data backups. GPS acquisition remains deferred; Stage 6 introduces display/touch/motion/LVGL and their wake/sleep foundations; Stage 7 addresses system sleep/wake, USB reconnect, battery and power optimization; Stage 8 the real watch application. Earlier isolated or mocked checks are not proof of these physical cases. No repeat of removed isolated suites is a prerequisite unless a defect requires targeted external investigation.
+
+Stage 6.4 deferred checks: physical wrist and step events, interrupt processing, automatic light-sleep wake, current draw and long-term stability. Stage 6.5 adds the graphical foundation only, with the panel remaining asleep, no new task, no touch input device or EEZ export integration.
