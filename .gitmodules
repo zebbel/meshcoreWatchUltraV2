@@ -4,3 +4,6 @@
 [submodule "third_party/Monocypher"]
 	path = third_party/Monocypher
 	url = https://github.com/LoupVaillant/Monocypher.git
+[submodule "third_party/BHI2xy_SensorAPI"]
+	path = third_party/BHI2xy_SensorAPI
+	url = https://github.com/boschsensortec/BHI2xy_SensorAPI.git
