@@ -2,7 +2,7 @@
 #include "MeshCoreApp.h"
 #include "TimeService.h"
 #include "AXP2101.h"
-#include "MIA_M10Q.h"
+#include "GPSService.h"
 #include "MCUTemperature.h"
 #include "Scheduler.h"
 #include "freertos/FreeRTOS.h"
@@ -33,10 +33,21 @@ namespace companion_platform {
             portEXIT_CRITICAL(&lock);return complete;
         }
         uint16_t battery(){const auto s=hardware::axp2101::get_battery_state();return s.valid&&s.voltage_valid?s.voltage_mv:0;}
-        meshcore::CompanionPosition position(){
-            const auto fix=hardware::gps::get_snapshot().position;
-            if(!fix.available||!fix.current)return {};
-            return {true,fix.altitude_valid,fix.latitude_e7/10,fix.longitude_e7/10,fix.altitude_msl_mm};
+        meshcore::CompanionPosition position(const meshcore::NodeSettings &settings){
+            namespace gps=services::gps_service;
+            if(!settings.share_position||!settings.gps_source)return {};
+            // One task-safe copy with age re-evaluated at the time of this read.
+            // Fail closed until Main has applied the current saved policy; an old
+            // longer interval must not make a fix eligible under a new policy.
+            const auto status=gps::get_status();
+            if(!status.initialized||status.config.enabled!=settings.gps_enabled||
+               status.config.interval_seconds!=settings.gps_interval_seconds)return {};
+            const auto &fix=status.position;
+            if((fix.state!=gps::PositionState::live&&fix.state!=gps::PositionState::cached)||
+               fix.age_us<0||fix.latitude_e7<-900000000||fix.latitude_e7>900000000||
+               fix.longitude_e7<-1800000000||fix.longitude_e7>1800000000)return {};
+            return {true,fix.altitude_valid,fix.latitude_e7/10,fix.longitude_e7/10,
+                    fix.altitude_valid?fix.altitude_msl_mm:0};
         }
         bool temperature(float &out){return hardware::mcu_temperature::read_celsius(out)==ESP_OK;}
     }

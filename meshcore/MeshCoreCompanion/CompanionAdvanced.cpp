@@ -3,7 +3,7 @@ namespace meshcore {
     using namespace companion::wire;
     void CompanionProtocol::handle_advanced(CompanionHost &h){
         if(!h.advanced_command){error(unsupported);return;}
-        const auto pos=input_.data[0]==17?selected_position(h.store.settings(),h.platform):CompanionPosition{};
+        const auto pos=input_.data[0]==17?select_position(h.store.settings(),h.platform):CompanionPosition{};
         AdvancedFrame reply{};
         const auto e=h.advanced_command(input_.data,input_.length,session_,pos.valid,pos.latitude_e6,pos.longitude_e6,reply);
         if(e!=ESP_OK){result(e);return;}

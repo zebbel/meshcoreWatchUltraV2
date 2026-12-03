@@ -12,6 +12,8 @@ namespace meshcore {
     };
     constexpr uint32_t default_message_retention_seconds = 24 * 60 * 60;
     constexpr uint32_t max_message_retention_seconds = 365 * 24 * 60 * 60;
+    constexpr uint32_t default_gps_interval_seconds = 300;
+    constexpr uint32_t max_gps_interval_seconds = 86400;
     struct NodeSettings {
         char node_name[32] = "MeshCore Watch";
         RadioConfig radio{869618000, 62500, 8, 8, 10};
@@ -24,6 +26,9 @@ namespace meshcore {
         uint8_t manual_add_contacts = 1, telemetry_modes = 0, multi_acks = 0;
         uint8_t autoadd_config = 0, autoadd_max_hops = 0, path_hash_mode = 0;
         uint32_t message_retention_seconds = default_message_retention_seconds;
+        // Acquisition policy, independent of gps_source and share_position.
+        bool gps_enabled = false;
+        uint32_t gps_interval_seconds = default_gps_interval_seconds;
     };
     // Native value representation of upstream persistent ContactInfo fields.
     // out_path_len is the encoded hash-size/count, not a byte count; 0xff unknown.

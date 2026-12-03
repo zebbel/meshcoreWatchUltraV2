@@ -2,11 +2,7 @@
 namespace meshcore::owner {
         esp_err_t owner_advert(bool flood){
             const auto &s=runtime->store.settings();
-            CompanionPosition pos{};
-            if(s.share_position){
-                if(s.gps_source){if(platform.position)pos=platform.position();}
-                else pos={s.manual_position_valid,false,s.latitude_e6,s.longitude_e6,0};
-            }
+            const auto pos=select_position(s,platform);
             const auto e=runtime->engine.advertise(flood,pos.valid,pos.latitude_e6,pos.longitude_e6);
             take_state();++status.advert_operation_revision;status.advert_operation_result=e;give_state();
             return e;

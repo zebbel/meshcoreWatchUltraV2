@@ -60,6 +60,14 @@ inline size_t run(Context ctx,const char *input,char *out,size_t cap){
     else if(is("get tz.offset"))std::snprintf(out,cap,"> %d",ctx.timezone);
     else if((p=arg("set name "))){const size_t len=std::strlen(p);if(!len||len>=sizeof(s.node_name))say("Error, invalid name");else {std::memset(s.node_name,0,sizeof(s.node_name));std::memcpy(s.node_name,p,len);apply();}}
     else if(ctx.remote){say("Error: restricted");}
+    else if(is("get gps"))std::snprintf(out,cap,"> %s",s.gps_enabled?"on":"off");
+    else if(is("get gps.interval"))std::snprintf(out,cap,"> %lu",static_cast<unsigned long>(s.gps_interval_seconds));
+    else if(is("gps on")||is("gps off")){s.gps_enabled=is("gps on");apply();}
+    else if((p=arg("set gps.interval "))){
+        uint32_t interval=0;
+        if(storage::parse_gps_interval(p,std::strlen(p),interval)){s.gps_interval_seconds=interval;apply();}
+        else say("Error, invalid value");
+    }
     else if((p=arg("set radio "))){if(radio_args(p,s.radio))apply();else say("Error, invalid radio params");}
     else if((p=arg("set tx "))){if(integer(p,-128,127,i)){s.radio.tx_power_dbm=int8_t(i);apply();}else say("Error, invalid value");}
     else if((p=arg("set af "))){if(number(p,d)&&d>=0&&d<=9){s.airtime_factor_milli=uint32_t(std::llround(d*1000));apply();}else say("Error, invalid value");}

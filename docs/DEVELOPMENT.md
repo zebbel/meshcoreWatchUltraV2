@@ -6,12 +6,12 @@ Use the V2 repository with ESP-IDF 6.1.1, ESP32-S3 target, existing `sdkconfig`,
 
 ```powershell
 idf.py fullclean
-idf.py -D MESHCORE_STORAGE_WRITE_INTERVAL_SECONDS=1800 reconfigure
+idf.py reconfigure
 idf.py build
 idf.py flash monitor
 ```
 
-The storage interval is an ordinary production configuration (positive seconds; default 1800). No alternative firmware entry point, development-only compile definitions, synthetic packet injection, verification worker or test scripts remain in the published production tree. The local 4.7 consumer exception has ended; the production WatchUI coordinator is restored. `main.cpp` must remain a layer-only coordinator. Use a fullclean for the final 4.7 production build to remove old checker objects and build metadata; ordinary incremental builds can use `idf.py build`.
+The current published baseline uses the compile-time `storage_config::write_interval_seconds` in `MeshCoreStorageConfig.h` (600 s); the old CMake override is not part of this baseline. Stage 5.3 does not change that policy. No alternative firmware entry point, development-only compile definitions, synthetic packet injection, verification worker or test scripts remain in the published production tree. The local 4.7 consumer exception has ended; the user-published 4.7 tree at `bce0a6a` contains the restored production WatchUI coordinator. Stage 5 production deliveries contain no smoke consumer; do not install the earlier optional 5.1 overlay. If previously used, restore the ordinary WatchUI files before publication. `main.cpp` must remain a layer-only coordinator. Use a fullclean for the final 4.7 production build to remove old checker objects and build metadata; ordinary incremental builds can use `idf.py build`.
 
 Do not erase NVS, format SD, re-pair unnecessarily or alter saved configuration during a normal startup check. Preserve actual SDK startup and driver errors. Use a valid local radio profile; do not infer regulatory compliance from a build.
 
@@ -30,4 +30,4 @@ Use C++17-compatible native interfaces, explicit `esp_err_t` failures and no hid
 
 ## Progress and evidence
 
-Current baseline and limitations: [MeshCoreProductionBaseline](MeshCoreProductionBaseline.md). All implemented 4.7 increments passed their target checks (40/40 total); 4.7.4 is deferred. The cleanup overlay restores WatchUI and removes obsolete checker procedures. Confirm ordinary startup using the build commands above, then proceed to [4.8 headless application regression](ROADMAP.md). See [MeshCoreApplicationAPI](MeshCoreApplicationAPI.md) for the application contract. Do not reintroduce removed development sources just to repeat earlier checks.
+Current baseline and limitations: [MeshCoreProductionBaseline](MeshCoreProductionBaseline.md). All implemented 4.7 increments passed their target checks (40/40 total); 4.7.4 is deferred. The cleanup overlay restores WatchUI and removes obsolete checker procedures. Ordinary clean startup was not separately supplied. The user skipped 4.8; proceed with [Stage 5 GPS acquisition](GPSService.md) on `bce0a6a`. 5.1–5.3 ordinary startups confirmed. 5.3 adds persisted acquisition settings, standard companion variables and authenticated local CLI. 5.4 integrates eligible GPS position selection for explicit MeshCore operations. Use ordinary build/startup for the development gate, no target checker. User deferred physical GPS tests due to lack of reception at the PC; exercise normal acquisition and position sharing later using [GPSService](GPSService.md) instructions. Preserve SD data, and allow ordinary settings save to complete before checking reboot persistence. See [MeshCoreApplicationAPI](MeshCoreApplicationAPI.md) for the application contract. Do not reintroduce removed development sources just to repeat earlier checks.

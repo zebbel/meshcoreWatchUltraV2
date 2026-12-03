@@ -45,22 +45,33 @@ namespace meshcore {
                 if(n>=4)settings.share_position=p[3]!=0;
                 if(n>=5)settings.multi_acks=p[4];
                 result(h.set_settings(settings));break;
-            case 40: { // New apps must not mistake source selection for GPS power state.
+            case 40: { // Configured acquisition, not instantaneous receiver power.
+                if(n!=1){error(illegal_arg);break;}
                 code(21);
-                const char *v=app_target_version_>=14?(settings.gps_source?"gps:0,gps_source:1":"gps:0,gps_source:0"):
-                    (settings.gps_source?"gps:1":"gps:0"); // legacy source-selection alias
-                const size_t len=std::strlen(v);std::memcpy(o+1,v,len);output_.length=uint16_t(1+len);break;
+                if(app_target_version_<14){ // Preserve historical source-selection alias.
+                    const char *v=settings.gps_source?"gps:1":"gps:0";
+                    std::memcpy(o+1,v,5);output_.length=6;break;
+                }
+                const int len=std::snprintf(reinterpret_cast<char*>(o+1),sizeof(output_.data)-1,
+                    "gps:%u,gps_interval:%lu,gps_source:%u",unsigned(settings.gps_enabled),
+                    static_cast<unsigned long>(settings.gps_interval_seconds),unsigned(settings.gps_source));
+                if(len<0||size_t(len)>=sizeof(output_.data)-1){error(bad_state);break;}
+                output_.length=uint16_t(1+len);break; // no trailing NUL on wire
             }
             case 41: {
-                // Explicit source selection is always available. Physical GPS
-                // enable/interval remains Stage 5. Preserve pre-v14 app behavior.
+                if(n<2){error(illegal_arg);break;}
                 const size_t len=n-1-(p[n-1]==0?1:0);
-                const bool legacy=len==5&&std::memcmp(p+1,"gps:",4)==0;
-                const bool source=len==12&&std::memcmp(p+1,"gps_source:",11)==0;
-                if(!legacy&&!source){error(illegal_arg);break;}
-                const uint8_t value=p[len];if(value!='0'&&value!='1'){error(illegal_arg);break;}
-                if(legacy&&app_target_version_>=14){if(value=='1')error(unsupported);else code(0);break;}
-                settings.gps_source=value=='1';result(h.set_settings(settings));break;
+                const char *v=reinterpret_cast<const char*>(p+1);
+                const bool gps=len==5&&std::memcmp(v,"gps:",4)==0;
+                const bool source=len==12&&std::memcmp(v,"gps_source:",11)==0;
+                if(gps||source){
+                    const char value=v[len-1];if(value!='0'&&value!='1'){error(illegal_arg);break;}
+                    if(source||app_target_version_<14)settings.gps_source=value=='1';
+                    else settings.gps_enabled=value=='1';
+                }else if(len>=14&&len<=18&&std::memcmp(v,"gps_interval:",13)==0){
+                    if(!storage::parse_gps_interval(v+13,len-13,settings.gps_interval_seconds)){error(illegal_arg);break;}
+                }else {error(illegal_arg);break;}
+                result(h.set_settings(settings));break;
             }
             case 58: // SET_AUTOADD_CONFIG
                 if(n!=2&&n!=3){error(illegal_arg);break;}

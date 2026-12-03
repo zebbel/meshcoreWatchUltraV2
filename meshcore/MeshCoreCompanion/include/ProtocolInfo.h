@@ -42,7 +42,7 @@ constexpr bool valid_command_length(uint8_t id,size_t n){
         case 36:return n>=11&&n<=185;
         case 38:return n>=2&&n<=5;
         case 39:return n==4||n==36;
-        case 41:return n==6||n==7||n==13||n==14;
+        case 41:return n==6||n==7||n==13||n==14||(n>=15&&n<=20);
         case 42:case 52:return n==34;
         case 50:return n>=34&&n<=201;
         case 51:return n==6;

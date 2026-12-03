@@ -54,7 +54,7 @@ template<class Platform> Sample sample(const Platform &p,const NodeSettings &s,u
     if(p.battery_mv)out.battery_mv=p.battery_mv();
     if(p.temperature_c)out.temperature_valid=p.temperature_c(out.temperature_c);
     if((allowed&location)&&s.share_position&&s.gps_source&&p.position){
-        const auto pos=p.position();out.position_valid=pos.valid;out.altitude_valid=pos.altitude_valid;
+        const auto pos=p.position(s);out.position_valid=pos.valid;out.altitude_valid=pos.altitude_valid;
         out.latitude_e6=pos.latitude_e6;out.longitude_e6=pos.longitude_e6;out.altitude_mm=pos.altitude_mm;
     }
     return out;

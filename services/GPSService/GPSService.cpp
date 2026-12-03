@@ -1,0 +1,254 @@
+#include "GPSService.h"
+#include "MIA_M10Q.h"
+#include "Scheduler.h"
+#include "Startup.h"
+#include "EventBus.h"
+#include "freertos/FreeRTOS.h"
+#include "esp_log.h"
+
+namespace services::gps_service {
+namespace {
+    namespace gps=hardware::gps;
+    constexpr const char *tag="GPSService", *owner="GPSService";
+    constexpr int64_t second=1000000;
+    Status state{}, published{};
+    portMUX_TYPE lock=portMUX_INITIALIZER_UNLOCKED;
+    bool initialized=false, config_pending=false, position_pending=false;
+    bool continuous_pending=false, continuous_value=false;
+    Config pending{};
+    bool restart_after_release=false, attempt_has_fix=false;
+
+    Mode mode_for(const Config &c){
+        return !c.enabled?Mode::disabled:c.interval_seconds?Mode::periodic:Mode::continuous;
+    }
+    Mode effective_mode(){
+        if(state.continuous_requested || state.mode==Mode::continuous)return Mode::continuous;
+        return state.position_requested?Mode::periodic:state.mode;
+    }
+    bool equal(const Config &a,const Config &b){
+        return a.enabled==b.enabled && a.interval_seconds==b.interval_seconds;
+    }
+    int64_t next_delay(){
+        return int64_t(state.effective_mode==Mode::continuous?continuous_fault_retry_seconds:state.config.interval_seconds)*second;
+    }
+    void increment(uint32_t &value){if(value<UINT32_MAX)++value;}
+    bool fresh(const gps::Snapshot &s,int64_t now){
+        const auto &p=s.position;
+        return s.state==gps::State::running && s.configured && p.available && p.current &&
+               p.received_at_us>=0 && p.received_at_us<=now && now-p.received_at_us<gps::freshness_us;
+    }
+    bool usable(PositionState s){return s==PositionState::live || s==PositionState::cached;}
+    int64_t cache_limit(const Status &s){
+        // Two configured intervals; continuous acquisition requires a live fix.
+        if(s.effective_mode==Mode::continuous)return 0;
+        const auto interval=s.config.interval_seconds?s.config.interval_seconds:default_interval_seconds;
+        return 2*int64_t(interval)*second;
+    }
+    void age_position(Status &s,int64_t now,bool live){
+        auto &p=s.position;
+        if(p.received_at_us<0){p.state=PositionState::unavailable;p.age_us=-1;return;}
+        if(p.received_at_us>now){p.age_us=-1;p.state=PositionState::stale;return;}
+        p.age_us=now-p.received_at_us;
+        if(live && p.age_us<gps::freshness_us)p.state=PositionState::live;
+        else p.state=p.age_us<cache_limit(s)?PositionState::cached:PositionState::stale;
+    }
+    void observe(const gps::Snapshot &s,int64_t now){
+        state.receiver_state=static_cast<ReceiverState>(s.state);
+        state.powered=s.powered;state.power_known=s.power_known;state.receiver_configured=s.configured;
+        state.satellites_used=s.satellites_used;state.latest_fix=static_cast<FixType>(s.latest_fix);
+        state.receiver_generation=s.generation;
+        state.active_consumers=static_cast<uint8_t>(s.active_consumers);
+        state.receiver_error=s.last_error;state.receiver_cleanup_error=s.cleanup_error;
+        bool live_observed=fresh(s,now);
+        const auto &p=s.position;
+        // Accept a fresh observation once, including an independently activated
+        // TimeService session. Never re-timestamp a cached driver sample.
+        if(live_observed && p.received_at_us>state.position.received_at_us){
+            auto &o=state.position;
+            o.fix=static_cast<FixType>(p.fix);o.altitude_valid=p.altitude_valid;o.satellites=p.satellites;
+            o.latitude_e7=p.latitude_e7;o.longitude_e7=p.longitude_e7;
+            o.altitude_msl_mm=p.altitude_msl_mm;o.ground_speed_mm_s=p.ground_speed_mm_s;o.heading_e5=p.heading_e5;
+            o.horizontal_accuracy_mm=p.horizontal_accuracy_mm;o.vertical_accuracy_mm=p.vertical_accuracy_mm;
+            o.speed_accuracy_mm_s=p.speed_accuracy_mm_s;o.heading_accuracy_e5=p.heading_accuracy_e5;
+            o.received_at_us=p.received_at_us;++o.revision;
+        }
+        // A live flag must describe the cached observation itself.
+        live_observed=live_observed && p.received_at_us==state.position.received_at_us;
+        age_position(state,now,live_observed);
+    }
+    bool status_changed(const Status &a,const Status &b){
+        return a.config_revision!=b.config_revision || a.phase!=b.phase || a.effective_mode!=b.effective_mode ||
+            a.continuous_requested!=b.continuous_requested || a.position_requested!=b.position_requested ||
+            a.owns_receiver!=b.owns_receiver || a.attempts!=b.attempts || a.acquisitions_with_fix!=b.acquisitions_with_fix ||
+            a.acquisition_failures!=b.acquisition_failures || a.timeouts!=b.timeouts || a.receiver_faults!=b.receiver_faults ||
+            a.receiver_state!=b.receiver_state || a.powered!=b.powered || a.power_known!=b.power_known ||
+            a.receiver_configured!=b.receiver_configured || a.active_consumers!=b.active_consumers ||
+            a.receiver_generation!=b.receiver_generation || a.latest_fix!=b.latest_fix ||
+            a.receiver_error!=b.receiver_error || a.receiver_cleanup_error!=b.receiver_cleanup_error ||
+            a.last_error!=b.last_error || a.release_error!=b.release_error || a.position.state!=b.position.state;
+    }
+    void publish(){
+        // Main is the sole writer; readers only copy under the same lock.
+        portENTER_CRITICAL(&lock);
+        const bool changed=status_changed(state,published);
+        const bool had_fix=usable(published.position.state), has_fix=usable(state.position.state);
+        if(changed)++state.status_revision;
+        published=state;portEXIT_CRITICAL(&lock);
+        if(changed && !events::publish(events::GpsStatusChanged{state.status_revision}))increment(state.status_event_drops);
+        if(had_fix!=has_fix){
+            const bool sent=has_fix?events::publish(events::GpsFixAcquired{}):events::publish(events::GpsFixLost{});
+            if(!sent)increment(state.fix_event_drops);
+        }
+        portENTER_CRITICAL(&lock);published=state;portEXIT_CRITICAL(&lock);
+    }
+    void schedule(){
+        // Observe after release as well as before it: the last owner may have
+        // stopped the physical receiver, while another owner may keep it live.
+        const auto sample=gps::get_snapshot();
+        observe(sample,scheduler::now_us());
+        if(state.next_acquisition_us>=0)scheduler::request_deadline(state.next_acquisition_us);
+        if(state.acquisition_deadline_us>=0)scheduler::request_deadline(state.acquisition_deadline_us);
+        if(state.next_release_retry_us>=0)scheduler::request_deadline(state.next_release_retry_us);
+        if(state.position.state==PositionState::live)scheduler::request_deadline(state.position.received_at_us+gps::freshness_us);
+        else if(state.position.state==PositionState::cached)scheduler::request_deadline(state.position.received_at_us+cache_limit(state));
+        publish();
+    }
+    void idle(int64_t now,bool immediate){
+        state.phase=state.effective_mode==Mode::disabled?Phase::disabled:Phase::waiting;
+        state.next_acquisition_us=state.effective_mode==Mode::disabled?-1:now+(immediate?0:next_delay());
+        state.acquisition_deadline_us=-1;
+        state.next_release_retry_us=-1;
+        attempt_has_fix=false;
+    }
+    void begin_release(bool restart,int64_t now){
+        restart_after_release=restart;
+        state.phase=Phase::releasing;
+        state.next_acquisition_us=-1;
+        state.acquisition_deadline_us=-1;
+        state.next_release_retry_us=now;
+    }
+    void release_owned(){
+        const auto err=gps::release(owner);
+        state.release_error=err;
+        state.owns_receiver=err!=ESP_OK && gps::has_request(owner);
+        const auto now=scheduler::now_us();
+        if(state.owns_receiver){
+            state.next_release_retry_us=now+int64_t(cleanup_retry_seconds)*second;
+            ESP_LOGW(tag,"Release pending: %s",esp_err_to_name(err));
+        }else{
+            idle(now,restart_after_release);
+            if(err!=ESP_OK)ESP_LOGW(tag,"Release reported error: %s",esp_err_to_name(err));
+        }
+    }
+    void finish_one_shot(){state.position_requested=false;state.effective_mode=effective_mode();}
+    void apply(const Config &config,bool changed,bool continuous,bool requested,bool force,int64_t now){
+        const auto old=state.effective_mode;
+        const bool config_changed=changed && !equal(config,state.config);
+        if(config_changed){
+            state.config=config;state.mode=mode_for(config);++state.config_revision;state.last_error=ESP_OK;
+            ESP_LOGI(tag,"Configuration applied: enabled=%u interval=%lu s",unsigned(config.enabled),static_cast<unsigned long>(config.interval_seconds));
+        }
+        if(continuous)state.continuous_requested=requested;
+        // Continuous acquisition already seeks a fix; no separate deadline or
+        // second consumer is created for a one-shot in that mode.
+        if(force)state.position_requested=true;
+        state.effective_mode=effective_mode();
+        if(state.effective_mode==Mode::continuous)state.position_requested=false;
+        const bool restart=old!=state.effective_mode || (config_changed && state.effective_mode!=Mode::continuous);
+        if(restart){
+            if(state.owns_receiver){
+                if(state.phase==Phase::releasing)restart_after_release=true;
+                else begin_release(true,now);
+            }else idle(now,true);
+        }else if(force && state.effective_mode!=Mode::continuous){
+            if(state.phase==Phase::releasing)restart_after_release=true;
+            else if(!state.owns_receiver)idle(now,true);
+        }
+    }
+    void fail(esp_err_t err,bool timeout,bool fault,int64_t now){
+        state.last_error=err;
+        if(!attempt_has_fix)increment(state.acquisition_failures);
+        if(timeout)increment(state.timeouts);
+        if(fault)increment(state.receiver_faults);
+        ESP_LOGW(tag,"Acquisition stopped: %s",esp_err_to_name(err));
+        finish_one_shot();
+        if(state.owns_receiver)begin_release(false,now);
+        else idle(now,false);
+    }
+    esp_err_t set_continuous(bool value){
+        portENTER_CRITICAL(&lock);const bool ready=initialized;
+        if(ready){continuous_pending=true;continuous_value=value;}
+        portEXIT_CRITICAL(&lock);
+        if(!ready)return ESP_ERR_INVALID_STATE;
+        scheduler::wake();return ESP_OK;
+    }
+}
+void init(){
+    state.initialized=true;
+    portENTER_CRITICAL(&lock);published=state;initialized=true;portEXIT_CRITICAL(&lock);
+    ESP_LOGI(tag,"Initialized; application GPS disabled");
+}
+esp_err_t configure(const Config &config){
+    if(config.interval_seconds>max_interval_seconds)return ESP_ERR_INVALID_ARG;
+    portENTER_CRITICAL(&lock);const bool ready=initialized;
+    if(ready){pending=config;config_pending=true;}
+    portEXIT_CRITICAL(&lock);
+    if(!ready)return ESP_ERR_INVALID_STATE;
+    scheduler::wake();return ESP_OK;
+}
+esp_err_t request_position(){
+    portENTER_CRITICAL(&lock);const bool ready=initialized;if(ready)position_pending=true;portEXIT_CRITICAL(&lock);
+    if(!ready)return ESP_ERR_INVALID_STATE;
+    scheduler::wake();return ESP_OK;
+}
+esp_err_t start_continuous(){return set_continuous(true);}
+esp_err_t stop_continuous(){return set_continuous(false);}
+Status get_status(){
+    portENTER_CRITICAL(&lock);auto copy=published;portEXIT_CRITICAL(&lock);
+    age_position(copy,scheduler::now_us(),copy.position.state==PositionState::live);return copy;
+}
+void loop(){
+    if(!startup::is_ready() || !state.initialized)return;
+    Config config{};bool changed,continuous,requested,force;
+    portENTER_CRITICAL(&lock);
+    changed=config_pending;if(changed){config=pending;config_pending=false;}
+    continuous=continuous_pending;requested=continuous_value;continuous_pending=false;
+    force=position_pending;position_pending=false;
+    portEXIT_CRITICAL(&lock);
+    auto now=scheduler::now_us();
+    apply(config,changed,continuous,requested,force,now);
+    if(state.phase==Phase::releasing){
+        if(now>=state.next_release_retry_us)release_owned();
+        schedule();return;
+    }
+    if(state.effective_mode==Mode::disabled){schedule();return;}
+    if(!state.owns_receiver){
+        if(now<state.next_acquisition_us){schedule();return;}
+        increment(state.attempts);attempt_has_fix=false;
+        const auto err=gps::request(owner);
+        now=scheduler::now_us();
+        if(err!=ESP_OK){fail(err,false,false,now);schedule();return;}
+        state.owns_receiver=true;state.phase=Phase::acquiring;state.next_acquisition_us=-1;
+        state.acquisition_deadline_us=state.effective_mode==Mode::periodic?now+int64_t(acquisition_timeout_seconds)*second:-1;
+        state.last_error=ESP_OK;state.release_error=ESP_OK;
+        ESP_LOGI(tag,"Acquisition started (%s)",state.effective_mode==Mode::periodic?"periodic":"continuous");
+    }
+    const auto sample=gps::get_snapshot();now=scheduler::now_us();
+    observe(sample,now); // retain accepted observation before last release
+    if(sample.state==gps::State::fault || sample.state==gps::State::stopping || sample.state==gps::State::off){
+        fail(sample.last_error==ESP_OK?ESP_ERR_INVALID_STATE:sample.last_error,false,true,now);
+    }else if(fresh(sample,now) && (state.effective_mode!=Mode::periodic || sample.position.received_at_us<=state.acquisition_deadline_us)){
+        state.last_fix_us=sample.position.received_at_us;
+        if(!attempt_has_fix){
+            attempt_has_fix=true;increment(state.acquisitions_with_fix);
+            ESP_LOGI(tag,"Valid position acquired; satellites=%u",unsigned(sample.position.satellites));
+        }
+        if(state.effective_mode==Mode::periodic){finish_one_shot();begin_release(false,now);}
+        else state.phase=Phase::tracking;
+    }else if(state.effective_mode==Mode::periodic && now>=state.acquisition_deadline_us){
+        fail(ESP_ERR_TIMEOUT,true,false,now);
+    }else state.phase=Phase::acquiring;
+    if(state.phase==Phase::releasing)release_owned();
+    schedule();
+}
+}

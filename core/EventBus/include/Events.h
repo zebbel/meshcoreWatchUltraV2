@@ -18,6 +18,6 @@ namespace events {
         MessageReceived, MessageInboxChanged,
         GpsFixAcquired, GpsFixLost,
         SystemReady, MeshCoreReady,
-        MeshCoreStateChanged, MeshCoreDataChanged, MeshCoreCommandCompleted
+        MeshCoreStateChanged, MeshCoreDataChanged, MeshCoreCommandCompleted, GpsStatusChanged
     >;
 }

@@ -23,10 +23,9 @@ namespace meshcore::companion::wire {
         static_assert(sizeof(BleTransportAdapter::Frame::data)>=148);
         enum Error : uint8_t { unsupported=1, not_found=2, table_full=3, bad_state=4, io_error=5, illegal_arg=6 };
         inline CompanionPosition selected_position(const NodeSettings &s,const CompanionPlatform &p){
-            // Configured manual coordinates are available to the authenticated
-            // local app even when advert sharing is disabled. Never use a stale GPS fix.
-            if(s.gps_source&&s.share_position&&p.position)return p.position();
-            return {s.manual_position_valid,false,s.latitude_e6,s.longitude_e6,0};
+            // APP_START: local manual configuration remains readable only
+            // when manual source is selected. GPS still requires sharing.
+            return select_position(s,p,true);
         }
         inline void put32(uint8_t *p,uint32_t v){ for(unsigned i=0;i<4;++i) p[i]=uint8_t(v>>(8*i)); }
         inline uint32_t get32(const uint8_t *p){ return uint32_t(p[0])|(uint32_t(p[1])<<8)|(uint32_t(p[2])<<16)|(uint32_t(p[3])<<24); }
