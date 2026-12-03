@@ -18,12 +18,27 @@ namespace hardware::axp2101 {
         int64_t sampled_at_us = 0;
     };
 
+    // Observed PMU flags, not a direct level register or exact edge history.
+    struct PowerKeyState {
+        bool level_known = false;
+        bool pressed = false;
+        uint32_t press_sequence = 0;
+        uint32_t release_sequence = 0;
+        uint32_t short_sequence = 0;
+        uint32_t long_sequence = 0;
+        uint32_t dropped_events = 0;
+        int64_t observed_at_us = 0;
+    };
+    PowerKeyState get_power_key_state(); // Task-safe cached copy.
+
     // Published events (EventBus: events/HardwareEvents.h):
     // events::ChargerConnected / ChargerDisconnected: observed valid VBUS transition.
     //     Empty payload. Initial state is pulled; rapid transitions may coalesce.
     // events::PowerKeyShortPressed: PMU short-key interrupt, empty payload.
-    //     Not a physical press/release pair. Buttons will interpret this occurrence.
-    // Events are queued from Main, never from ISR. Rejected publications are retried.
+    //     Existing compatibility event; rejected short/charger publications retry.
+    // ButtonPressed/Released/LongPressed(power): observed hardware flags, best
+    // effort hints; recover counts/state via get_power_key_state(). No fake edges.
+    // Events are queued from Main, never from ISR.
     // Hardware IRQ flags can coalesce repeated physical presses before acknowledgement.
     void init();
     void loop();

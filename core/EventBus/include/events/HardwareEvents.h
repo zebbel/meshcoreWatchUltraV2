@@ -13,4 +13,5 @@ namespace events {
     struct ChargerConnected {};
     struct ChargerDisconnected {};
     struct PowerKeyShortPressed {};
+    struct ButtonLongPressed { ButtonId button; }; // POWER hardware classification
 }

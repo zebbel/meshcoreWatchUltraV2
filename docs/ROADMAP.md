@@ -1,6 +1,6 @@
 # Development roadmap
 
-Current: Stage 5 ordinary startups confirmed and user-published at `838a2d3`; 4.7.4 deferred and 4.8 skipped. Stage 6 EEZ preparation baseline `08286ec`; 6.1 CO5300 driver startup and warning cleanup confirmed, user-published at `8381773`; 6.2 native CST9217 implemented locally, target build/startup pending. User deferred physical GPS checks because reception is unavailable at the PC. See [baseline](MeshCoreProductionBaseline.md) for recorded evidence and remaining physical checks.
+Current: Stage 5 ordinary startups confirmed and user-published at `838a2d3`; 4.7.4 deferred and 4.8 skipped. Stage 6 EEZ preparation baseline `08286ec`; 6.1 CO5300 driver startup and warning cleanup confirmed, user-published at `8381773`; 6.2 native CST9217/CST9220 initialized on target, user-published at `105dd8b`; 6.3 button foundation implemented locally, target build/startup pending. User deferred physical GPS checks because reception is unavailable at the PC. See [baseline](MeshCoreProductionBaseline.md) for recorded evidence and remaining physical checks.
 
 | Stage | Scope and status |
 |---|---|
@@ -59,8 +59,8 @@ User owns EEZ design, exports and application logic. LVGL 9.5.0 exactly for both
 |---|---|---|
 | 6.0 | EEZ configuration and generated source | User-published `08286ec` |
 | 6.1 | [CO5300](CO5300.md) driver; ordinary controller sleep, retain ALDO2; official Espressif 2.2.0 | Ordinary startup confirmed; warning cleanup confirmed; user-published `8381773` |
-| 6.2 | [CST9217](CST9217.md) native driver; normal scanning for active/wake-only, reset-required sleep if touch wake disabled | Implemented locally; target build/startup pending |
-| 6.3 | BOOT and POWER buttons | Planned |
+| 6.2 | [CST9217/CST9220](CST9217.md) native driver; normal scanning for active/wake-only, reset-required sleep if touch wake disabled | Target startup confirmed; user-published `105dd8b`; physical touch/wake not fully verified |
+| 6.3 | [Buttons](Buttons.md): GPIO0 debounce and level wake; PMU POWER edges/long/short; events only | Implemented locally; target build/startup pending |
 | 6.4 | BHI260AP on-sensor low-power wrist recognition | Planned |
 | 6.5 | LVGL 9.5.0 port and display buffers | Planned |
 | 6.6 | WatchUI owner, event-driven sleep/wake and scheduling | Planned |

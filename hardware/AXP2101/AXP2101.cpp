@@ -16,7 +16,11 @@ namespace hardware::axp2101 {
     namespace {
         constexpr uint8_t address = 0x34;
         constexpr uint8_t rail_enable = 0x90;
+        constexpr uint8_t release_key = 0x01; // PWRON positive edge
+        constexpr uint8_t press_key = 0x02;   // PWRON negative edge
+        constexpr uint8_t long_key = 0x04;
         constexpr uint8_t short_key = 0x08;
+        constexpr uint8_t key_irqs = release_key | press_key | long_key | short_key;
         constexpr uint8_t vbus_irqs = 0xC0;
         constexpr int64_t retry_us = 100000;
         constexpr int64_t battery_interval_us = 60000000;
@@ -26,6 +30,7 @@ namespace hardware::axp2101 {
         SemaphoreHandle_t mutex = nullptr;
         portMUX_TYPE state_lock = portMUX_INITIALIZER_UNLOCKED;
         BatteryState cached{};
+        PowerKeyState key_state{};
         int64_t next_sample = 0;
         int64_t next_irq_retry = 0;
         int64_t next_event_retry = 0;
@@ -176,19 +181,52 @@ namespace hardware::axp2101 {
             return state.valid;
         }
 
+        void record_keys(uint8_t flags) {
+            if(!flags) return;
+            const bool pressed = (flags & press_key) != 0;
+            const bool released = (flags & release_key) != 0;
+            const auto now = scheduler::now_us();
+            portENTER_CRITICAL(&state_lock);
+            if(pressed) ++key_state.press_sequence;
+            if(released) ++key_state.release_sequence;
+            if(flags & short_key) ++key_state.short_sequence;
+            if(flags & long_key) ++key_state.long_sequence;
+            if(pressed && released) key_state.level_known = false;
+            else if(pressed || released) {
+                key_state.level_known = true;
+                key_state.pressed = pressed;
+            }
+            key_state.observed_at_us = now;
+            portEXIT_CRITICAL(&state_lock);
+            // PMU latches do not preserve order. Publish hints in fixed order,
+            // with cached state already updated; never infer missing edges.
+            unsigned dropped = 0;
+            if(pressed && !events::publish(events::ButtonPressed{events::ButtonId::power})) ++dropped;
+            if((flags & long_key) && !events::publish(events::ButtonLongPressed{events::ButtonId::power})) ++dropped;
+            if(released && !events::publish(events::ButtonReleased{events::ButtonId::power})) ++dropped;
+            if(dropped) {
+                portENTER_CRITICAL(&state_lock);
+                key_state.dropped_events += dropped;
+                portEXIT_CRITICAL(&state_lock);
+            }
+        }
+
         bool service_irq(){
             uint8_t flags[3]{};
+            uint8_t keys = 0;
             {
                 Guard guard;
                 if(read(0x48, flags, sizeof(flags)) != ESP_OK) return false;
                 // Only enabled/owned status bits are acknowledged (W1C).
                 if((flags[0] & vbus_irqs) && write(0x48, flags[0] & vbus_irqs) != ESP_OK) return false;
-                if(flags[1] & short_key){
-                    if(pending_keys == std::numeric_limits<uint32_t>::max()) return false;
-                    if(write(0x49, short_key) != ESP_OK) return false;
-                    ++pending_keys;
+                keys = flags[1] & key_irqs;
+                if(keys){
+                    if((keys & short_key) && pending_keys == std::numeric_limits<uint32_t>::max()) return false;
+                    if(write(0x49, keys) != ESP_OK) return false;
+                    if(keys & short_key) ++pending_keys;
                 }
             }
+            record_keys(keys); // Outside I2C guard, even if sampling fails later.
             // Refresh even after a retry with no remaining status flags.
             if(!sample()) return false;
             if(gpio_get_level(board::pins::pmu_irq) == 0) return false;
@@ -238,9 +276,9 @@ namespace hardware::axp2101 {
         ESP_ERROR_CHECK(write(0x41, 0));
         ESP_ERROR_CHECK(write(0x42, 0));
         ESP_ERROR_CHECK(write(0x48, vbus_irqs));
-        ESP_ERROR_CHECK(write(0x49, short_key));
+        ESP_ERROR_CHECK(write(0x49, key_irqs));
         ESP_ERROR_CHECK(write(0x40, vbus_irqs));
-        ESP_ERROR_CHECK(write(0x41, short_key));
+        ESP_ERROR_CHECK(write(0x41, key_irqs));
         sample(); // Establish initial state without a synthetic connection event.
 
         gpio_config_t irq{};
@@ -266,7 +304,13 @@ namespace hardware::axp2101 {
         if((irq_retry || gpio_get_level(board::pins::pmu_irq) == 0) && (!irq_retry || now >= next_irq_retry)){
             ESP_ERROR_CHECK(gpio_intr_disable(board::pins::pmu_irq));
             irq_retry = !service_irq();
-            if(irq_retry) next_irq_retry = scheduler::now_us() + retry_us;
+            if(irq_retry) {
+                // A failed/unserviced IRQ makes edge-derived position uncertain.
+                portENTER_CRITICAL(&state_lock);
+                key_state.level_known = false;
+                portEXIT_CRITICAL(&state_lock);
+                next_irq_retry = scheduler::now_us() + retry_us;
+            }
         }
         if(now >= next_sample) sample();
         if(now >= next_event_retry){
@@ -303,6 +347,12 @@ namespace hardware::axp2101 {
         if(device == nullptr) return ESP_ERR_INVALID_STATE;
         Guard guard;
         return detail::request_power_off(read,write);
+    }
+    PowerKeyState get_power_key_state(){
+        portENTER_CRITICAL(&state_lock);
+        const auto state = key_state;
+        portEXIT_CRITICAL(&state_lock);
+        return state;
     }
     BatteryState get_battery_state(){
         portENTER_CRITICAL(&state_lock);
