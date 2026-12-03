@@ -109,3 +109,9 @@ User log: build 3 December 2026 08:04:53, ELF SHA256 prefix `90b2f4d49`, ESP-IDF
 ## Stage 6.0 and 6.1
 
 EEZ Flow disabled, generated source user-published and native variables removed at `08286ec864c0ab2cee3a9dd96419e46f50a374a9`. User owns graphical design/application logic; exact LVGL 9.5.0 agreed. Stage 6 now precedes Stage 7 power management. [CO5300](CO5300.md) 6.1 implements approved normal sleep plus XL9555 gate and official Espressif 2.2.0 driver, no change to MeshCore/EEZ. Focused host 99 assertions passed, previous Stage 5.4 host executable reran 156 assertions successfully. Hardware/SDK calls mocked; no real target build, display, wake, or consumption measurement yet.
+
+## Stage 6.1 target acceptance and 6.2
+
+User logs 3 December 2026 10:01:04, ESP-IDF 6.1.1, Git version `08286ec-dirty`, ELF prefixes `bfb82b65a` (original) and `e75c855d9` (COLMOD warning cleanup). Clean boot panel initialized sleeping, 40 MHz SPI3 QSPI, ALDO2 retained, no duplicate 0x3A warning. Ready at 2800 ms; internal free after BLE 224691 B (−1836 B versus 5.4), largest 147456 B, PSRAM free 7729940 B, runtime 646640 B, native engine 633448 B, all unchanged between original and cleanup. Existing identity, valid RTC, GPS disabled, 157 contacts/2 channels, SD clean and released, LoRa/BLE ready. User-published `8381773` on 3 December. Physical display behavior deferred.
+
+6.2 [CST9217](CST9217.md) native driver uses Main, retained supply and GPIO12 wake, default wake-only normal scanning; disabled wake uses reset-required controller sleep. External host 552 assertions passed (mock I/O and real EventBus); ESP-IDF target startup and physical input/wake pending. No new test task, source changes outside hardware coordinator/new component and docs, or UI integration. Added user requirements: VBUS wake/stay-awake and PSRAM-first graphical allocations.

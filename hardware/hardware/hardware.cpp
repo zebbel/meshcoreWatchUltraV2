@@ -5,6 +5,7 @@
 #include "AXP2101.h"
 #include "XL9555.h"
 #include "CO5300.h"
+#include "CST9217.h"
 #include "Startup.h"
 
 #include "esp_log.h"
@@ -28,12 +29,15 @@ namespace hardware {
         // task takes ownership. Never prevent headless MeshCore on LCD failure.
         const auto display_error = co5300::init();
         if(display_error != ESP_OK) ESP_LOGW("hardware", "Display unavailable: %s; continuing headless", esp_err_to_name(display_error));
+        const auto touch_error = cst9217::init();
+        if(touch_error != ESP_OK) ESP_LOGW("hardware", "Touch unavailable: %s; continuing", esp_err_to_name(touch_error));
         ESP_LOGI("hardware", "Foundation initialized");
     }
 
     void loop(){
         if(!startup::is_ready()) return;
         axp2101::loop();
+        cst9217::loop();
         update_usb_sleep_policy();
     }
 }

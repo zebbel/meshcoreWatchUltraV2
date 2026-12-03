@@ -1,6 +1,6 @@
 # Firmware architecture
 
-Current design: Stage 5 ordinary startups confirmed and published at `838a2d3`; Stage 6 EEZ preparation baseline `08286ec`. 6.1 CO5300 driver locally implemented, target startup pending. 4.8 skipped by user decision. See [production baseline](MeshCoreProductionBaseline.md) for measured evidence and [decisions](DECISIONS.md) for constraints. Target ESP32-S3, ESP-IDF 6.1.1. No UI is implemented yet.
+Current design: Stage 5 ordinary startups confirmed and published at `838a2d3`; Stage 6 EEZ preparation baseline `08286ec`. 6.1 CO5300 startup and cleanup confirmed, user-published `8381773`; 6.2 CST9217 locally implemented, target startup pending. 4.8 skipped by user decision. See [production baseline](MeshCoreProductionBaseline.md) for measured evidence and [decisions](DECISIONS.md) for constraints. Target ESP32-S3, ESP-IDF 6.1.1. No UI is implemented yet.
 
 ## Layers and dependencies
 
@@ -16,7 +16,7 @@ Dependencies point down only. Hardware has no protocol dependency. `main/main.cp
 
 ## Startup and tasks
 
-Main initializes Core (Startup, Scheduler, EventBus), Hardware (System, NVS, board, AXP2101, XL9555, optional CO5300 initialized sleeping), MeshCore, Services (including TimeService, GPSService and companion platform bridge), then WatchUI. First Core loop releases the persistent Startup barrier. The loop order is Hardware, MeshCore, Services, WatchUI, Core. Core dispatches events and sleeps at the end of each pass. The MeshCore worker waits for the barrier before initializing its own resources; Main must never wait for a worker that is blocked on Startup. Optional peripherals are started only by consumers, except the optional CO5300 is initialized into controller sleep during Main startup in 6.1; RTC belongs to TimeService, SX1262 and BLE to MeshCore, SD is requested on demand.
+Main initializes Core (Startup, Scheduler, EventBus), Hardware (System, NVS, board, AXP2101, XL9555, optional CO5300 initialized sleeping, optional CST9217 initialized wake-only), MeshCore, Services (including TimeService, GPSService and companion platform bridge), then WatchUI. First Core loop releases the persistent Startup barrier. The loop order is Hardware, MeshCore, Services, WatchUI, Core. Core dispatches events and sleeps at the end of each pass. The MeshCore worker waits for the barrier before initializing its own resources; Main must never wait for a worker that is blocked on Startup. Optional peripherals are started only by consumers, except the optional CO5300 is initialized into controller sleep during Main startup in 6.1; RTC belongs to TimeService, SX1262 and BLE to MeshCore, SD is requested on demand.
 
 | Application task | Ownership |
 |---|---|
@@ -62,3 +62,7 @@ NVS stores 96-byte native identity, device preferences and the reset journal, pl
 ## Stage 6 display and UI foundation
 
 Stage 6 now precedes Stage 7 power optimization. The user owns EEZ screens, generated code and C++ application logic; no Flow runtime. Both designer and firmware are pinned to LVGL 9.5.0 when the LVGL dependency is introduced in 6.5. 6.1 introduces [CO5300](CO5300.md) as a hardware-only wrapper around the pinned Espressif driver. Main initializes it sleeping before Startup; future WatchUI has exclusive ownership, no concurrent calls or dedicated driver worker. ALDO2 retained for touch, controller Sleep In/Out plus XL9555 gate, two-phase blank wake/redraw/show, 40% desired brightness. Dedicated SPI3, no TE wake, no framebuffer until LVGL; small on-demand DMA scratch freed on sleep. Display faults leave MeshCore available. UI inactivity (10 s), buttons/touch/wrist wake and suspension of LVGL timer/refresh processing while the display sleeps belong to 6.2–6.7. No changes to current System automatic light-sleep, LoRa/BLE or GPS policy.
+
+### 6.2 touch foundation
+
+[Native CST9217](CST9217.md) is Main-owned on shared I2C0, address 0x1A, GPIO12 wake, XL9555 reset, retained ALDO2. Its mode mailbox and snapshot are task-safe; interrupts signal Main only. Use existing touch events as hints, snapshot revision/press sequence for recovery; no extra worker or idle polling. Active/wake-only use normal controller scanning, sleep disables touch wake and requires reset on return. WatchUI later consumes wake touch and controls modes. On valid VBUS present, future WatchUI wakes and stays awake even if battery is full; on disconnect restore inactivity timeout. PSRAM-first eligible UI allocations, flash for immutable assets, internal RAM when required by DMA/ISR/cache safety. Neither requirement introduces LVGL or UI code in 6.2.

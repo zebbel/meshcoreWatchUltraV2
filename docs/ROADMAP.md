@@ -1,6 +1,6 @@
 # Development roadmap
 
-Current: Stage 5 ordinary startups confirmed and user-published at `838a2d3`; 4.7.4 deferred and 4.8 skipped. Stage 6 EEZ preparation baseline `08286ec`; 6.1 CO5300 driver locally implemented, target build/startup pending. User deferred physical GPS checks because reception is unavailable at the PC. See [baseline](MeshCoreProductionBaseline.md) for recorded evidence and remaining physical checks.
+Current: Stage 5 ordinary startups confirmed and user-published at `838a2d3`; 4.7.4 deferred and 4.8 skipped. Stage 6 EEZ preparation baseline `08286ec`; 6.1 CO5300 driver startup and warning cleanup confirmed, user-published at `8381773`; 6.2 native CST9217 implemented locally, target build/startup pending. User deferred physical GPS checks because reception is unavailable at the PC. See [baseline](MeshCoreProductionBaseline.md) for recorded evidence and remaining physical checks.
 
 | Stage | Scope and status |
 |---|---|
@@ -53,13 +53,13 @@ No new permanent task, automatic RF or position broadcast. Practical functional 
 
 ## Stage 6 — Display, touch and LVGL integration
 
-User owns EEZ design, exports and application logic. LVGL 9.5.0 exactly for both designer and firmware; Flow disabled. Default inactivity 10 s, brightness 40%, both buttons, touch and wrist wake enabled. Display controller and LVGL suspend independently of MeshCore, no automatic display wake on network activity. Ask the user before unapproved implementation decisions.
+User owns EEZ design, exports and application logic. LVGL 9.5.0 exactly for both designer and firmware; Flow disabled. Default inactivity 10 s, brightness 40%, both buttons, touch and wrist wake enabled. When VBUS is present, wake display and keep it awake even after battery charging finishes; on disconnect resume the 10 s inactivity timeout. Use the existing cached PMU state/events, no extra polling. Prefer PSRAM for eligible LVGL allocations, rendering buffers and application data (and task stack only where SDK/cache-safety restrictions permit); immutable fonts/images/firmware in flash, ISR/critical/DMA buffers in required internal memory. Display controller and LVGL suspend independently of MeshCore, no automatic display wake on network activity. Ask the user before unapproved implementation decisions.
 
 | Increment | Scope | Status |
 |---|---|---|
 | 6.0 | EEZ configuration and generated source | User-published `08286ec` |
-| 6.1 | [CO5300](CO5300.md) driver; ordinary controller sleep, retain ALDO2; official Espressif 2.2.0 | Implemented locally; host checks passed, target build/startup pending |
-| 6.2 | CST9217 touch, independent wake-capable low-power mode | Planned |
+| 6.1 | [CO5300](CO5300.md) driver; ordinary controller sleep, retain ALDO2; official Espressif 2.2.0 | Ordinary startup confirmed; warning cleanup confirmed; user-published `8381773` |
+| 6.2 | [CST9217](CST9217.md) native driver; normal scanning for active/wake-only, reset-required sleep if touch wake disabled | Implemented locally; target build/startup pending |
 | 6.3 | BOOT and POWER buttons | Planned |
 | 6.4 | BHI260AP on-sensor low-power wrist recognition | Planned |
 | 6.5 | LVGL 9.5.0 port and display buffers | Planned |
