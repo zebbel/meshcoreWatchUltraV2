@@ -109,50 +109,7 @@
   },
   "variables": {
     "objID": "c6c71e16-53e1-217f-d03b-cef56c6b037a",
-    "globalVariables": [
-      {
-        "objID": "f97f8bdf-2027-46ee-f778-e3ad993897bf",
-        "name": "is_charging",
-        "type": "boolean",
-        "defaultValue": "false",
-        "persistent": false,
-        "native": true
-      },
-      {
-        "objID": "b08a6586-b922-4179-c61c-d98f14742e29",
-        "name": "battery_percent",
-        "type": "integer",
-        "defaultValue": "75",
-        "persistent": false,
-        "native": true
-      },
-      {
-        "objID": "94cd8891-75be-4192-81ed-bf61f58415a3",
-        "name": "clock_time",
-        "type": "string",
-        "size": null,
-        "defaultValue": "\"14:32\"",
-        "persistent": false,
-        "native": true
-      },
-      {
-        "objID": "edc329a9-29de-4de8-eb43-105162716ff1",
-        "name": "ble_connected",
-        "type": "boolean",
-        "defaultValue": "false",
-        "persistent": false,
-        "native": true
-      },
-      {
-        "objID": "38eb9980-b377-4622-922d-3ec49195bdb4",
-        "name": "ble_pairing_pin",
-        "type": "string",
-        "size": null,
-        "defaultValue": "\"\"",
-        "persistent": false,
-        "native": true
-      }
-    ],
+    "globalVariables": [],
     "structures": [],
     "enums": []
   },
@@ -285,8 +242,8 @@
               },
               "group": "",
               "groupIndex": 0,
-              "text": "clock_time",
-              "textType": "expression",
+              "text": "14:30",
+              "textType": "literal",
               "longMode": "WRAP",
               "recolor": false,
               "previewValue": "14:31",
@@ -352,8 +309,8 @@
               "max": 100,
               "maxType": "literal",
               "mode": "NORMAL",
-              "value": "battery_percent",
-              "valueType": "expression",
+              "value": 75,
+              "valueType": "literal",
               "previewValue": "75",
               "valueStart": 0,
               "valueStartType": "literal",
@@ -773,8 +730,8 @@
               },
               "group": "",
               "groupIndex": 0,
-              "text": "ble_pairing_pin",
-              "textType": "expression",
+              "text": "123456",
+              "textType": "literal",
               "longMode": "WRAP",
               "recolor": false,
               "previewValue": "123456",

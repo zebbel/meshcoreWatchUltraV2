@@ -52,7 +52,7 @@ void create_screen_main() {
             lv_obj_set_style_align(obj, LV_ALIGN_CENTER, LV_PART_MAIN | LV_STATE_DEFAULT);
             lv_obj_set_style_text_font(obj, &ui_font_clock96, LV_PART_MAIN | LV_STATE_DEFAULT);
             lv_obj_set_style_text_color(obj, lv_color_hex(0xffffff), LV_PART_MAIN | LV_STATE_DEFAULT);
-            lv_label_set_text(obj, "");
+            lv_label_set_text_static(obj, "14:30");
         }
         {
             // battery_bar
@@ -60,6 +60,7 @@ void create_screen_main() {
             objects.battery_bar = obj;
             lv_obj_set_pos(obj, 190, 13);
             lv_obj_set_size(obj, 60, 30);
+            lv_bar_set_value(obj, 75, LV_ANIM_OFF);
             lv_obj_set_style_line_color(obj, lv_color_hex(0x000000), LV_PART_MAIN | LV_STATE_DEFAULT);
             lv_obj_set_style_radius(obj, 2, LV_PART_MAIN | LV_STATE_DEFAULT);
             lv_obj_set_style_outline_width(obj, 2, LV_PART_MAIN | LV_STATE_DEFAULT);
@@ -94,24 +95,6 @@ void create_screen_main() {
 }
 
 void tick_screen_main() {
-    {
-        const char *new_val = get_var_clock_time();
-        const char *cur_val = lv_label_get_text(objects.time_label);
-        if (strcmp(new_val, cur_val) != 0) {
-            tick_value_change_obj = objects.time_label;
-            lv_label_set_text(objects.time_label, new_val);
-            tick_value_change_obj = NULL;
-        }
-    }
-    {
-        int32_t new_val = get_var_battery_percent();
-        int32_t cur_val = lv_bar_get_value(objects.battery_bar);
-        if (new_val != cur_val) {
-            tick_value_change_obj = objects.battery_bar;
-            lv_bar_set_value(objects.battery_bar, new_val, LV_ANIM_OFF);
-            tick_value_change_obj = NULL;
-        }
-    }
 }
 
 void create_screen_charging() {
@@ -180,7 +163,7 @@ void create_screen_pairing() {
             lv_obj_set_style_text_color(obj, lv_color_hex(0xebe9e9), LV_PART_MAIN | LV_STATE_DEFAULT);
             lv_obj_set_style_text_font(obj, &ui_font_clock96, LV_PART_MAIN | LV_STATE_DEFAULT);
             lv_obj_set_style_align(obj, LV_ALIGN_CENTER, LV_PART_MAIN | LV_STATE_DEFAULT);
-            lv_label_set_text(obj, "");
+            lv_label_set_text_static(obj, "123456");
         }
     }
     
@@ -188,15 +171,6 @@ void create_screen_pairing() {
 }
 
 void tick_screen_pairing() {
-    {
-        const char *new_val = get_var_ble_pairing_pin();
-        const char *cur_val = lv_label_get_text(objects.obj0);
-        if (strcmp(new_val, cur_val) != 0) {
-            tick_value_change_obj = objects.obj0;
-            lv_label_set_text(objects.obj0, new_val);
-            tick_value_change_obj = NULL;
-        }
-    }
 }
 
 typedef void (*tick_screen_func_t)();
