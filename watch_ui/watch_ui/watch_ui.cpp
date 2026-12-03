@@ -1,16 +1,340 @@
 #include "watch_ui.h"
+#include "WatchApplication.h"
 #include "LvglPort.h"
+#include "CO5300.h"
+#include "CST9217.h"
+#include "Buttons.h"
+#include "AXP2101.h"
+#include "BHI260AP.h"
+#include "Startup.h"
+#include "ui.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+#include "esp_timer.h"
 #include "esp_log.h"
+#include <algorithm>
+#include <atomic>
+#include <limits>
+
+#if !LV_FONT_MONTSERRAT_20 || !LV_FONT_MONTSERRAT_28 || !LV_FONT_MONTSERRAT_30
+#error "Enable Montserrat 20, 28 and 30 in sdkconfig; see docs/WatchUI.md."
+#endif
 
 namespace watch_ui {
-    void init(){
-        const esp_err_t err = lvgl_port::init();
-        if (err != ESP_OK) {
-            ESP_LOGE("watch_ui", "LVGL foundation unavailable: %s; continuing headless", esp_err_to_name(err));
-        }
-        ESP_LOGI("watch_ui", "Foundation initialized");
-    }
+namespace {
+namespace panel = hardware::co5300;
+namespace touch = hardware::cst9217;
+namespace motion = hardware::bhi260ap;
+constexpr char tag[] = "WatchUI";
+constexpr uint32_t stack_bytes = 16384;
+constexpr UBaseType_t priority = 4;
+constexpr int64_t app_interval = 100000;
+constexpr int64_t pointer_interval = 33000;
+constexpr int64_t initial_transition = 250000;
+constexpr int64_t never = std::numeric_limits<int64_t>::max();
+constexpr unsigned touch_capacity = 16;
 
-    // Stage 6.6 will own rendering, input and scheduling. No polling here.
-    void loop(){}
+// Main is the only producer; WatchUI the only consumer. No allocation, I/O,
+// LVGL calls or notifications under this short internal-memory critical section.
+struct Inputs {
+    touch::Status finger{};
+    uint32_t boot = 0, power = 0, wrist = 0;
+    bool vbus_valid = false, vbus = false;
+};
+struct Batch {
+    Inputs latest{};
+    touch::Status reports[touch_capacity]{};
+    unsigned count = 0;
+    bool overflow = false;
+};
+portMUX_TYPE bridge_lock = portMUX_INITIALIZER_UNLOCKED;
+Batch pending{};
+Inputs previous{}; // Main only
+bool have_previous = false;
+std::atomic<TaskHandle_t> owner{nullptr};
+
+Inputs read_inputs() {
+    Inputs in;
+    in.finger = touch::get_status();
+    const auto keys = hardware::buttons::get_status();
+    in.boot = keys.boot.press_sequence;
+    in.power = keys.power.short_sequence;
+    in.wrist = motion::get_status().wrist_sequence;
+    const auto battery = hardware::axp2101::get_battery_state();
+    in.vbus_valid = battery.valid;
+    in.vbus = battery.charger_connected;
+    return in;
+}
+bool finger_changed(const touch::Status &a, const touch::Status &b) {
+    return a.state != b.state || a.mode != b.mode || a.pressed != b.pressed ||
+           a.press_sequence != b.press_sequence || a.x != b.x || a.y != b.y;
+}
+Batch take_batch() {
+    portENTER_CRITICAL(&bridge_lock);
+    Batch b = pending;
+    pending.count = 0;
+    pending.overflow = false;
+    portEXIT_CRITICAL(&bridge_lock);
+    return b;
+}
+int64_t now() { return esp_timer_get_time(); }
+TickType_t ticks_until(int64_t deadline) {
+    if (deadline == never) return portMAX_DELAY;
+    const int64_t delta = deadline - now();
+    if (delta <= 0) return 1; // Fairness at zero LVGL deadline.
+    constexpr uint64_t rate = configTICK_RATE_HZ;
+    const uint64_t us = static_cast<uint64_t>(delta);
+    const uint64_t ticks = (us / 1000000) * rate +
+        ((us % 1000000) * rate + 999999) / 1000000;
+    return static_cast<TickType_t>(std::min<uint64_t>(ticks, static_cast<uint64_t>(portMAX_DELAY) - 1));
+}
+
+// All state below belongs exclusively to WatchUI.
+Settings desired{}, applied{};
+bool settings_pending = false;
+lv_indev_t *pointer = nullptr;
+bool pointer_pressed = false, suppress_touch = true;
+lv_point_t position{};
+uint32_t pointer_sequence = 0;
+bool awake = false, vbus = false, faulted = false, first_frame = true;
+int64_t activity_at = 0, next_app = never, next_lvgl = never, next_pointer = never;
+Inputs seen{};
+
+void read_pointer(lv_indev_t *, lv_indev_data_t *data) {
+    data->point = position;
+    data->state = pointer_pressed ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
+    data->continue_reading = false;
+}
+void reset_pointer() {
+    pointer_pressed = false;
+    next_pointer = never;
+    suppress_touch = true;
+    if (pointer) lv_indev_reset(pointer, nullptr); // cancel, not a synthetic click
+}
+void process_touch(const touch::Status &s) {
+    if (s.state != touch::State::ready || s.mode != touch::Mode::active) {
+        reset_pointer();
+        return;
+    }
+    if (suppress_touch) {
+        if (!s.pressed) suppress_touch = false;
+        return;
+    }
+    if (s.pressed && (s.x >= panel::width || s.y >= panel::height)) {
+        reset_pointer();
+        return;
+    }
+    if (pointer_pressed && s.pressed && s.press_sequence != pointer_sequence) {
+        // A primary-contact replacement may coalesce between Main passes.
+        // Cancel the prior gesture rather than generate a false release/click.
+        reset_pointer();
+        return;
+    }
+    const bool changed = pointer_pressed != s.pressed || (s.pressed &&
+        (position.x != s.x || position.y != s.y));
+    if (!changed) return;
+    position.x = s.x; position.y = s.y;
+    pointer_pressed = s.pressed;
+    pointer_sequence = s.press_sequence;
+    activity_at = now();
+    lv_indev_read(pointer);
+    next_pointer = pointer_pressed ? now() + pointer_interval : never;
+}
+void fail(esp_err_t err) {
+    if (!faulted) ESP_LOGE(tag, "UI unavailable: %s; continuing headless", esp_err_to_name(err));
+    faulted = true;
+    awake = false;
+    reset_pointer();
+    if (pointer) lv_indev_enable(pointer, false);
+    lvgl_port::suspend();
+    const auto sleep_err = panel::sleep();
+    if (sleep_err != ESP_OK) ESP_LOGW(tag, "Display cleanup: %s", esp_err_to_name(sleep_err));
+    touch::request_mode(desired.touch_wake ? touch::Mode::wake_only : touch::Mode::sleeping);
+    next_app = next_lvgl = next_pointer = never;
+}
+void app_tick() {
+    ui_tick();
+    application::tick();
+    next_app = now() + app_interval; // no catch-up burst after suspension
+}
+void service_lvgl() {
+    uint32_t delay = LV_NO_TIMER_READY;
+    const auto err = lvgl_port::service(delay);
+    if (err != ESP_OK) { fail(err); return; }
+    next_lvgl = delay == LV_NO_TIMER_READY ? never : now() + static_cast<int64_t>(delay) * 1000;
+}
+void sleep_display() {
+    reset_pointer();
+    lv_indev_enable(pointer, false);
+    lvgl_port::suspend();
+    const auto err = panel::sleep();
+    awake = false;
+    next_app = next_lvgl = next_pointer = never;
+    touch::request_mode(desired.touch_wake ? touch::Mode::wake_only : touch::Mode::sleeping);
+    if (err != ESP_OK) { fail(err); return; }
+    ESP_LOGI(tag, "Display sleeping");
+}
+void wake_display() {
+    if (faulted || awake) return;
+    reset_pointer();
+    lv_indev_enable(pointer, false);
+    auto err = panel::wake();
+    if (err == ESP_OK) err = lvgl_port::resume();
+    if (err != ESP_OK) { fail(err); return; }
+    // EEZ's current ui_init requests a 200 ms fade. Let the initial transition
+    // run while blank. No Main/mesh task is blocked. Subsequent wakes preserve
+    // the application's selected screen and do not replay ui_init.
+    awake = true;
+    app_tick();
+    if (first_frame) {
+        const auto until = now() + initial_transition;
+        do {
+            service_lvgl();
+            if (faulted) return;
+            if (now() >= until) break;
+            vTaskDelay(ticks_until(std::min(until, next_lvgl)));
+        } while (true);
+        first_frame = false;
+    }
+    err = lvgl_port::refresh_full();
+    if (err == ESP_OK) err = panel::show();
+    if (err != ESP_OK) { fail(err); return; }
+    touch::request_mode(touch::Mode::active);
+    lv_indev_enable(pointer, true);
+    // A held wake contact cannot reach LVGL until an active-mode release.
+    // Reconcile the current sample even if the mode request is idempotent.
+    const auto finger = touch::get_status();
+    suppress_touch = finger.state != touch::State::ready ||
+                     finger.mode != touch::Mode::active || finger.pressed;
+    activity_at = now();
+    next_app = activity_at + app_interval;
+    next_lvgl = activity_at;
+    ESP_LOGI(tag, "Display awake");
+}
+void apply_settings() {
+    if (!settings_pending) return;
+    settings_pending = false;
+    const auto old = applied;
+    applied = desired;
+    if (old.brightness_percent != applied.brightness_percent) {
+        const auto err = panel::set_brightness(applied.brightness_percent);
+        if (err != ESP_OK) { fail(err); return; }
+    }
+    if (old.wrist_wake != applied.wrist_wake)
+        motion::request_enabled(motion::Feature::wrist, applied.wrist_wake);
+    if (!awake && old.touch_wake != applied.touch_wake)
+        touch::request_mode(applied.touch_wake ? touch::Mode::wake_only : touch::Mode::sleeping);
+}
+void task(void *) {
+    startup::wait();
+    auto b = take_batch();
+    seen = b.latest;
+    if (seen.vbus_valid) vbus = seen.vbus;
+    const auto err = lvgl_port::init();
+    if (err != ESP_OK) { fail(err); }
+    else {
+        pointer = lv_indev_create();
+        if (!pointer) fail(ESP_ERR_NO_MEM);
+        else {
+            lv_indev_set_type(pointer, LV_INDEV_TYPE_POINTER);
+            lv_indev_set_display(pointer, lvgl_port::get_display());
+            lv_indev_set_read_cb(pointer, read_pointer);
+            lv_indev_set_mode(pointer, LV_INDEV_MODE_EVENT);
+            lv_indev_enable(pointer, false);
+            ui_init();
+            application::init();
+            apply_settings();
+            if (!faulted) wake_display();
+        }
+    }
+    for (;;) {
+        b = take_batch();
+        const bool key = b.latest.boot != seen.boot || b.latest.power != seen.power;
+        const bool wrist = b.latest.wrist != seen.wrist;
+        const bool touch_press = b.latest.finger.press_sequence != seen.finger.press_sequence;
+        const bool was_vbus = vbus;
+        if (b.latest.vbus_valid) vbus = b.latest.vbus;
+        seen = b.latest;
+        if (faulted) { ulTaskNotifyTake(pdTRUE, portMAX_DELAY); continue; }
+        apply_settings();
+        if (faulted) continue;
+        const bool was_awake = awake;
+        if (!awake && (key || vbus || (wrist && applied.wrist_wake) ||
+                       (touch_press && applied.touch_wake))) wake_display();
+        if (faulted) continue;
+        if (awake) {
+            if (key || (was_vbus && !vbus)) activity_at = now();
+            // Discard reports accumulated before/during a wake transition.
+            if (was_awake) {
+                if (b.overflow) reset_pointer();
+                else for (unsigned i = 0; i < b.count; ++i) process_touch(b.reports[i]);
+                // Recover a release or mode change after a coalesced report.
+                process_touch(b.latest.finger);
+            }
+            const auto t = now();
+            if (!vbus && !pointer_pressed && t - activity_at >= static_cast<int64_t>(applied.inactivity_ms) * 1000) {
+                sleep_display();
+            } else {
+                if (pointer_pressed && t >= next_pointer) {
+                    lv_indev_read(pointer);
+                    next_pointer = now() + pointer_interval;
+                }
+                if (t >= next_app) app_tick();
+                apply_settings();
+                if (!faulted) service_lvgl();
+            }
+        }
+        if (faulted) continue;
+        int64_t deadline = never;
+        if (awake) {
+            deadline = std::min({next_app, next_lvgl, next_pointer});
+            if (!vbus && !pointer_pressed)
+                deadline = std::min(deadline, activity_at + static_cast<int64_t>(applied.inactivity_ms) * 1000);
+        }
+        ulTaskNotifyTake(pdTRUE, ticks_until(deadline));
+    }
+}
+}
+
+void init() {
+    if (owner.load(std::memory_order_acquire)) return;
+    // Default xTaskCreate uses an internal-capable stack (not PSRAM-specific
+    // APIs). The task waits for Startup so Main can publish the handle first.
+    TaskHandle_t handle = nullptr;
+    if (xTaskCreate(task, "WatchUI", stack_bytes, nullptr, priority, &handle) != pdPASS) {
+        ESP_LOGE(tag, "Task allocation failed; continuing headless");
+        return;
+    }
+    owner.store(handle, std::memory_order_release);
+    loop();
+    ESP_LOGI(tag, "Task created (unpinned, stack=%u bytes, priority=%u)",
+             unsigned(stack_bytes), unsigned(priority));
+}
+void loop() {
+    const auto handle = owner.load(std::memory_order_acquire);
+    if (!handle) return;
+    const auto in = read_inputs();
+    const bool finger = !have_previous || finger_changed(in.finger, previous.finger);
+    const bool changed = finger || in.boot != previous.boot || in.power != previous.power ||
+        in.wrist != previous.wrist || in.vbus_valid != previous.vbus_valid || in.vbus != previous.vbus;
+    if (!changed) return;
+    previous = in;
+    have_previous = true;
+    portENTER_CRITICAL(&bridge_lock);
+    pending.latest = in;
+    if (finger) {
+        if (pending.count < touch_capacity && !pending.overflow) pending.reports[pending.count++] = in.finger;
+        else { pending.count = 0; pending.overflow = true; }
+    }
+    portEXIT_CRITICAL(&bridge_lock);
+    xTaskNotifyGive(handle);
+}
+Settings get_settings() { return desired; }
+esp_err_t set_settings(const Settings &s) {
+    if (xTaskGetCurrentTaskHandle() != owner.load(std::memory_order_acquire)) return ESP_ERR_INVALID_STATE;
+    if (s.brightness_percent > 100 || s.inactivity_ms == 0) return ESP_ERR_INVALID_ARG;
+    desired = s;
+    settings_pending = true;
+    return ESP_OK;
+}
 }

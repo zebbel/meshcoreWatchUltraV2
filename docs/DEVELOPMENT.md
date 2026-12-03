@@ -39,3 +39,7 @@ Baseline `8381773` (6.1 published). Native CST9217 requires no new managed depen
 ### Stage 6.5
 
 Baseline `9998bbf`, Stage 6.4 published and native sensor initialization confirmed. Apply the source ZIP at the repository root; no deletion or submodule registration needed. Use normal `idf.py reconfigure`, `idf.py build`, `idf.py flash monitor`; LVGL must resolve to 9.5.0. No user-authored EEZ files in the overlay. The display stays off, no task or input consumer until Stage 6.6. Verify `LvglPort: Ready` and the existing BHI260AP/MeshCore ready logs; keep functional tests deferred as agreed. See [LvglPort](LvglPort.md) for the approved memory/transport design and host evidence.
+
+### Combined 6.6/6.7
+
+See [WatchUI](WatchUI.md) for build configuration, application hooks and validation. Enable Montserrat 20/28/30 in the existing sdkconfig; defaults alone do not override existing values. The user-published 6.5 baseline is `208ec611`. No changes to user-maintained designer/export files, no additional dependency or files to delete. Run normal build/flash/monitor, verify the existing main screen and ordinary MeshCore startup. Do not erase NVS or format SD.

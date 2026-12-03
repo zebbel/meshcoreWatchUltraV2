@@ -15,8 +15,8 @@ namespace watch_ui::lvgl_port {
         esp_err_t last_error = ESP_OK;
     };
 
-    // Single task-context owner for all functions and all LVGL access. Main
-    // initializes while the panel sleeps; 6.6 will hand ownership to WatchUI.
+    // Single task-context owner for all functions and all LVGL access. The
+    // WatchUI task initializes after Startup while the panel sleeps.
     // No task, timer handler or panel wake is started by init().
     esp_err_t init();
     Status get_status();
