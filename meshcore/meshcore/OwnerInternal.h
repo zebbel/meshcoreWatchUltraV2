@@ -1,6 +1,7 @@
 #pragma once
 #include "MeshCoreTask.h"
 #include "CommandQueue.h"
+#include "CommandResults.h"
 #include "RadioAdapter.h"
 #include "RandomAdapter.h"
 #include "MeshIdentityStore.h"
@@ -37,13 +38,23 @@
 namespace meshcore::owner {
         inline constexpr char tag[]="MeshCore";
         inline constexpr size_t queue_capacity=16;
+        static_assert(command_result_capacity>queue_capacity); // queue plus in-flight owner command
         struct Command {
+            CommandId id=0; // zero for existing untracked submissions
             RadioOperation operation = RadioOperation::none;
             RadioConfig config{};
             detail::DataCommand data{};
             detail::InboxCommand inbox{};
+            detail::TextCommand text{};
             CompanionOperation companion = CompanionOperation::none;
             bool advert=false, flood=false;
+        };
+        // Derived, non-secret recipient projection. The owner rebuilds it
+        // outside the state mutex and publishes one revision atomically.
+        struct ChannelIdentitySnapshot {
+            uint32_t revision=0;
+            bool attempted=false,complete=false;
+            ConversationId ids[storage_config::max_channels]{};
         };
         struct Runtime {
             RadioAdapter radio;
@@ -59,6 +70,8 @@ namespace meshcore::owner {
             bool bond_record_attempted=false;
             uint32_t bond_record_generation=0;
             detail::CommandQueue<Command, queue_capacity> commands;
+            ChannelIdentitySnapshot channel_identities{};
+            detail::CommandResults command_results{};
         };
         extern RadioStatus radio_snapshot;
         extern IdentityInfo identity_snapshot;
@@ -81,12 +94,14 @@ namespace meshcore::owner {
         extern esp_err_t companion_result;
         extern Runtime *runtime;
         extern Status status;
+        extern ApplicationEventStatus application_events;
         void take_state();
         void give_state();
         void wake_owner();
         void log_memory(const char *phase);
         void publish_radio_status();
         void copy_storage_status_locked();
+        MessageInboxStatus copy_inbox_status_locked();
         void publish_engine_status();
         void publish_dataset_unlock();
         esp_err_t owner_advert(bool flood);
@@ -135,9 +150,11 @@ namespace meshcore::owner {
         esp_err_t owner_import_identity(const uint8_t *key);
         size_t owner_cli(const char *command,char *reply,size_t cap);
         void maybe_publish_ready();
-        void dispatch_inbox(const detail::InboxCommand &c);
+        esp_err_t dispatch_inbox(const detail::InboxCommand &c);
         void publish_inbox_events();
-        void dispatch(const Command &command);
+        void publish_application_events();
+        void publish_command_completed(CommandId id);
+        esp_err_t dispatch(const Command &command,uint64_t &message_id);
         void complete_lifecycle();
         CompanionHost make_host();
 }

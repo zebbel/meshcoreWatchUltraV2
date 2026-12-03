@@ -61,7 +61,7 @@ namespace meshcore::owner {
             copy_storage_status_locked();
             give_state();return result;
         }
-        void dispatch_inbox(const detail::InboxCommand &c){
+        esp_err_t dispatch_inbox(const detail::InboxCommand &c){
             // Retention changes use the latest owner settings, not a stale UI copy.
             esp_err_t result=ESP_OK;
             if(c.operation==InboxOperation::set_retention){
@@ -81,26 +81,31 @@ namespace meshcore::owner {
                 default: result=ESP_ERR_INVALID_ARG;break;
             }
             last_inbox_operation=c.operation;inbox_operation_result=result;++inbox_operation_revision;
-            give_state();
+            give_state();return result;
         }
-        void dispatch(const Command &command){
-            if(command.inbox.operation!=InboxOperation::none){dispatch_inbox(command.inbox);return;}
-            if(command.advert){(void)owner_advert(command.flood);return;}
+        esp_err_t dispatch(const Command &command,uint64_t &message_id){
+            message_id=0;
+            if(command.text.length){
+                MessageSendResult sent{};
+                const auto result=runtime->engine.send_local_text(command.text.recipient,
+                    command.text.text,command.text.length,sent);
+                if(result==ESP_OK)message_id=sent.message_id;
+                return result;
+            }
+            if(command.inbox.operation!=InboxOperation::none)return dispatch_inbox(command.inbox);
+            if(command.advert)return owner_advert(command.flood);
             if(command.companion!=CompanionOperation::none){
                 if(command.companion==CompanionOperation::start&&!runtime->store.status().loaded){
                     companion_result=ESP_ERR_INVALID_STATE;last_companion_operation=command.companion;++companion_revision;
                 }else activate_companion(command.companion);
-                return;
+                return companion_result;
             }
-            if(command.data.operation!=DataOperation::none){
-                dispatch_data(command.data);
-                return;
-            }
+            if(command.data.operation!=DataOperation::none)return dispatch_data(command.data);
             esp_err_t result = ESP_ERR_INVALID_ARG;
             // Preserve upstream Dispatcher ownership through a pending TX.
             // Caller may retry after engine pool is free; no raw completion path.
             if(runtime->engine.busy() && command.operation!=RadioOperation::none){
-                ++operation_revision;last_operation=command.operation;operation_result=ESP_ERR_INVALID_STATE;return;
+                ++operation_revision;last_operation=command.operation;operation_result=ESP_ERR_INVALID_STATE;return operation_result;
             }
             switch(command.operation){
                 case RadioOperation::configure: {
@@ -125,6 +130,7 @@ namespace meshcore::owner {
             ++operation_revision;
             last_operation = command.operation;
             operation_result = result;
+            return result;
         }
 
 }

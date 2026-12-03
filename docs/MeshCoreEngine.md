@@ -26,6 +26,6 @@ RX validates header/path/hash size, native payload envelope and content before d
 
 ## Origin flood scope
 
-Saved scope contains name31/key16; no default when empty. Authenticated session override can select explicit scope, reset to saved scope or select unscoped. Overrides are volatile and cleared on session reset/disconnect. Use upstream transport-code computation for eligible origin flood packets; direct routes unchanged. Self advert uses saved scope. Complete explicit raw packet command preserves supplied transport codes. Scope is not a substitute for end-to-end cryptographic authentication.
+Saved scope contains name31/key16; no default when empty. Authenticated session override can select explicit scope, reset to saved scope or select unscoped. Overrides are volatile and cleared on session reset/disconnect. Use upstream transport-code computation for eligible origin flood packets; direct routes unchanged. Self advert and local application-originated text sends use saved scope; the phone session override is neither inherited by local sends nor cleared by them. Complete explicit raw packet command preserves supplied transport codes. Scope is not a substitute for end-to-end cryptographic authentication.
 
 See [messaging](MeshCoreMessaging.md), [sync](MeshCoreSync.md), [data plane](MeshCoreDataPlane.md), [advanced](MeshCoreAdvanced.md), [remote CLI](MeshCoreRemoteCLI.md) and [protocol](MeshCoreProtocolConformance.md).

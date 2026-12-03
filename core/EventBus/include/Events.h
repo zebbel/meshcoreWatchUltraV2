@@ -17,6 +17,7 @@ namespace events {
         PowerKeyShortPressed,
         MessageReceived, MessageInboxChanged,
         GpsFixAcquired, GpsFixLost,
-        SystemReady, MeshCoreReady
+        SystemReady, MeshCoreReady,
+        MeshCoreStateChanged, MeshCoreDataChanged, MeshCoreCommandCompleted
     >;
 }

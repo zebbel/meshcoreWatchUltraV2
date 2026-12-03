@@ -21,7 +21,7 @@ namespace meshcore::engine {
             if(c==none)return nullptr;
             for(auto i=conversations_[c].latest;i!=none;i=slots_[i].older_in_conversation){
                 auto &r=slots_[i].record;
-                if(r.kind==value.kind && r.outgoing==value.outgoing && r.sender_timestamp==value.sender_timestamp &&
+                if(r.kind==value.kind && r.outgoing==value.outgoing && r.watch_originated==value.watch_originated && r.sender_timestamp==value.sender_timestamp &&
                     std::memcmp(r.signed_sender_prefix,value.signed_sender_prefix,sizeof(r.signed_sender_prefix))==0 &&
                     std::strcmp(r.text,value.text)==0)return &r;
             }

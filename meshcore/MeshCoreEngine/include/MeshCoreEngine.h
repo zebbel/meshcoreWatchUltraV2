@@ -36,7 +36,13 @@ namespace meshcore::engine {
         esp_err_t send_private(const uint8_t prefix[6],uint32_t timestamp,uint8_t attempt,const char *text,size_t len,uint32_t session,MessageSendResult &out);
         esp_err_t send_cli(const uint8_t prefix[6],uint8_t type,uint8_t attempt,const char *text,size_t len,uint32_t session,MessageSendResult &out);
         esp_err_t send_channel(size_t index,uint32_t timestamp,const char *text,size_t len,uint32_t session);
+        // Owner-only application path; no BLE session and no prefix routing.
+        esp_err_t send_local_text(const ConversationId &recipient,const char *text,size_t len,MessageSendResult &out);
         bool pop_confirmation(MessageConfirmation &out){return tracker_.pop_confirmation(out);}
+        // Owner-only projection for application recipient access. The same
+        // opaque identity is used by the inbox and companion sync; no PSK leaves
+        // the engine. False leaves out unchanged (empty/invalid/unready slot).
+        bool channel_conversation(size_t slot,ConversationId &out);
         // Owner-only; no snapshot lock while computing channel IDs/sorting keys.
         bool next_companion_message(MessageSyncCandidate &out);
         bool complete_companion_sync_locked(uint64_t id){
@@ -238,6 +244,11 @@ namespace meshcore::engine {
         void scoped_flood(mesh::Packet *packet,uint32_t delay,bool default_only=false);
         void cancel_new_outbound(int prior_count);
         bool safe_tuning();
+        // Set only around synchronous local packet composition; callbacks use
+        // the saved default flood scope instead of a phone session override.
+        bool local_text_scope_=false;
+        esp_err_t send_private_impl(const uint8_t *key,size_t key_len,uint32_t timestamp,uint8_t attempt,const char *text,size_t len,uint32_t session,bool local,MessageSendResult &out);
+        esp_err_t send_channel_impl(size_t index,uint32_t timestamp,const char *text,size_t len,uint32_t session,bool local,MessageSendResult *out);
         void channel_id(const mesh::GroupChannel &,uint8_t out[32]);
         void record_receive(const ContactInfo &,mesh::Packet *,uint32_t,const char *,const uint8_t *signed_prefix);
         void record_channel(const mesh::GroupChannel &,mesh::Packet *,uint32_t,const char *);

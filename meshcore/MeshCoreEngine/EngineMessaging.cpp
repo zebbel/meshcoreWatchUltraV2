@@ -90,19 +90,50 @@ namespace meshcore::engine {
         }
     }
     esp_err_t NativeEngine::send_private(const uint8_t prefix[6],uint32_t timestamp,uint8_t attempt,const char *text,size_t len,uint32_t session,MessageSendResult &out){
+        return send_private_impl(prefix,6,timestamp,attempt,text,len,session,false,out);
+    }
+    esp_err_t NativeEngine::send_local_text(const ConversationId &recipient,const char *text,size_t len,MessageSendResult &out){
+        out={};
+        if(!status_.messaging_ready || !chat_ || !radio_.status().available || !clock_.getCurrentTime())return ESP_ERR_INVALID_STATE;
+        if(!valid_outgoing_text(text,len))return ESP_ERR_INVALID_ARG;
+        bool nonzero=false;for(auto b:recipient.key)if(b){nonzero=true;break;}
+        if(!nonzero)return ESP_ERR_INVALID_ARG;
+        // Use the pinned native clock's unique timestamp convention (also used
+        // for local CLI/request packets). Never invent a UTC when invalid.
+        if(!recipient.channel){
+            if(chat_->self_id.matches(recipient.key))return ESP_ERR_INVALID_ARG;
+            return send_private_impl(recipient.key,32,0,0,text,len,0,true,out);
+        }
+        // Re-resolve against the authoritative current channel table. A stale
+        // UI slot or cached projection must never send with a replacement key.
+        // Duplicate aliases of the same key use the first configured slot.
+        for(size_t slot=0;slot<storage_config::max_channels;++slot){
+            ConversationId current{};
+            if(channel_conversation(slot,current) && !std::memcmp(current.key,recipient.key,sizeof(current.key)))
+                return send_channel_impl(slot,0,text,len,0,true,&out);
+        }
+        return ESP_ERR_NOT_FOUND;
+    }
+    esp_err_t NativeEngine::send_private_impl(const uint8_t *key,size_t key_len,uint32_t timestamp,uint8_t attempt,const char *text,size_t len,uint32_t session,bool local,MessageSendResult &out){
         out={};if(!status_.messaging_ready || !radio_.status().available)return ESP_ERR_INVALID_STATE;
-        if(!prefix || !timestamp || !valid_outgoing_text(text,len,attempt>3?message_text_max-2:message_text_max) || !safe_tuning())return ESP_ERR_INVALID_ARG;
+        if(!key || (key_len!=6 && key_len!=32) || (!local && !timestamp) || !valid_outgoing_text(text,len,attempt>3?message_text_max-2:message_text_max) || !safe_tuning())return ESP_ERR_INVALID_ARG;
         const int64_t now=esp_timer_get_time();expire_messages(now);
         if(!tracker_.can_queue(true) || !pool_.getFreeCount())return ESP_ERR_NO_MEM;
-        // Companion uses a six-byte prefix. Reject ambiguous prefixes instead
-        // of silently sending private text to the first matching contact.
+        // BLE uses a six-byte prefix; local sends match the full key.
+        // Never select the first of multiple matches.
         ContactRecord c{},matched{};unsigned matches=0;
-        for(size_t i=0;i<contact_count();++i)if(read_contact(i,c) && !std::memcmp(c.public_key,prefix,6)){matched=c;++matches;}
+        for(size_t i=0;i<contact_count();++i)if(read_contact(i,c) && !std::memcmp(c.public_key,key,key_len)){matched=c;++matches;}
         if(matches!=1)return matches?ESP_ERR_INVALID_ARG:ESP_ERR_NOT_FOUND;
         if(chat_->self_id.matches(matched.public_key))return ESP_ERR_INVALID_ARG;
         auto *peer=chat_->lookupContactByPubKey(matched.public_key,32);
         if(!peer || peer->type==ADV_TYPE_NONE)return ESP_ERR_NOT_FOUND;
-        MessageRecord r{};r.outgoing=true;r.watch_read=true;r.companion_synced=true;
+        // Allocate a unique timestamp only after basic recipient and capacity
+        // validation, so invalid requests do not advance the native clock.
+        if(local){
+            if(!clock_.getCurrentTime())return ESP_ERR_INVALID_STATE;
+            timestamp=clock_.getCurrentTimeUnique();if(!timestamp)return ESP_ERR_INVALID_STATE;
+        }
+        MessageRecord r{};r.outgoing=true;r.watch_read=true;r.companion_synced=true;r.watch_originated=local;
         std::memcpy(r.conversation,matched.public_key,32);copy_text(r.conversation_name,sizeof(r.conversation_name),matched.name);
         copy_text(r.sender_name,sizeof(r.sender_name),store_.settings().node_name);std::memcpy(r.text,text,len);
         r.sender_timestamp=timestamp;r.local_utc=clock_.getCurrentTime();r.local_us=now;
@@ -112,7 +143,9 @@ namespace meshcore::engine {
         // dispatcher pass or I/O between composition and binding its stable ID.
         const int before=pool_.getOutboundTotal();uint32_t token=0,timeout=0;
         if(lock_)lock_();
+        local_text_scope_=local;
         const int sent=chat_->sendMessage(*peer,timestamp,attempt,r.text,token,timeout);
+        local_text_scope_=false;
         if(publish_unlock_)publish_unlock_();
         if(sent==MSG_SEND_FAILED || pool_.getOutboundTotal()!=before+1){cancel_new_outbound(before);return ESP_ERR_NO_MEM;}
         auto *packet=pool_.getOutboundByIdx(before);
@@ -149,17 +182,28 @@ namespace meshcore::engine {
         return e;
     }
     esp_err_t NativeEngine::send_channel(size_t index,uint32_t timestamp,const char *text,size_t len,uint32_t session){
+        return send_channel_impl(index,timestamp,text,len,session,false,nullptr);
+    }
+    esp_err_t NativeEngine::send_channel_impl(size_t index,uint32_t timestamp,const char *text,size_t len,uint32_t session,bool local,MessageSendResult *out){
+        if(out)*out={};
         if(!status_.messaging_ready || !radio_.status().available)return ESP_ERR_INVALID_STATE;
         const auto &s=store_.settings();const size_t prefix=std::strlen(s.node_name)+2;
-        if(index>=storage_config::max_channels || !timestamp || prefix>=message_text_max || !valid_outgoing_text(text,len,message_text_max-prefix) || !safe_tuning())return ESP_ERR_INVALID_ARG;
+        if(index>=storage_config::max_channels || (!local && !timestamp) || prefix>=message_text_max || !valid_outgoing_text(text,len,message_text_max-prefix) || !safe_tuning())return ESP_ERR_INVALID_ARG;
         if(!tracker_.can_queue(false) || !pool_.getFreeCount())return ESP_ERR_NO_MEM;
         ChannelDetails ch{};if(!chat_->getChannel(int(index),ch) || !ch.name[0]){meshcore_port::crypto::wipe(&ch,sizeof(ch));return ESP_ERR_NOT_FOUND;}
-        MessageRecord r{};r.kind=MessageKind::channel;r.outgoing=true;r.watch_read=true;r.companion_synced=true;
+        if(local){
+            if(!clock_.getCurrentTime() || !(timestamp=clock_.getCurrentTimeUnique())){
+                meshcore_port::crypto::wipe(&ch,sizeof(ch));return ESP_ERR_INVALID_STATE;
+            }
+        }
+        MessageRecord r{};r.kind=MessageKind::channel;r.outgoing=true;r.watch_read=true;r.companion_synced=true;r.watch_originated=local;
         channel_id(ch.channel,r.conversation);copy_text(r.conversation_name,sizeof(r.conversation_name),ch.name);copy_text(r.sender_name,sizeof(r.sender_name),s.node_name);
         std::memcpy(r.text,s.node_name,prefix-2);std::memcpy(r.text+prefix-2,": ",2);std::memcpy(r.text+prefix,text,len);
         r.sender_timestamp=timestamp;r.local_utc=clock_.getCurrentTime();r.local_us=esp_timer_get_time();
         const int before=pool_.getOutboundTotal();
+        local_text_scope_=local;
         const bool ok=chat_->sendGroupMessage(timestamp,ch.channel,s.node_name,text,int(len));
+        local_text_scope_=false;
         meshcore_port::crypto::wipe(&ch,sizeof(ch));
         if(!ok || pool_.getOutboundTotal()!=before+1){cancel_new_outbound(before);return ESP_ERR_NO_MEM;}
         auto *packet=pool_.getOutboundByIdx(before);if(!packet)return ESP_ERR_INVALID_STATE;
@@ -170,6 +214,7 @@ namespace meshcore::engine {
             cancel_new_outbound(before);if(record.delivery!=MessageDelivery::acknowledged)record.delivery=MessageDelivery::failed;
             inbox_.changed();if(publish_unlock_)publish_unlock_();return ESP_ERR_INVALID_STATE;
         }
+        if(out)*out={packet->isRouteFlood(),0,0,record.id};
         inbox_.changed();if(publish_unlock_)publish_unlock_();
         ++status_.messages_queued;next_service_us_=r.local_us;return ESP_OK;
     }

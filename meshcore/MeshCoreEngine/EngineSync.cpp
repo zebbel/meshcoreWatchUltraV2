@@ -7,6 +7,19 @@ namespace meshcore::engine {
         sha.update(domain,sizeof(domain)-1);sha.update(channel.secret,sizeof(channel.secret));
         sha.finalizeHMAC(channel_id_key_,sizeof(channel_id_key_),out,32);
     }
+    bool NativeEngine::channel_conversation(size_t slot,ConversationId &out){
+        if(!status_.messaging_ready || !channel_id_key_ready_ || !chat_ ||
+            slot>=storage_config::max_channels)return false;
+        ChannelDetails channel{};
+        const bool ok=chat_->getChannel(int(slot),channel) && channel.name[0];
+        if(ok){
+            ConversationId id{};id.channel=true;
+            channel_id(channel.channel,id.key);
+            out=id;
+        }
+        meshcore_port::crypto::wipe(&channel,sizeof(channel));
+        return ok;
+    }
     bool NativeEngine::next_companion_message(MessageSyncCandidate &out){
         out={};
         if(!status_.messaging_ready || (!inbox_.status().unsynced_count&&!binary_.size()&&!cli_.size()))return false;

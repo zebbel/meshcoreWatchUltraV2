@@ -24,7 +24,14 @@ namespace meshcore::detail {
         ConversationId conversation{};
         uint32_t seconds=0;
     };
-    esp_err_t submit_inbox(const InboxCommand &command);
+    esp_err_t submit_inbox(const InboxCommand &command,CommandId *out_id=nullptr);
+    struct TextCommand {
+        ConversationId recipient{};
+        size_t length=0; // zero means no text command
+        char text[message_text_max+1]{};
+    };
+    esp_err_t submit_text(const TextCommand &command,CommandId &out_id);
+    bool command_result(CommandId id,CommandResult &out);
     MessageInboxStatus inbox_status();
     bool message_snapshot(uint64_t id,MessageInfo &out);
     bool conversation_snapshot(size_t index,uint32_t revision,ConversationInfo &out);

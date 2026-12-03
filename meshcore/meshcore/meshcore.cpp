@@ -47,6 +47,42 @@ namespace meshcore {
     bool get_messages(const ConversationId &id,uint64_t before,MessageInfo *out,size_t cap,uint32_t revision,size_t &written){
         return detail::messages_snapshot(id,before,out,cap,revision,written);
     }
+    bool get_command_result(CommandId id,CommandResult &out){return detail::command_result(id,out);}
+    namespace {
+        esp_err_t submit_local_text(const ConversationId &recipient,const char *text,size_t length,CommandId &out_id){
+            out_id=0;
+            if(!text || !length || length>message_text_max || std::memchr(text,0,length))return ESP_ERR_INVALID_ARG;
+            bool nonzero=false;for(auto b:recipient.key)if(b){nonzero=true;break;}
+            if(!nonzero)return ESP_ERR_INVALID_ARG;
+            detail::TextCommand command{};command.recipient=recipient;command.length=length;
+            std::memcpy(command.text,text,length);
+            const auto result=detail::submit_text(command,out_id);
+            meshcore_port::crypto::wipe(&command,sizeof(command));
+            return result;
+        }
+    }
+    esp_err_t send_private_message(const uint8_t public_key[32],const char *text,size_t length,CommandId &out_id){
+        out_id=0;if(!public_key)return ESP_ERR_INVALID_ARG;
+        ConversationId id{};std::memcpy(id.key,public_key,sizeof(id.key));
+        return submit_local_text(id,text,length,out_id);
+    }
+    esp_err_t send_channel_message(const ConversationId &channel,const char *text,size_t length,CommandId &out_id){
+        out_id=0;if(!channel.channel)return ESP_ERR_INVALID_ARG;
+        return submit_local_text(channel,text,length,out_id);
+    }
+    esp_err_t mark_message_read(uint64_t id,CommandId &out_id){
+        out_id=0;if(!id)return ESP_ERR_INVALID_ARG;
+        detail::InboxCommand c{};c.operation=InboxOperation::mark_message_read;c.message_id=id;
+        return detail::submit_inbox(c,&out_id);
+    }
+    esp_err_t mark_conversation_read(const ConversationId &id,CommandId &out_id){
+        detail::InboxCommand c{};c.operation=InboxOperation::mark_conversation_read;c.conversation=id;
+        return detail::submit_inbox(c,&out_id);
+    }
+    esp_err_t reset_new_message_counter(CommandId &out_id){
+        detail::InboxCommand c{};c.operation=InboxOperation::reset_new_counter;
+        return detail::submit_inbox(c,&out_id);
+    }
     esp_err_t mark_message_read(uint64_t id){
         if(!id)return ESP_ERR_INVALID_ARG;
         detail::InboxCommand c{};c.operation=InboxOperation::mark_message_read;c.message_id=id;return detail::submit_inbox(c);

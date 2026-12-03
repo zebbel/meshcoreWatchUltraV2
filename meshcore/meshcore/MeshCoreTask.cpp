@@ -45,7 +45,8 @@ namespace meshcore {
                 unsigned(heap_caps_get_free_size(MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT)));
         }
 
-        esp_err_t submit_command(const Command &command){
+        esp_err_t submit_command(Command &command,CommandId *out_id=nullptr){
+            if(out_id)*out_id=0;
             TaskHandle_t target = nullptr;
             esp_err_t result = ESP_OK;
             take_state();
@@ -54,12 +55,15 @@ namespace meshcore {
             }else if(!storage_snapshot.loaded && command.data.operation != DataOperation::reload &&
                      command.operation != RadioOperation::stop && command.companion != CompanionOperation::stop){
                 result = ESP_ERR_INVALID_STATE;
-            }else if(!runtime->commands.push(command)){
-                result = ESP_ERR_NO_MEM;
             }else{
-                ++status.commands_accepted;
-                status.commands_pending = runtime->commands.size();
-                target = worker;
+                // Admission and result reservation share the same state lock;
+                // a rejected command must not consume an ID or evict a result.
+                result=runtime->command_results.enqueue(runtime->commands,command,out_id);
+                if(result==ESP_OK){
+                    ++status.commands_accepted;
+                    status.commands_pending=runtime->commands.size();
+                    target=worker;
+                }
             }
             if(result != ESP_OK) ++status.commands_rejected;
             give_state();
@@ -82,11 +86,38 @@ namespace meshcore {
             return static_cast<TickType_t>(ticks > max_ticks ? max_ticks : ticks);
         }
 
+        bool process_next_command(){
+            Command command{};
+            take_state();
+            const bool available = runtime->commands.pop(command);
+            status.commands_pending = runtime->commands.size();
+            give_state();
+            if(!available)return false;
+            uint64_t message_id=0;
+            const auto result=dispatch(command,message_id);
+            meshcore_port::crypto::wipe(&command.data, sizeof(command.data));
+            meshcore_port::crypto::wipe(&command.text, sizeof(command.text));
+            take_state();
+            const bool recorded=!command.id||runtime->command_results.complete(command.id,result,message_id);
+            if(command.id&&recorded)application_events.last_completed_command=command.id;
+            ++status.commands_processed;
+            give_state();
+            if(!recorded)ESP_LOGE(tag,"Correlated command completion invariant failed");
+            publish_radio_status();
+            publish_storage_status();
+            publish_companion_status();
+            maybe_publish_ready();
+            if(command.id&&recorded)publish_command_completed(command.id);
+            scheduler::wake(); // lifecycle completion; not per-packet data
+            return true;
+        }
+
         void worker_main(void *){
             startup::wait();
             take_state();
             status.state = State::initializing;
             give_state();
+            publish_application_events();
             // Seed before any RF/ADC consumer is active; use only the RAM DRBG afterward.
             runtime->rng.seed();
             IdentityInfo info{};
@@ -104,6 +135,7 @@ namespace meshcore {
                 status.state=State::fault; status.last_error=identity_error;
                 status.stack_high_watermark_bytes=watermark;
                 give_state();
+                publish_application_events();
                 scheduler::wake();
                 for(;;) ulTaskNotifyTake(pdTRUE,portMAX_DELAY);
             }
@@ -123,6 +155,7 @@ namespace meshcore {
             status.stack_high_watermark_bytes = watermark;
             give_state();
             maybe_publish_ready();
+            publish_application_events();
             ESP_LOGI(tag,"Task ready (identity valid, SD loaded=%u; LoRa=%u BLE=%u)",unsigned(runtime->store.status().loaded),
                 unsigned(runtime->radio.status().available),unsigned(runtime->companion.status().active));
             scheduler::wake();
@@ -130,22 +163,7 @@ namespace meshcore {
 
             for(;;){
                 for(size_t i = 0; !runtime->lifecycle_pending && i < command_budget; ++i){
-                    Command command{};
-                    take_state();
-                    const bool available = runtime->commands.pop(command);
-                    status.commands_pending = runtime->commands.size();
-                    give_state();
-                    if(!available) break;
-                    dispatch(command);
-                    meshcore_port::crypto::wipe(&command.data, sizeof(command.data));
-                    take_state();
-                    ++status.commands_processed;
-                    give_state();
-                    publish_radio_status();
-                    publish_storage_status();
-                    publish_companion_status();
-                    maybe_publish_ready();
-                    scheduler::wake(); // lifecycle completion; not per-packet data
+                    if(!process_next_command())break;
                 }
                 // Dispatcher owns both RX and TX; never release its held packet
                 // through the former raw-stage completion path.
@@ -170,6 +188,7 @@ namespace meshcore {
                     scheduler::wake();
                     sd_deadline=runtime->store.deadline_us();
                 }
+                publish_application_events();
                 const auto tx_deadline = runtime->radio.deadline_us();
                 // Driver deadline can already be elapsed while Dispatcher settles TX.
                 int64_t deadline = tx_deadline >= 0 && tx_deadline>scheduler::now_us() ? tx_deadline : no_deadline;
@@ -202,7 +221,7 @@ namespace meshcore {
     namespace detail {
         void init_task(const CompanionPlatform &callbacks){
             if(!state_mutex)state_mutex=xSemaphoreCreateMutexStatic(&state_mutex_storage);
-            if(!state_mutex){status.state=State::fault;status.last_error=ESP_ERR_NO_MEM;return;}
+            if(!state_mutex){status.state=State::fault;status.last_error=ESP_ERR_NO_MEM;publish_application_events();return;}
             take_state();
             if(status.state != State::off){
                 give_state();
@@ -213,7 +232,7 @@ namespace meshcore {
             // Allocate once, before the worker can run. No internal-RAM fallback.
             void *memory=heap_caps_malloc(sizeof(Runtime),MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT);
             if(!memory){take_state();status.state=State::fault;status.last_error=ESP_ERR_NO_MEM;give_state();
-                ESP_LOGE(tag,"PSRAM runtime allocation failed; MeshCore disabled");return;}
+                ESP_LOGE(tag,"PSRAM runtime allocation failed; MeshCore disabled");publish_application_events();return;}
             runtime=new(memory) Runtime{};platform=callbacks;
             take_state();status.runtime_psram_bytes=sizeof(Runtime);give_state();
             log_memory("Runtime allocated");
@@ -229,6 +248,7 @@ namespace meshcore {
                 take_state();status.runtime_psram_bytes=0;give_state();
                 ESP_LOGE(tag,"Task creation failed; MeshCore disabled");}
             else ESP_LOGI(tag, "Task created (unpinned, stack=%u bytes, priority=%u)", static_cast<unsigned>(stack_bytes), static_cast<unsigned>(priority));
+            publish_application_events();
         }
         esp_err_t configure_platform(const CompanionPlatform &callbacks){
             take_state();
@@ -249,12 +269,21 @@ namespace meshcore {
             meshcore_port::crypto::wipe(&command.data,sizeof(command.data));
             return result;
         }
-        esp_err_t submit_inbox(const InboxCommand &inbox){Command c{};c.inbox=inbox;return submit_command(c);}
+        esp_err_t submit_inbox(const InboxCommand &inbox,CommandId *out_id){Command c{};c.inbox=inbox;return submit_command(c,out_id);}
+        esp_err_t submit_text(const TextCommand &text,CommandId &out_id){
+            Command c{};c.text=text;
+            const auto result=submit_command(c,&out_id);
+            meshcore_port::crypto::wipe(&c.text,sizeof(c.text));
+            return result;
+        }
+        bool command_result(CommandId id,CommandResult &out){
+            if(!id)return false;
+            take_state();
+            const bool found=status.state==State::ready && runtime && runtime->command_results.get(id,out);
+            give_state();return found;
+        }
         MessageInboxStatus inbox_status(){
-            take_state();MessageInboxStatus copy{};
-            if(status.state==State::ready && status.runtime_ready && runtime)copy=runtime->engine.inbox_status();
-            copy.last_operation=last_inbox_operation;copy.operation_revision=inbox_operation_revision;copy.operation_result=inbox_operation_result;
-            give_state();return copy;
+            take_state();const auto copy=copy_inbox_status_locked();give_state();return copy;
         }
         bool message_snapshot(uint64_t id,MessageInfo &out){
             take_state();const bool ok=status.state==State::ready && status.runtime_ready && runtime && runtime->engine.message(id,out);give_state();return ok;

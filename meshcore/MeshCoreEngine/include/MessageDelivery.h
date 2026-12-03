@@ -14,6 +14,7 @@ namespace meshcore::engine {
         struct Pending {
             uint64_t id=0, attempt=0;
             uint32_t token=0, timeout_ms=0, session=0;
+            bool watch_originated=false;
             uint8_t peer[32]{};
             int64_t queued_us=0, deadline_us=-1;
         };
@@ -35,7 +36,7 @@ namespace meshcore::engine {
             r.latest_attempt=attempt;if(r.delivery!=MessageDelivery::acknowledged)r.delivery=MessageDelivery::queued;
             for(auto &b:tx_)if(!b.packet){b={packet,r.id,attempt,direct};break;}
             if(direct)for(auto &p:pending_)if(!p.id){
-                p.id=r.id;p.attempt=attempt;p.token=token;p.timeout_ms=timeout;p.session=session;
+                p.id=r.id;p.attempt=attempt;p.token=token;p.timeout_ms=timeout;p.session=session;p.watch_originated=r.watch_originated;
                 std::memcpy(p.peer,r.conversation,32);p.queued_us=now;p.deadline_us=-1;break;
             }
             return true;
@@ -66,10 +67,14 @@ namespace meshcore::engine {
             const auto copy=*matched;std::memcpy(peer,copy.peer,32);
             if(auto *r=inbox.find(copy.id);r && r->delivery!=MessageDelivery::acknowledged){r->delivery=MessageDelivery::acknowledged;inbox.changed();}
             const auto ms=std::max<int64_t>(0,(now-copy.queued_us)/1000);
-            if(confirm_count_<confirmation_capacity){
-                confirms_[(confirm_head_+confirm_count_)%confirmation_capacity]={token,uint32_t(std::min<int64_t>(ms,UINT32_MAX)),copy.session};
-                ++confirm_count_;
-            }else ++confirmation_dropped_;
+            // Local sends have no BLE command/ACK transaction, even if a phone
+            // is connected. Update the shared inbox, not its confirmation FIFO.
+            if(!copy.watch_originated){
+                if(confirm_count_<confirmation_capacity){
+                    confirms_[(confirm_head_+confirm_count_)%confirmation_capacity]={token,uint32_t(std::min<int64_t>(ms,UINT32_MAX)),copy.session};
+                    ++confirm_count_;
+                }else ++confirmation_dropped_;
+            }
             // Only retire matching tokens. Another retry can carry another token
             // expected by the app; it remains independently matchable.
             for(auto &p:pending_)if(p.id==copy.id && p.token==token && p.deadline_us>=0)p={};

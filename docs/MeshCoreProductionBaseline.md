@@ -1,6 +1,6 @@
-# Published 4.6 production baseline
+# Production baseline — 4.6 and 4.7
 
-**Source:** [`5695b01905db77ff5b207dec6352834bdf696a5f`](https://github.com/zebbel/meshcoreWatchUltraV2/tree/5695b01905db77ff5b207dec6352834bdf696a5f), user-published “implemented Full MeshCore protocol engine and messaging”, 2 December 2026. Target ESP32-S3 / ESP-IDF 6.1.1. This is the reference preceding the production-only cleanup. The cleanup itself requires a new target build and startup; it does not increment a release version.
+**Historical 4.6 source:** [`5695b01905db77ff5b207dec6352834bdf696a5f`](https://github.com/zebbel/meshcoreWatchUltraV2/tree/5695b01905db77ff5b207dec6352834bdf696a5f), user-published “implemented Full MeshCore protocol engine and messaging”, 2 December 2026. Target ESP32-S3 / ESP-IDF 6.1.1. This is the reference preceding the production-only cleanup. The subsequent 4.6 clean-tree commit is `84c696f`. No separate ordinary boot log for that clean commit was supplied; the four later 4.7 incremental builds used it. Neither cleanup is a release version increment.
 
 ## Recorded development evidence (historical)
 
@@ -35,10 +35,51 @@ User log: build 2 December 2026 15:00:28, ESP-IDF v6.1.1, ELF SHA256 prefix `ffa
 
 Earlier Part 3 layout was 641464/633712 B with local sync instrumentation enabled; its extra fields are absent now. Free heap varies with configuration/link state. No precise target memory claim for the new cleanup until flashed.
 
-## Clean-tree acceptance
+## Historical 4.6 clean-tree acceptance
 
 The ordinary code path is retained; test-only alternate Main, EventBus probes, owner metrics, live packet injection, test macros, host harness and old audit tool are removed. Protocol v14 remains unconditional and legacy app-target message framing stays supported. Build from the cleaned tree using [DEVELOPMENT](DEVELOPMENT.md), with existing NVS and SD. Confirm normal foundations, identity/dataset, SD release, independent radio/BLE startup, actual phone authentication, data access and reconnect. Record any differences. No fixture run or synthetic packet required. No GitHub writes by assistant.
 
-## Remaining physical scope
+## Physical scope outstanding at 4.6
 
 Real RF delivery and private ACK/repeater interoperability, sustained concurrent RF/BLE/SD/event-loss load, final CAD/timing under contention, physical SD write/power-loss recovery and prolonged heap stability, actual destructive reset/import/bond deletion and PMU shutdown, battery sleep/residency/USB reconnection, GPS application acquisition. Prior mocked fault paths and local encrypted packets do not certify physical behavior. Do not perform destructive tests on the normal installation without explicit approval and backup. See [ROADMAP](ROADMAP.md).
+
+## 4.7 — Public application API (target-accepted; clean startup pending)
+
+Published starting point: [`84c696f`](https://github.com/zebbel/meshcoreWatchUltraV2/tree/84c696f475ba82f4d7773e550d80eee264352893). The following evidence comes from the user's actual ESP-IDF 6.1.1 watch logs for the four local incremental builds. Git-derived app version was `84c696f-dirty` in each; the ELF prefixes distinguish the builds. These were ordinary firmware paths with a replaceable temporary WatchUI consumer, not four separate production releases. 4.7.4 was explicitly deferred; no outgoing smartphone-history extension is included.
+
+| Increment | ELF SHA256 prefix | Target checks | Ready since boot | Consumer finished since boot |
+|---|---|---:|---:|---:|
+| 4.7.1 | `3b1c5e5a4` | 10/10 | 2.139 s | 9.409 s |
+| 4.7.2 | `080e20d48` | 10/10 | 2.149 s | 3.519 s |
+| 4.7.3 | `2e2dfec84` | 8/8 automatic + 2/2 RF | 2.169 s | 14.169 s |
+| 4.7.5 | `a21afe9f9` | 10/10 | 2.302 s | 32.462 s |
+| Total | — | 40/40, zero failures | — | — |
+
+- **4.7.1:** eight stable snapshots, one retry; BLE connected and disconnected states observed. All 40 channel slots checked, stale/out-of-range reads rejected, identity/name/counts and contact access verified. No incoming record was available at that time.
+- **4.7.2:** 40 accepted/completed tracked commands, 21 observed pending, oldest eight results expired and newest 32 retained. Correlated success/failure and legacy isolation verified. No mailbox-full rejection observed on target.
+- **4.7.3:** private command 3 produced message 1, ACK observed 1.390 s after submission. Channel command 4 produced message 2, local transmission observed 0.770 s after submission. Both records and conversation pages verified with local origin, exact text and correct recipient. Phone was connected for both sends; channel peer reception not established. Ordinary SD save finished at 67.349 s with `dirty=0x00`; the cause of the dirty batch is not established.
+- **4.7.5:** two independent completion subscribers saw exact IDs once after terminal result publication. A deliberately detached subscriber recovered the missed hint from the cursor and result lookup. Legacy command did not advance correlated cursor. Observed six state, one dataset, two inbox, one received and one ready hint; zero drops across all five counted event kinds. A genuine incoming channel message was read through the API and matched the channel recipient identity (`incoming_checked=1`, `incoming_channel_match=1`, `inbox_hint_current=1`). Both BLE states observed. This closes the missing incoming-message observations from 4.7.1, but does not prove target saturation or dynamic collection mutation after load.
+
+### Measured target memory
+
+All quantities in bytes. Native engine is included in Runtime, not additional to it. Free heap was measured after BLE request, not after extended operation or necessarily after phone connection. The four incremental builds include their temporary consumers.
+
+| Build | Runtime PSRAM | Native engine | Free internal | Largest internal block | Free PSRAM |
+|---|---:|---:|---:|---:|---:|
+| 4.6.7e ordinary, pre-cleanup | 641064 | 633440 | 227235 | 147456 | 7729940 |
+| 4.7.1 | 642392 | 633440 | 223219 | 147456 | 7729940 |
+| 4.7.2 | 643296 | 633440 | 225731 | 147456 | 7729940 |
+| 4.7.3 | 646504 | 633448 | 224611 | 147456 | 7729940 |
+| 4.7.5 | 646504 | 633448 | 225999 | 147456 | 7729940 |
+
+Runtime growth relative to 4.6.7e is 5440 B, including 8 B in the native engine: +1328 B recipient projection, +904 B command correlation, +3208 B local send support and no additional Runtime growth in 4.7.5. Final clean 4.7 heap and stack behavior must be measured on the production build. Latest dataset: 157 contacts, two channels, clean load with SD released/unmounted/powered down; identity and RTC valid, LoRa and BLE startup succeeded. The dataset size changed during normal use and is not a fixed acceptance criterion.
+
+### External development evidence and limitations
+
+Earlier development deliveries reported 38 read-API host assertions, 26 command assertions, 50 messaging assertions and 31 event assertions (with 50 messaging regressions rerun). These are historical reported host results, not tests rerun during the cleanup. They used simulated SDK/RTOS, radio and other interfaces; the event harness reportedly exercised the real 64-entry EventBus full-queue rejection. Host simulation and a detached subscriber on target do not certify actual target queue saturation. No historical harness or checker is retained in the production overlay.
+
+### Clean 4.7 acceptance and next milestone
+
+The cleanup restores only the two WatchUI source/registration files to their ordinary production versions, leaving the accepted MeshCore and EventBus source unchanged. See [DEVELOPMENT](DEVELOPMENT.md) for a fullclean build and ordinary startup. Confirm no development-only output, correct identity/SD lifecycle, radio/BLE readiness and normal phone operation. No new release or GitHub update is authorized. Production build/startup have not yet been observed after this cleanup.
+
+4.8 is next: BLE-disabled local sending, actual target EventBus saturation, prolonged concurrent RF/BLE/SD operation, remaining remote reception/repeater and storage recovery checks. Continue to defer destructive lifecycle tests without separate authorization and backups, and power/GPS/UI work to their planned stages. See [ROADMAP](ROADMAP.md) and [MeshCoreApplicationAPI](MeshCoreApplicationAPI.md).

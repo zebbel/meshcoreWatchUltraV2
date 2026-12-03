@@ -14,6 +14,10 @@ namespace meshcore {
         MessageKind kind=MessageKind::direct;
         MessageDelivery delivery=MessageDelivery::received;
         bool outgoing=false, companion_synced=false, watch_read=false;
+        // Local application origin, not a received message or a phone send.
+        // In 4.7.3 companion_synced on outgoing records means excluded from
+        // receive-only sync, not proof of phone history delivery.
+        bool watch_originated=false;
         // Complete peer key for private messages; boot-stable opaque ID for channels.
         uint8_t conversation[32]{}, signed_sender_prefix[4]{};
         char conversation_name[32]{}, sender_name[32]{};
