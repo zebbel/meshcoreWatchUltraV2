@@ -6,7 +6,7 @@ User-approved: official Bosch SensorAPI, Klio RAM firmware, wrist tilt ID 67 wit
 
 The Bosch API and Klio firmware are a pinned Git submodule at `third_party/BHI2xy_SensorAPI`, alongside MeshCore and Monocypher. The upstream commit is [177681d120ac42760c9f19505697ccd5c7103e87](https://github.com/boschsensortec/BHI2xy_SensorAPI/tree/177681d120ac42760c9f19505697ccd5c7103e87).
 
-**One-time ZIP installation:** extract this source overlay into the existing V2 Git working tree (not a new standalone project). The ZIP contains the updated `.gitmodules` but cannot encode a Git index entry (gitlink). From the repository root, register the exact Bosch gitlink and initialize it:
+**Legacy Stage 6.4 ZIP installation only:** current Git checkouts already contain the registered Bosch gitlink. If upgrading an old checkout without it, the old ZIP cannot encode a Git index entry (gitlink). From the repository root, register the exact Bosch gitlink and initialize it:
 
 ```sh
 git add .gitmodules
@@ -16,15 +16,14 @@ git submodule update --init --recursive
 
 These commands stage only the submodule configuration/gitlink and fetch the pinned dependencies; they do not commit, push or publish. Do not run `git submodule update --remote`. If an earlier 6.4 overlay was installed, remove the obsolete `tools/fetch_bhi260ap.py` and its generated `hardware/BHI260AP/vendor/bosch/` directory; neither is used by this revision. If the intermediate patched Git overlay was installed, also remove `hardware/BHI260AP/patches/fifo_safety.patch` and `hardware/BHI260AP/prepare_bosch.cmake`; run `idf.py fullclean` before reconfiguring to discard old generated sources. A fresh installation of this ZIP needs no removal.
 
-**Normal build after the gitlink is recorded:** in the ESP-IDF environment, from the repository root:
+**Normal build after the gitlink is recorded:** root CMake configuration automatically initializes missing dependencies or restores clean checkouts to their recorded gitlink revisions. See [Submodules](Submodules.md). In the ESP-IDF environment, from the repository root:
 
 ```sh
-git submodule update --init --recursive
 idf.py reconfigure
 idf.py build
 ```
 
-CMake checks the exact Bosch commit, required files, tracked input cleanliness and original firmware Git blob hash and size. It embeds the immutable 123,696-byte `firmware/bhi260ap_klio/BHI260AP_klio.fw` directly, retaining the basename and existing linker symbols. The firmware is uploaded into sensor RAM; never program sensor flash. No Python downloader or network access for Bosch during configuration. Preserve the Bosch license in source and binary distribution materials (see `hardware/BHI260AP/LICENSE.Bosch`).
+CMake checks the exact Bosch commit, required files, tracked input cleanliness and original firmware Git blob hash and size. It embeds the immutable 123,696-byte `firmware/bhi260ap_klio/BHI260AP_klio.fw` directly, retaining the basename and existing linker symbols. The firmware is uploaded into sensor RAM; never program sensor flash. No Python downloader or automatic version selection. Root configuration may use Git network access only to obtain a missing pinned revision; the component verification remains read-only. Preserve the Bosch license in source and binary distribution materials (see `hardware/BHI260AP/LICENSE.Bosch`).
 
 The component compiles `bhy2.c`, `bhy2_hif.c` and `bhy2_parse.c` directly from the pinned Bosch checkout, using the original headers and original Klio binary. There are no local SensorAPI patches, generated source copies, or source transformations. Verification is read-only. The ZIP contains only project-owned integration and driver files, not the upstream binary or API files.
 

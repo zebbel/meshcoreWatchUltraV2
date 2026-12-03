@@ -14,6 +14,7 @@ namespace {
     Status state{}, published{};
     portMUX_TYPE lock=portMUX_INITIALIZER_UNLOCKED;
     bool initialized=false, config_pending=false, position_pending=false;
+    bool power_suspended=false; // Main writes; mailbox readers use lock
     bool continuous_pending=false, continuous_value=false;
     Config pending{};
     bool restart_after_release=false, attempt_has_fix=false;
@@ -176,7 +177,7 @@ namespace {
         else idle(now,false);
     }
     esp_err_t set_continuous(bool value){
-        portENTER_CRITICAL(&lock);const bool ready=initialized;
+        portENTER_CRITICAL(&lock);const bool ready=initialized&&!power_suspended;
         if(ready){continuous_pending=true;continuous_value=value;}
         portEXIT_CRITICAL(&lock);
         if(!ready)return ESP_ERR_INVALID_STATE;
@@ -197,7 +198,7 @@ esp_err_t configure(const Config &config){
     scheduler::wake();return ESP_OK;
 }
 esp_err_t request_position(){
-    portENTER_CRITICAL(&lock);const bool ready=initialized;if(ready)position_pending=true;portEXIT_CRITICAL(&lock);
+    portENTER_CRITICAL(&lock);const bool ready=initialized&&!power_suspended;if(ready)position_pending=true;portEXIT_CRITICAL(&lock);
     if(!ready)return ESP_ERR_INVALID_STATE;
     scheduler::wake();return ESP_OK;
 }
@@ -207,8 +208,26 @@ Status get_status(){
     portENTER_CRITICAL(&lock);auto copy=published;portEXIT_CRITICAL(&lock);
     age_position(copy,scheduler::now_us(),copy.position.state==PositionState::live);return copy;
 }
+void set_power_suspended(bool value){
+    if(power_suspended==value)return;
+    portENTER_CRITICAL(&lock);power_suspended=value;portEXIT_CRITICAL(&lock);
+    const auto now=scheduler::now_us();
+    if(state.owns_receiver)begin_release(!value,now);
+    else idle(now,!value);
+    scheduler::wake();
+}
 void loop(){
     if(!startup::is_ready() || !state.initialized)return;
+    if(power_suspended){
+        const auto now=scheduler::now_us();
+        if(state.owns_receiver){
+            if(state.phase!=Phase::releasing)begin_release(false,now);
+            if(now>=state.next_release_retry_us)release_owned();
+            if(state.owns_receiver)scheduler::request_deadline(state.next_release_retry_us);
+        }
+        state.next_acquisition_us=-1;state.acquisition_deadline_us=-1;
+        observe(gps::get_snapshot(),scheduler::now_us());publish();return;
+    }
     Config config{};bool changed,continuous,requested,force;
     portENTER_CRITICAL(&lock);
     changed=config_pending;if(changed){config=pending;config_pending=false;}

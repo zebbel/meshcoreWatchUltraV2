@@ -7,6 +7,7 @@
 #include "AXP2101.h"
 #include "BHI260AP.h"
 #include "Startup.h"
+#include "PowerService.h"
 #include "ui.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -25,6 +26,7 @@ namespace {
 namespace panel = hardware::co5300;
 namespace touch = hardware::cst9217;
 namespace motion = hardware::bhi260ap;
+namespace power = services::power_service;
 constexpr char tag[] = "WatchUI";
 constexpr uint32_t stack_bytes = 16384;
 constexpr UBaseType_t priority = 4;
@@ -40,6 +42,7 @@ struct Inputs {
     touch::Status finger{};
     uint32_t boot = 0, power = 0, wrist = 0;
     bool vbus_valid = false, vbus = false;
+    services::power_service::Status shutdown{};
 };
 struct Batch {
     Inputs latest{};
@@ -63,6 +66,7 @@ Inputs read_inputs() {
     const auto battery = hardware::axp2101::get_battery_state();
     in.vbus_valid = battery.valid;
     in.vbus = battery.charger_connected;
+    in.shutdown = power::get_status();
     return in;
 }
 bool finger_changed(const touch::Status &a, const touch::Status &b) {
@@ -99,6 +103,8 @@ uint32_t pointer_sequence = 0;
 bool awake = false, vbus = false, faulted = false, first_frame = true;
 int64_t activity_at = 0, next_app = never, next_lvgl = never, next_pointer = never;
 Inputs seen{};
+bool shutdown_hold = false, shutdown_was_awake = false, shutdown_was_faulted = false;
+uint32_t shutdown_transaction = 0, recovery_reported = 0;
 
 void read_pointer(lv_indev_t *, lv_indev_data_t *data) {
     data->point = position;
@@ -225,6 +231,29 @@ void apply_settings() {
     if (!awake && old.touch_wake != applied.touch_wake)
         touch::request_mode(applied.touch_wake ? touch::Mode::wake_only : touch::Mode::sleeping);
 }
+void suspend_for_shutdown(uint32_t transaction) {
+    shutdown_hold = true;
+    shutdown_transaction = transaction;
+    shutdown_was_awake = awake;
+    shutdown_was_faulted = faulted;
+    reset_pointer();
+    if (pointer) lv_indev_enable(pointer, false);
+    lvgl_port::suspend();
+    const auto err = panel::get_status().state == panel::State::sleeping ? ESP_OK : panel::sleep();
+    awake = false;
+    next_app = next_lvgl = next_pointer = never;
+    const auto touch_err = touch::request_mode(touch::Mode::sleeping);
+    if (err != ESP_OK) faulted = true;
+    power::report_ui(transaction, true, err != ESP_OK ? err : touch_err);
+}
+void resume_after_shutdown() {
+    shutdown_hold = false;
+    if (!faulted && (shutdown_was_awake || vbus)) wake_display();
+    else touch::request_mode(desired.touch_wake ? touch::Mode::wake_only : touch::Mode::sleeping);
+    const auto err = faulted && !shutdown_was_faulted ? ESP_FAIL : ESP_OK;
+    power::report_ui(shutdown_transaction, false, err);
+    recovery_reported = shutdown_transaction;
+}
 void task(void *) {
     startup::wait();
     auto b = take_batch();
@@ -249,12 +278,24 @@ void task(void *) {
     }
     for (;;) {
         b = take_batch();
-        const bool key = b.latest.boot != seen.boot || b.latest.power != seen.power;
+        const bool key = b.latest.boot != seen.boot || b.latest.power != seen.power ||
+            b.latest.shutdown.confirmation_sequence != seen.shutdown.confirmation_sequence;
         const bool wrist = b.latest.wrist != seen.wrist;
         const bool touch_press = b.latest.finger.press_sequence != seen.finger.press_sequence;
         const bool was_vbus = vbus;
         if (b.latest.vbus_valid) vbus = b.latest.vbus;
         seen = b.latest;
+        if (seen.shutdown.ui_suspend_requested) {
+            if (!shutdown_hold || shutdown_transaction != seen.shutdown.transaction)
+                suspend_for_shutdown(seen.shutdown.transaction);
+            ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+            continue;
+        }
+        if (shutdown_hold) resume_after_shutdown();
+        if (seen.shutdown.phase == power::Phase::recovering && recovery_reported != seen.shutdown.transaction) {
+            recovery_reported = seen.shutdown.transaction;
+            power::report_ui(recovery_reported, false, ESP_OK);
+        }
         if (faulted) { ulTaskNotifyTake(pdTRUE, portMAX_DELAY); continue; }
         apply_settings();
         if (faulted) continue;
@@ -316,7 +357,8 @@ void loop() {
     const auto in = read_inputs();
     const bool finger = !have_previous || finger_changed(in.finger, previous.finger);
     const bool changed = finger || in.boot != previous.boot || in.power != previous.power ||
-        in.wrist != previous.wrist || in.vbus_valid != previous.vbus_valid || in.vbus != previous.vbus;
+        in.wrist != previous.wrist || in.vbus_valid != previous.vbus_valid || in.vbus != previous.vbus ||
+        in.shutdown.revision != previous.shutdown.revision;
     if (!changed) return;
     previous = in;
     have_previous = true;

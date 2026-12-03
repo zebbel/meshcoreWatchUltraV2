@@ -1,4 +1,4 @@
-# No network access or automatic version selection during IDF configuration.
+# Root configuration initializes pinned Git submodules; this component only verifies them.
 get_filename_component(bosch_dir "${CMAKE_CURRENT_LIST_DIR}/../../third_party/BHI2xy_SensorAPI" ABSOLUTE)
 set(bosch_firmware "${bosch_dir}/firmware/bhi260ap_klio/BHI260AP_klio.fw")
 

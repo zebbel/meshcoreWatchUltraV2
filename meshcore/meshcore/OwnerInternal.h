@@ -1,5 +1,6 @@
 #pragma once
 #include "MeshCoreTask.h"
+#include "MeshCorePowerInternal.h"
 #include "CommandQueue.h"
 #include "CommandResults.h"
 #include "RadioAdapter.h"
@@ -66,7 +67,6 @@ namespace meshcore::owner {
             storage::DevicePreferences prefs{};
             uint32_t boot_pin=0;
             bool lifecycle_pending=false; // written under state lock; owner reads
-            bool poweroff_pending=false, shutdown_was_receiving=false;
             bool bond_record_attempted=false;
             uint32_t bond_record_generation=0;
             detail::CommandQueue<Command, queue_capacity> commands;
@@ -138,7 +138,7 @@ namespace meshcore::owner {
         esp_err_t owner_set_tz(int tz);
         bool owner_lifecycle_pending();
         void set_lifecycle(bool pending);
-        esp_err_t prepare_lifecycle(bool &was_receiving);
+        esp_err_t prepare_lifecycle(bool &was_receiving,bool coordinated=false);
         void remember_current_bond();
         esp_err_t restore_radio(bool was_receiving);
         esp_err_t abandon_lifecycle(bool was_receiving,esp_err_t reason);

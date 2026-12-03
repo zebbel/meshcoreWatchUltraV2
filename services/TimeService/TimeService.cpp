@@ -19,6 +19,7 @@ namespace {
     Status state{}, published{};
     portMUX_TYPE lock=portMUX_INITIALIZER_UNLOCKED;
     bool ready=false, sync_command=false, phone_pending=false;
+    bool power_suspended=false; // Main writes; mailbox readers use lock
     uint32_t phone_value=0;
     bool owned=false, release_pending=false;
     int64_t release_due=0, last_gps_sample=-1;
@@ -122,18 +123,32 @@ esp_err_t read_utc(uint32_t &seconds){
 }
 uint32_t now_utc(){uint32_t t=0; read_utc(t); return t;}
 esp_err_t request_sync(){
-    portENTER_CRITICAL(&lock); const bool ok=ready; if(ok) sync_command=true; portEXIT_CRITICAL(&lock);
+    portENTER_CRITICAL(&lock); const bool ok=ready&&!power_suspended; if(ok) sync_command=true; portEXIT_CRITICAL(&lock);
     if(!ok) return ESP_ERR_INVALID_STATE;
     scheduler::wake(); return ESP_OK;
 }
 esp_err_t synchronize_from_phone(uint32_t value){
     if(!in_range(value)) return ESP_ERR_INVALID_ARG;
-    portENTER_CRITICAL(&lock); const bool ok=ready; if(ok){phone_value=value;phone_pending=true;} portEXIT_CRITICAL(&lock);
+    portENTER_CRITICAL(&lock); const bool ok=ready&&!power_suspended; if(ok){phone_value=value;phone_pending=true;} portEXIT_CRITICAL(&lock);
     if(!ok) return ESP_ERR_INVALID_STATE;
     scheduler::wake(); return ESP_OK;
 }
+void set_power_suspended(bool value){
+    if(power_suspended==value)return;
+    portENTER_CRITICAL(&lock);power_suspended=value;portEXIT_CRITICAL(&lock);
+    scheduler::wake();
+}
 void loop(){
     if(!startup::is_ready()) return;
+    if(power_suspended){
+        // Apply an already admitted phone time value before releasing GPS;
+        // keep a pending synchronization request for recovery, not a new fix.
+        portENTER_CRITICAL(&lock);const bool phone=phone_pending;const auto value=phone_value;phone_pending=false;portEXIT_CRITICAL(&lock);
+        if(phone)external(int64_t(value)*second,Source::smartphone);
+        if(owned&&(!release_pending||scheduler::now_us()>=release_due))stop_gps();
+        if(owned)scheduler::request_deadline(release_due);
+        publish();return;
+    }
     bool force, phone; uint32_t value;
     portENTER_CRITICAL(&lock); force=sync_command; sync_command=false; phone=phone_pending; phone_pending=false; value=phone_value; portEXIT_CRITICAL(&lock);
     auto now=scheduler::now_us();

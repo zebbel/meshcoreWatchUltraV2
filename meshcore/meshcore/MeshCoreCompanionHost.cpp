@@ -102,6 +102,7 @@ namespace meshcore::owner {
             host.reboot=owner_reboot;
             host.lifecycle_pending=owner_lifecycle_pending;
             host.factory_reset=owner_factory_reset;
+            host.shutdown_draining=power::admission_frozen;
             return host;
         }
 }

@@ -175,6 +175,9 @@ namespace meshcore {
                 else return false;
             }else if(contacts_active_)next_contact(host);
             else{
+                // Finish already accepted response/time/contact work, but do
+                // not accept new frames or unsolicited pushes during drain.
+                if(host.shutdown_draining&&host.shutdown_draining())return false;
                 if(transport_.receive(session_,input_)){
                     ++status_.frames_received;handle(host,now);meshcore_port::crypto::wipe(&input_,sizeof(input_));
                 }else if(!confirmation_frame(host) && !advanced_frame(host) && !discovery_frame(host) && !waiting_frame(host) && !data_push_frame(host))return false;

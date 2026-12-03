@@ -50,7 +50,7 @@ namespace meshcore {
             TaskHandle_t target = nullptr;
             esp_err_t result = ESP_OK;
             take_state();
-            if(status.state != State::ready || worker == nullptr || runtime->lifecycle_pending){
+            if(status.state != State::ready || worker == nullptr || runtime->lifecycle_pending || power::admission_frozen_locked()){
                 result = ESP_ERR_INVALID_STATE;
             }else if(!storage_snapshot.loaded && command.data.operation != DataOperation::reload &&
                      command.operation != RadioOperation::stop && command.companion != CompanionOperation::stop){
@@ -172,12 +172,17 @@ namespace meshcore {
                 publish_engine_status();
                 publish_radio_status();
                 const bool ble_work=runtime->companion.service(host,scheduler::now_us());
-                complete_lifecycle();
-                remember_current_bond();
+                if(!power::owner_step()) complete_lifecycle();
+                if(!power::admission_frozen()) remember_current_bond();
                 publish_inbox_events();
                 publish_companion_status();
                 publish_engine_status();
                 publish_radio_status();
+                if(power::owner_parked()){
+                    publish_application_events();
+                    ulTaskNotifyTake(pdTRUE,portMAX_DELAY);
+                    continue;
+                }
                 // Avoid blocking on SD while TX or a pending RX needs the owner.
                 // Storage deadlines are absolute; no clean-data polling.
                 const auto now=scheduler::now_us();
@@ -200,6 +205,8 @@ namespace meshcore {
                 if(companion_deadline>=0)deadline=std::min(deadline,companion_deadline);
                 const auto engine_deadline=runtime->engine.deadline_us();
                 if(engine_deadline>=0)deadline=std::min(deadline,engine_deadline);
+                const auto drain_deadline=power::owner_deadline();
+                if(drain_deadline>=0)deadline=std::min(deadline,drain_deadline);
                 const auto free_stack = uxTaskGetStackHighWaterMark(nullptr);
                 take_state();
                 status.stack_high_watermark_bytes = free_stack;

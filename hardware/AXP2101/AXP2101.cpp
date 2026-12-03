@@ -1,5 +1,6 @@
 #include "AXP2101.h"
 #include "AXP2101PowerOff.h"
+#include "AXP2101KeyPolicy.h"
 #include "Board.h"
 #include "NVS.h"
 #include "EventBus.h"
@@ -155,7 +156,9 @@ namespace hardware::axp2101 {
                 state.valid = read(0x00, status, sizeof(status)) == ESP_OK;
                 if(state.valid){
                     state.battery_present = (status[0] & 0x08) != 0;
-                    state.charger_connected = (status[0] & 0x20) != 0 && (status[1] & 0x08) == 0;
+                    // VINDPM means input-voltage limiting, not a disconnected cable.
+                    // Conservatively retain the VBUS guard on either indication.
+                    state.charger_connected = (status[0] & 0x20) != 0 || (status[1] & 0x08) != 0;
                     state.charging = ((status[1] >> 5) & 3) == 1 && (status[1] & 7) <= 3;
                 }
                 if(state.battery_present){
@@ -264,7 +267,11 @@ namespace hardware::axp2101 {
         ESP_ERROR_CHECK(update(rail_enable, 0xBF, 0));
         constexpr uint8_t regs[] = {0x92,0x93,0x94,0x95,0x96,0x97,0x99};
         for(uint8_t reg : regs) ESP_ERROR_CHECK(update(reg, 0x1F, reg == 0x95 ? 13 : 28));
-        // Preserve charger settings, CPU supply and shutdown behavior.
+        // Preserve charger settings, CPU supply and power-on timing. Configure
+        // and read back 2-second IRQ / independent 10-second hardware cutoff.
+        const auto key_error = detail::configure_key_policy(update);
+        if(key_error == ESP_OK) ESP_LOGI("AXP2101", "POWER key: 2s IRQ, 10s hardware cutoff configured and read back");
+        else ESP_LOGE("AXP2101", "POWER key policy not verified: %s", esp_err_to_name(key_error));
         ESP_ERROR_CHECK(update(0x18, 0x08, 0x08));
         ESP_ERROR_CHECK(update(0x68, 0x01, 0x01));
         ESP_ERROR_CHECK(update(0x30, 0x05, 0x05));
@@ -346,6 +353,15 @@ namespace hardware::axp2101 {
     esp_err_t power_off(){
         if(device == nullptr) return ESP_ERR_INVALID_STATE;
         Guard guard;
+        // Final fresh interlock under the PMU lock. Never cut a peripheral rail
+        // behind its driver; ALDO2 (display/touch) may remain on until power-off.
+        uint8_t rails=0,status[2]{};
+        auto e=read(rail_enable,&rails,1);
+        if(e!=ESP_OK)return e;
+        if(rails & 0xBD)return ESP_ERR_INVALID_STATE;
+        e=read(0x00,status,sizeof(status));
+        if(e!=ESP_OK)return e;
+        if(!(status[0]&0x08)||(status[0]&0x20)||(status[1]&0x08))return ESP_ERR_INVALID_STATE;
         return detail::request_power_off(read,write);
     }
     PowerKeyState get_power_key_state(){

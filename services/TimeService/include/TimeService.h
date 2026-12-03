@@ -15,6 +15,9 @@ namespace services::time_service {
     // Main-only startup and loop; no hardware polling outside scheduled checks.
     void init();
     void loop();
+    // Main-only reversible shutdown interlock; release only TimeService GPS
+    // ownership, preserve pending synchronization and RTC policy for recovery.
+    void set_power_suspended(bool suspended);
     // Task-safe cached status; UTC reads use the native system clock.
     Status get_status();
     bool is_valid();

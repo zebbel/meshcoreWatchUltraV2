@@ -2,12 +2,13 @@
 namespace meshcore::owner {
         bool owner_lifecycle_pending(){return runtime->lifecycle_pending;}
         void set_lifecycle(bool pending){take_state();runtime->lifecycle_pending=pending;give_state();}
-        // Synchronous preflight; reject busy and let the authenticated app retry.
         // No shutdown while Dispatcher holds packets or an ACK/request window.
-        esp_err_t prepare_lifecycle(bool &was_receiving){
+        // Coordinated shutdown drains before this shared preflight; a concurrent
+        // reboot/import/reset cannot overtake the Main coordinator's admission freeze.
+        esp_err_t prepare_lifecycle(bool &was_receiving,bool coordinated){
             const bool safe=!runtime->lifecycle_pending&&runtime->engine.storage_safe()&&!runtime->radio.irq_pending()&&runtime->radio.deadline_us()<0;
             return lifecycle::prepare(safe,
-                [](){take_state();const bool queued=runtime->commands.size()!=0;if(!queued)runtime->lifecycle_pending=true;give_state();return !queued;},
+                [coordinated](){take_state();const bool blocked=runtime->commands.size()!=0||(!coordinated&&power::admission_frozen_locked());if(!blocked)runtime->lifecycle_pending=true;give_state();return !blocked;},
                 [](){const auto err=runtime->store.flush(scheduler::now_us());publish_storage_status();return err;},
                 [](){return runtime->radio.irq_pending();},
                 [&](){
@@ -47,11 +48,9 @@ namespace meshcore::owner {
         }
         esp_err_t owner_reboot(){bool was=false;return prepare_lifecycle(was);}
         esp_err_t owner_power_off(){
-            bool was=false;const auto e=prepare_lifecycle(was);if(e!=ESP_OK)return e;
-            if(hardware::sd::get_consumer_count()!=0||hardware::bluetooth::get_status().active_consumers!=1){
-                return abandon_lifecycle(was,ESP_ERR_INVALID_STATE);
-            }
-            runtime->shutdown_was_receiving=was;runtime->poweroff_pending=true;return ESP_OK;
+            // Authenticated local CLI is an explicit confirmed action, but it
+            // must use the same whole-watch coordinator and battery-only policy.
+            return platform.request_shutdown?platform.request_shutdown():ESP_ERR_INVALID_STATE;
         }
         esp_err_t owner_factory_reset(){
             const auto s=runtime->store.status();
@@ -107,32 +106,12 @@ namespace meshcore::owner {
         }
         void complete_lifecycle(){
                 if(runtime->lifecycle_pending&&runtime->companion.response_idle()){
-                    // The response either reached the Bluetooth stack or was
-                    // abandoned on failure/disconnect/timeout. No more commands.
+                    // Reboot/import/reset only. Coordinated shutdown is handled
+                    // by MeshCorePower and can never fall through to esp_restart.
                     const auto ble_error=runtime->companion.stop();
                     companion_result=ble_error;last_companion_operation=CompanionOperation::stop;++companion_revision;
-                    if(!runtime->poweroff_pending){
-                        if(ble_error!=ESP_OK)ESP_LOGW(tag,"BLE cleanup before reboot failed: %s",esp_err_to_name(ble_error));
-                        esp_restart();
-                    }
-                    // A real shutdown requires released SD and BLE resources.
-                    // Never substitute sleep or reboot for a failed PMU request.
-                    auto e=ble_error;
-                    if(e==ESP_OK&&(hardware::sd::get_consumer_count()!=0||hardware::bluetooth::get_status().active_consumers!=0))e=ESP_ERR_INVALID_STATE;
-                    if(e==ESP_OK){
-                        e=hardware::axp2101::power_off();
-                        vTaskDelay(pdMS_TO_TICKS(1000));
-                        if(e==ESP_OK)e=ESP_ERR_TIMEOUT;
-                    }
-                    ESP_LOGE(tag,"Power-off did not complete: %s; recovering services",esp_err_to_name(e));
-                    runtime->poweroff_pending=false;
-                    const auto radio_recovery=restore_radio(runtime->shutdown_was_receiving);
-                    const auto ble_recovery=ble_error==ESP_OK?activate_companion(CompanionOperation::start):ble_error;
-                    if(ble_recovery!=ESP_OK)ESP_LOGE(tag,"Lifecycle BLE recovery failed: %s",esp_err_to_name(ble_recovery));
-                    if(radio_recovery!=ESP_OK)e=radio_recovery;else if(ble_recovery!=ESP_OK)e=ble_recovery;
-                    runtime->bond_record_attempted=false;
-                    take_state();status.last_error=e;give_state();
-                    set_lifecycle(false);
+                    if(ble_error!=ESP_OK)ESP_LOGW(tag,"BLE cleanup before reboot failed: %s",esp_err_to_name(ble_error));
+                    esp_restart();
                 }
         }
 }

@@ -1,5 +1,6 @@
 #include "CompanionPlatformBridge.h"
 #include "MeshCoreApp.h"
+#include "PowerService.h"
 #include "TimeService.h"
 #include "AXP2101.h"
 #include "GPSService.h"
@@ -51,7 +52,7 @@ namespace companion_platform {
         }
         bool temperature(float &out){return hardware::mcu_temperature::read_celsius(out)==ESP_OK;}
     }
-    meshcore::CompanionPlatform callbacks(){return {clock::read_utc,request,result,battery,position,temperature};}
+    meshcore::CompanionPlatform callbacks(){return {clock::read_utc,request,result,battery,position,temperature,services::power_service::request_shutdown};}
     void before_time_service(){
         portENTER_CRITICAL(&lock);
         const bool start=pending&&!running;

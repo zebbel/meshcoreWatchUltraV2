@@ -43,3 +43,8 @@ Baseline `9998bbf`, Stage 6.4 published and native sensor initialization confirm
 ### Combined 6.6/6.7
 
 See [WatchUI](WatchUI.md) for build configuration, application hooks and validation. Enable Montserrat 20/28/30 in the existing sdkconfig; defaults alone do not override existing values. The user-published 6.5 baseline is `208ec611`. No changes to user-maintained designer/export files, no additional dependency or files to delete. Run normal build/flash/monitor, verify the existing main screen and ordinary MeshCore startup. Do not erase NVS or format SD.
+
+
+### Stage 7 installation and validation
+
+Baseline `5a81bc4` (combined 6.6/6.7 user-published, native/visual accepted). Extract the repository-relative source ZIP at the repository root, replacing the included files against the exact baseline. Preserve any overlapping local work first. No Git patch or file deletion is required. No SDK config, dependency, generated source or user application changes. `idf.py reconfigure`, `idf.py build`, `idf.py flash monitor`; no erase. See [PowerService](PowerService.md) for shutdown and measurement plan. Ordinary startup is safe to check while USB connected. Do not invoke real shutdown, forced emergency cutoff or destructive lifecycle operations until backed-up test data and a battery-only test setup are explicitly available.

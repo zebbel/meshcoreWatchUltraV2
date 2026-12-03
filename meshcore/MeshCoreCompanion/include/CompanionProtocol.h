@@ -45,6 +45,7 @@ namespace meshcore {
         esp_err_t (*reboot)() = nullptr;
         bool (*lifecycle_pending)() = nullptr;
         esp_err_t (*factory_reset)() = nullptr;
+        bool (*shutdown_draining)() = nullptr;
     };
     class CompanionProtocol {
     public:
@@ -54,6 +55,7 @@ namespace meshcore {
         void check_advanced_session(CompanionHost &host);
         int64_t deadline_us() const;
         bool response_idle() const {return !output_.length&&!awaiting_submission_;}
+        bool shutdown_idle() const {return response_idle()&&!time_pending_&&!contacts_active_;}
         CompanionStatus status() const { auto copy=status_;copy.protocol_blocked=blocked_session_;return copy; }
     private:
         using Frame = BleTransportAdapter::Frame;

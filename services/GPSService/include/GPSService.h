@@ -62,6 +62,9 @@ namespace services::gps_service {
     // Main-only, initialized before Startup release. No receiver request in init().
     void init();
     void loop();
+    // Main-only reversible shutdown interlock. Preserve saved configuration and
+    // temporary acquisition intent, release only this service's GPS ownership.
+    void set_power_suspended(bool suspended);
     // Task-safe latest-wins mailbox. Success means queued, not applied. The applied
     // config/revision is visible via get_status(). No hardware call on submission.
     // Runtime-only submission; for persistent changes use MeshCore settings.

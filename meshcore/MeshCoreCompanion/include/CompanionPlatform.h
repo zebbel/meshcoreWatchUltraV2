@@ -19,6 +19,7 @@ namespace meshcore {
         // only; Services must return a value without calling back into the owner.
         CompanionPosition (*position)(const NodeSettings &settings) = nullptr;
         bool (*temperature_c)(float &) = nullptr;
+        esp_err_t (*request_shutdown)() = nullptr; // confirmed local command; asynchronous admission
     };
     // For ordinary adverts and export, require sharing for both sources. The
     // authenticated local APP_START reply alone may read configured manual
