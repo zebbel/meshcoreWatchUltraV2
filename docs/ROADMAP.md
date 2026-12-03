@@ -1,6 +1,6 @@
 # Development roadmap
 
-Current: user-published 4.7 baseline `bce0a6a`; 40/40 incremental target checks accepted, ordinary clean startup not separately observed. 4.7.4 is deferred and 4.8 was skipped by user decision. Stage 5.1–5.3 ordinary target startups confirmed; 5.4 position-cache integration implemented locally, target build pending. User deferred physical GPS checks because reception is unavailable at the PC. See [baseline](MeshCoreProductionBaseline.md) for recorded evidence and remaining physical checks.
+Current: Stage 5 ordinary startups confirmed and user-published at `838a2d3`; 4.7.4 deferred and 4.8 skipped. Stage 6 EEZ preparation baseline `08286ec`; 6.1 CO5300 driver locally implemented, target build/startup pending. User deferred physical GPS checks because reception is unavailable at the PC. See [baseline](MeshCoreProductionBaseline.md) for recorded evidence and remaining physical checks.
 
 | Stage | Scope and status |
 |---|---|
@@ -14,9 +14,9 @@ Current: user-published 4.7 baseline `bce0a6a`; 40/40 incremental target checks 
 | 4.6 | Full MeshCore protocol engine and messaging — published by user |
 | 4.7 | Small extensible public application API — accepted and user-published |
 | 4.8 | Headless application regression — skipped by user; unresolved scenarios handled when needed |
-| 5 | GPS application integration — 5.1–5.3 startup confirmed, 5.4 implemented locally |
-| 6 | Power management |
-| 7 | LVGL, display and touch |
+| 5 | GPS application integration — implemented and user-published, physical tests deferred |
+| 6 | Display, touch and LVGL integration — in development |
+| 7 | System power management with display and input |
 | 8 | Watch UI |
 
 ## Completed 4.6 work
@@ -47,10 +47,27 @@ Agreed: disabled/periodic/continuous acquisition; phone controls persistent enab
 | 5.1 | Main-owned GPSService, mode scheduling, periodic timeout, driver fault/release handling | Ordinary startup confirmed; physical acquisition not yet exercised |
 | 5.2 | Public position cache, age/validity, acquisition requests and event hints | Ordinary startup confirmed; physical acquisition not yet exercised |
 | 5.3 | Smartphone GPS custom variables, authenticated local CLI and compatible persistence | Ordinary startup confirmed; physical controls and persistence unverified |
-| 5.4 | Eligible position selection for existing advertisements and telemetry | Implemented locally; ordinary target build/startup pending |
+| 5.4 | Eligible position selection for existing advertisements and telemetry | Ordinary startup confirmed; user-published at `838a2d3` |
 
-No new permanent task, automatic RF or position broadcast. Practical functional checks only; production WatchUI remains unchanged. Cache validity, sharing and configuration instructions are defined in [GPSService](GPSService.md). Settings v4 reads prior v1–v3 files. After ordinary 5.4 startup, consolidate Stage 5 baseline before Stage 6. User deferred physical GPS, acquisition timing, phone settings, persistence and RF position sharing until normal outdoor use. No temporary checker or additional test milestone required.
+No new permanent task, automatic RF or position broadcast. Practical functional checks only; production WatchUI remains unchanged. Cache validity, sharing and configuration instructions are defined in [GPSService](GPSService.md). Settings v4 reads prior v1–v3 files. Stage 5 accepted for development and published. User deferred physical GPS, acquisition timing, phone settings, persistence and RF position sharing until normal outdoor use. No temporary checker or additional test milestone required.
+
+## Stage 6 — Display, touch and LVGL integration
+
+User owns EEZ design, exports and application logic. LVGL 9.5.0 exactly for both designer and firmware; Flow disabled. Default inactivity 10 s, brightness 40%, both buttons, touch and wrist wake enabled. Display controller and LVGL suspend independently of MeshCore, no automatic display wake on network activity. Ask the user before unapproved implementation decisions.
+
+| Increment | Scope | Status |
+|---|---|---|
+| 6.0 | EEZ configuration and generated source | User-published `08286ec` |
+| 6.1 | [CO5300](CO5300.md) driver; ordinary controller sleep, retain ALDO2; official Espressif 2.2.0 | Implemented locally; host checks passed, target build/startup pending |
+| 6.2 | CST9217 touch, independent wake-capable low-power mode | Planned |
+| 6.3 | BOOT and POWER buttons | Planned |
+| 6.4 | BHI260AP on-sensor low-power wrist recognition | Planned |
+| 6.5 | LVGL 9.5.0 port and display buffers | Planned |
+| 6.6 | WatchUI owner, event-driven sleep/wake and scheduling | Planned |
+| 6.7 | User EEZ export and application integration interface | Planned |
+
+Stage 7 addresses overall power consumption using complete display/touch/motion infrastructure. Stage 8 is the user application. No automatic GitHub publication or release.
 
 ## Deferred work
 
-4.8 was explicitly skipped; Stage 4 is closed for development. Unverified scenarios remain unverified: concurrent workloads, local sends with Bluetooth fully disabled, target EventBus saturation with the current API, remote interoperability, physical storage recovery and prolonged stability. Investigate actual defects when observed rather than requiring another dedicated regression stage. Destructive identity/reset/bond deletion and hardware shutdown need separate authorization and suitable data backups. GPS application acquisition in Stage 5; actual sleep/wake, USB reconnect, battery and power behavior in Stage 6. Stage 7 introduces display/touch/LVGL; Stage 8 the real watch application. Earlier isolated or mocked checks are not proof of these physical cases. No repeat of removed isolated suites is a prerequisite unless a defect requires targeted external investigation.
+4.8 was explicitly skipped; Stage 4 is closed for development. Unverified scenarios remain unverified: concurrent workloads, local sends with Bluetooth fully disabled, target EventBus saturation with the current API, remote interoperability, physical storage recovery and prolonged stability. Investigate actual defects when observed rather than requiring another dedicated regression stage. Destructive identity/reset/bond deletion and hardware shutdown need separate authorization and suitable data backups. GPS acquisition remains deferred; Stage 6 introduces display/touch/motion/LVGL and their wake/sleep foundations; Stage 7 addresses system sleep/wake, USB reconnect, battery and power optimization; Stage 8 the real watch application. Earlier isolated or mocked checks are not proof of these physical cases. No repeat of removed isolated suites is a prerequisite unless a defect requires targeted external investigation.

@@ -1,6 +1,6 @@
 # Firmware architecture
 
-Current design: user-published 4.7 application API baseline `bce0a6a`; Stage 5.1–5.3 ordinary startups confirmed; Stage 5.4 position selection implemented locally, target build pending. 4.8 skipped by user decision. See [production baseline](MeshCoreProductionBaseline.md) for measured evidence and [decisions](DECISIONS.md) for constraints. Target ESP32-S3, ESP-IDF 6.1.1. No UI is implemented yet.
+Current design: Stage 5 ordinary startups confirmed and published at `838a2d3`; Stage 6 EEZ preparation baseline `08286ec`. 6.1 CO5300 driver locally implemented, target startup pending. 4.8 skipped by user decision. See [production baseline](MeshCoreProductionBaseline.md) for measured evidence and [decisions](DECISIONS.md) for constraints. Target ESP32-S3, ESP-IDF 6.1.1. No UI is implemented yet.
 
 ## Layers and dependencies
 
@@ -16,7 +16,7 @@ Dependencies point down only. Hardware has no protocol dependency. `main/main.cp
 
 ## Startup and tasks
 
-Main initializes Core (Startup, Scheduler, EventBus), Hardware (System, NVS, board, AXP2101, XL9555), MeshCore, Services (including TimeService, GPSService and companion platform bridge), then WatchUI. First Core loop releases the persistent Startup barrier. The loop order is Hardware, MeshCore, Services, WatchUI, Core. Core dispatches events and sleeps at the end of each pass. The MeshCore worker waits for the barrier before initializing its own resources; Main must never wait for a worker that is blocked on Startup. Optional peripherals are started only by consumers; RTC belongs to TimeService, SX1262 and BLE to MeshCore, SD is requested on demand.
+Main initializes Core (Startup, Scheduler, EventBus), Hardware (System, NVS, board, AXP2101, XL9555, optional CO5300 initialized sleeping), MeshCore, Services (including TimeService, GPSService and companion platform bridge), then WatchUI. First Core loop releases the persistent Startup barrier. The loop order is Hardware, MeshCore, Services, WatchUI, Core. Core dispatches events and sleeps at the end of each pass. The MeshCore worker waits for the barrier before initializing its own resources; Main must never wait for a worker that is blocked on Startup. Optional peripherals are started only by consumers, except the optional CO5300 is initialized into controller sleep during Main startup in 6.1; RTC belongs to TimeService, SX1262 and BLE to MeshCore, SD is requested on demand.
 
 | Application task | Ownership |
 |---|---|
@@ -58,3 +58,7 @@ Use `MeshCoreApp.h`, not upstream `MeshCore.h` or a case-conflicting application
 ## Persistence and lifecycle
 
 NVS stores 96-byte native identity, device preferences and the reset journal, plus hardware-owned bond/security records. SD stores node settings, contacts and channels, first-dirty batch interval 600 s in the published baseline (unchanged); RAM is authoritative once loaded. No silent defaults for malformed existing files. Successful SD load and release precede independent LoRa/BLE startup attempts. Missing/failed dataset requires explicit reload. Dirty writes defer around active native packets, ACK/request windows and pending RX; failed writes/release are surfaced, not silently discarded. Normal writes are not transactional. Messages remain volatile. Sensitive operations use authenticated local BLE, owner preflight and lifecycle freeze; reset is card-bound and preserves unrelated data. See [MeshCoreResetLifecycle](MeshCoreResetLifecycle.md).
+
+## Stage 6 display and UI foundation
+
+Stage 6 now precedes Stage 7 power optimization. The user owns EEZ screens, generated code and C++ application logic; no Flow runtime. Both designer and firmware are pinned to LVGL 9.5.0 when the LVGL dependency is introduced in 6.5. 6.1 introduces [CO5300](CO5300.md) as a hardware-only wrapper around the pinned Espressif driver. Main initializes it sleeping before Startup; future WatchUI has exclusive ownership, no concurrent calls or dedicated driver worker. ALDO2 retained for touch, controller Sleep In/Out plus XL9555 gate, two-phase blank wake/redraw/show, 40% desired brightness. Dedicated SPI3, no TE wake, no framebuffer until LVGL; small on-demand DMA scratch freed on sleep. Display faults leave MeshCore available. UI inactivity (10 s), buttons/touch/wrist wake and suspension of LVGL timer/refresh processing while the display sleeps belong to 6.2–6.7. No changes to current System automatic light-sleep, LoRa/BLE or GPS policy.

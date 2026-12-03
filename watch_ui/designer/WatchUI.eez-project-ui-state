@@ -1,7 +1,7 @@
 {
   "navigation": {
-    "selectedUserPageObject": "[WatchUI.eez-project]:/userPages/0",
-    "selectedGlobalVariableObject": "[WatchUI.eez-project]:/variables/globalVariables/3",
+    "selectedUserPageObject": "[WatchUI.eez-project]:/userPages/2",
+    "selectedGlobalVariableObject": "[WatchUI.eez-project]:/variables/globalVariables/-1",
     "subnavigationSelectedItems": {
       "variables-tab/sub-navigation/selected-item": "Global"
     }
@@ -182,7 +182,8 @@
                       "enableClose": false,
                       "icon": "svg:variable"
                     }
-                  ]
+                  ],
+                  "active": true
                 }
               ]
             },
@@ -190,32 +191,19 @@
               "type": "tabset",
               "id": "EDITORS",
               "weight": 55.55034396497811,
-              "selected": 2,
               "enableDeleteWhenEmpty": false,
               "enableClose": false,
               "children": [
                 {
                   "type": "tab",
                   "id": "#860858e1-fb86-423e-8edb-0865a8fd11e7",
-                  "name": "charging",
+                  "name": "pairing",
                   "component": "editor",
                   "config": {
-                    "objectPath": "[WatchUI.eez-project]:/userPages/1",
+                    "objectPath": "[WatchUI.eez-project]:/userPages/2",
                     "permanent": false
                   },
                   "icon": "svg:page"
-                },
-                {
-                  "type": "tab",
-                  "id": "#6eb8e9d9-a22d-4826-bfb7-d5f3fae5a35e",
-                  "name": "Settings",
-                  "component": "editor",
-                  "config": {
-                    "objectPath": "[WatchUI.eez-project]:/settings",
-                    "subObjectPath": "[WatchUI.eez-project]:/settings",
-                    "permanent": false
-                  },
-                  "icon": "material:settings"
                 },
                 {
                   "type": "tab",
@@ -228,8 +216,7 @@
                   },
                   "icon": "svg:page"
                 }
-              ],
-              "active": true
+              ]
             },
             {
               "type": "row",
@@ -263,14 +250,6 @@
                       "component": "componentsPalette",
                       "enableClose": false,
                       "icon": "svg:components"
-                    },
-                    {
-                      "type": "tab",
-                      "id": "BREAKPOINTS_PALETTE",
-                      "name": "Breakpoints",
-                      "component": "breakpointsPanel",
-                      "enableClose": false,
-                      "icon": "svg:breakpoints_panel"
                     }
                   ]
                 }
@@ -1106,7 +1085,11 @@
     "[WatchUI.eez-project]:/userPages/2[flow-state]": {
       "selectionFront": {},
       "selectionBack": {
-        "0": {}
+        "0": {
+          "0": {
+            "$selected": true
+          }
+        }
       },
       "transform": {
         "translate": {

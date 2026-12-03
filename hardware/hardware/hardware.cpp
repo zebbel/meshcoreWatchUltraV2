@@ -4,6 +4,7 @@
 #include "Board.h"
 #include "AXP2101.h"
 #include "XL9555.h"
+#include "CO5300.h"
 #include "Startup.h"
 
 #include "esp_log.h"
@@ -23,6 +24,10 @@ namespace hardware {
         axp2101::init();
         update_usb_sleep_policy();
         xl9555::init();
+        // Initialize the optional panel into sleep, before a future WatchUI
+        // task takes ownership. Never prevent headless MeshCore on LCD failure.
+        const auto display_error = co5300::init();
+        if(display_error != ESP_OK) ESP_LOGW("hardware", "Display unavailable: %s; continuing headless", esp_err_to_name(display_error));
         ESP_LOGI("hardware", "Foundation initialized");
     }
 

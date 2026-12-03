@@ -2,7 +2,7 @@
 
 ## Checkout and build
 
-Use the V2 repository with ESP-IDF 6.1.1, ESP32-S3 target, existing `sdkconfig`, `sdkconfig.defaults`, partition table and pinned submodules. Do not silently update dependencies or recreate the SDK configuration. `git submodule status` should show the pins documented in [MeshCorePort](MeshCorePort.md). Initialize registered submodules on a new clone with `git submodule update --init --recursive`.
+Use the V2 repository with ESP-IDF 6.1.1, ESP32-S3 target, existing `sdkconfig`, `sdkconfig.defaults`, partition table and pinned submodules. Do not silently update dependencies or recreate the SDK configuration. Stage 6.1 adds the exact `espressif/esp_lcd_co5300==2.2.0` managed dependency (including its declared transitive dependency); leave IDF Component Manager enabled and permit initial registry retrieval. Review the resolved lockfile from the real build. No LVGL dependency until 6.5; then pin 9.5.0 to match EEZ. `git submodule status` should show the pins documented in [MeshCorePort](MeshCorePort.md). Initialize registered submodules on a new clone with `git submodule update --init --recursive`.
 
 ```powershell
 idf.py fullclean
@@ -17,7 +17,7 @@ Do not erase NVS, format SD, re-pair unnecessarily or alter saved configuration 
 
 ## Workflow
 
-1. Agree the next milestone and scope; develop on the current user-published source and accepted local overlays.
+1. Agree the next milestone and scope; develop on the current user-published source and accepted local overlays. Ask before unapproved technical/architectural decisions affecting behavior, power, API, memory or dependencies. The designer project, generated sources and WatchUI application logic belong to the user.
 2. Keep changes confined to the owning component; explicit CMake source lists, narrow dependencies and public value interfaces. Prefer existing abstractions and native upstream algorithms over duplicate implementations.
 3. Run relevant host checks externally. Keep any explicitly agreed temporary target consumers out of the production tree after the milestone. Do not insert permanent test hooks, alternate entry points or guarded verification modes. Report host simulations and real target builds separately; no inference of physical coverage. Retain normal bounds checks, crypto verification, actual register checks, status counters and errors.
 4. Provide a ZIP containing complete changed files in their repository-relative paths and a precise list of any obsolete files to remove. A ZIP does not delete old files. Never overwrite unrelated hardware or persistent data.
