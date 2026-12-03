@@ -1,0 +1,59 @@
+# Validation and milestone status
+
+[History](README.md) · [Current architecture](../ARCHITECTURE.md)
+
+**Baseline:** [`ac206a8d4c77d1401f24616ac5170b930ec51e45`](https://github.com/zebbel/meshcoreWatchUltraV2/tree/ac206a8d4c77d1401f24616ac5170b930ec51e45), user-published after Stage 7. The user accepted Stage 7 for development and explicitly declined further testing. Stage 8 is the next user-owned watch application milestone. No new firmware tests or release authorized by this documentation change.
+
+| Stage | Development status | Evidence / qualification |
+| --- | --- | --- |
+| 1 Project foundation | Accepted | Native project/ordinary build |
+| 2 Core infrastructure | Accepted | Existing Startup/Scheduler/EventBus foundation |
+| 3 Hardware foundation | Accepted | Ordinary target startup; detailed records in history |
+| 4 MeshCore | Accepted | Native engine and public API; 4.7.4 outgoing history deferred, 4.8 skipped |
+| 5 GPS | Accepted | Native startup; outdoor position/phone/RF checks deferred |
+| 6 Display, touch and LVGL | Accepted | Native startup and visible EEZ Main confirmed 3 Dec 2026 |
+| 7 System power management | Accepted | Native startup and PMU register readback, 3 Dec 2026; physical tests deferred |
+| 8 Watch application | Ready | User-owned screen logic/data binding/actions not implemented by documentation |
+
+## Stage 7 target evidence (3 December 2026)
+
+User-supplied successful native boot, ESP-IDF 6.1.1; compile time 19:51:31, app version `5a81bc4-dirty`, ELF SHA prefix `80b896041`. This was the locally built Stage 7 overlay before user publication. Selected log evidence (milliseconds since boot):
+
+| Time | Observation |
+| ---: | --- |
+| 1305 | 8 MB PSRAM memory test OK |
+| 1381 | AXP2101 POWER 2 s IRQ / 10 s cutoff configured and read back |
+| 2061 | CST9220 ready, 410×502, wake_only; BOOT button initialized |
+| 2161 | PowerService ready, 30 s mesh drain, battery-only confirmed shutdown |
+| 2171 | LVGL 9.5.0 ready, 41000 B partial buffer, rendering suspended |
+| 2211 | Startup barrier released |
+| 2841 | Display awake at 40% commanded brightness |
+| 3271 | SD dataset loaded, 199 contacts, 2 channels, dirty=0 |
+| 3391 | SX1262 configured 869618000 Hz / BW62500 / SF8 / CR4/8 |
+| 3491 | MeshCore task ready, SD loaded, LoRa and BLE active |
+| 7791–7801 | BHI260AP ready, Klio kernel 5991, virtual IDs 67 and 52 enabled |
+
+No new startup error observed in supplied log. SD `cmd=5` unsupported line did not prevent successful mount. Stage 6 actual visible screen was user-confirmed; Stage 7 log establishes display command completion, not a separate visual inspection.
+
+### Measured memory after BLE request
+
+| Metric | Stage 6 comparison boot (19:47:51) | Stage 7 boot | Change |
+| --- | ---: | ---: | ---: |
+| Internal heap free | 199107 B | 198835 B | -272 B |
+| Largest internal block | 126976 B | 126976 B | 0 |
+| PSRAM free | 7676328 B | 7676328 B | 0 |
+| MeshCore Runtime | 646640 B | 646640 B | 0 |
+
+These are startup measurements, not guaranteed maximum runtime memory or stack headroom. No current/power measurement or real sleep-residency result.
+
+### Previous host evidence (not rerun)
+
+Stage 7 reported 161 PowerService/PMU, 441 MeshCore shutdown handshake, 415 WatchUI and 782 LVGL regression assertions (1799 total) with mocked hardware/owners and sanitizer checks. Automatic submodule integration reported 14 local real Git/CMake/Ninja cases using synthetic repos. Host tests do not establish native integration or physical behavior. The user initially saw a missing Bosch LICENSE, applied dependency integration, and later built successfully; boot alone does not demonstrate automatic recovery of every missing submodule or dirty case. Earlier Stage 4 reported 40/40 incremental target checks and historical 307-check development run; details in [production baseline](../MeshCoreProductionBaseline.md).
+
+## Explicitly deferred physical coverage
+
+Display/touch/button wake and inactivity on battery, USB reconnect/stay-awake, actual 2 s prompt and 10 s cutoff, confirmed graceful shutdown/restart and persistence/recovery, motion/step accuracy and IRQ wake, GNSS acquisition and position sharing, complete phone/RF interoperability, current draw/light-sleep residency and prolonged concurrent operation remain unverified except where prior records explicitly state limited observed evidence. No new physical testing is required to proceed. No claim that register readback proves hardware cutoff. Investigate observed defects during normal use and obtain separate authorization for destructive operations.
+
+## Documentation rewrite
+
+This change only reorganizes technical documentation, based on the published headers/source and prior recorded evidence. No firmware, SDK, generated EEZ, dependency or storage changes; no release version change. Old flat reference files retained to avoid breaking links, with original architecture archived. Documentation checks do not represent firmware regression tests.

@@ -1,0 +1,30 @@
+# Firmware documentation
+
+[Project README](../README.md) · [Architecture](ARCHITECTURE.md) · [Task reference](TASKS.md)
+
+This is the current-behavior reference for the published Stage 7 firmware (`ac206a8d4c77d1401f24616ac5170b930ec51e45`). Public API pages refer to the real source headers. Read the owner and calling-context rules before using a function. When a call is asynchronous, its acceptance result is not completion. The previous flat documents are preserved as historical and detailed design records; prefer these organized references for current behavior.
+
+## Start here
+
+| Topic | Where to read |
+| --- | --- |
+| Overall firmware | [Architecture](ARCHITECTURE.md) |
+| Tasks, scheduling, shared resources | [Tasks](TASKS.md) |
+| Hardware and all public driver interfaces | [Hardware index](hardware/README.md) |
+| Startup, scheduling and typed events | [Core index](core/README.md) |
+| Network, data, companion, node APIs | [MeshCore index](meshcore/README.md) |
+| UTC, position and power policy | [Services index](services/README.md) |
+| UI owner and settings | [WatchUI](watch_ui/WatchUI.md) |
+| Writing the actual application | [Application guide](watch_ui/ApplicationDevelopment.md) |
+| EEZ exports and LVGL | [EEZ](watch_ui/EEZ.md), [LvglPort](watch_ui/LvglPort.md) |
+| Build and maintenance | [Development](DEVELOPMENT.md) |
+| Scope, decisions and tested vs deferred | [History](history/README.md) |
+
+## Documentation conventions
+
+- Flowchart arrows represent calls, dependencies or explicitly labeled messages, not unrestricted mutual ownership.
+- Task-safe getters return copies; read validity, revision, generation and timestamp fields before using data.
+- Synchronous hardware calls may block on locks/bus operations. Do not execute them from ISRs or from UI callbacks unless the documented owner contract permits it.
+- `ESP_OK` on a mailbox/queue API means accepted. Check the subsequent snapshot/result. `ESP_OK` from an I/O API is not proof of a physical effect such as light output, RF delivery or power removal.
+- Unless explicitly UTC, time/deadline fields ending `_us` use monotonic microseconds; negative sentinel values are documented per API.
+- Examples are caller-context snippets, not alternative firmware entry points or test modes.

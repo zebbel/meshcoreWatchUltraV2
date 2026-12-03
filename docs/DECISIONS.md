@@ -1,3 +1,5 @@
+> **Current status:** Stage 7 accepted for development and user-published at `ac206a8`; extended physical tests deferred by user. Approved documentation rewrite organizes current architecture, task, hardware and application references by subsystem. Original design history remains below; no runtime decisions or code changes accompany the rewrite. See [Validation](history/Validation.md) and [documentation home](README.md).
+
 # Architecture decision log — current consolidated decisions
 
 The full earlier decision history and rationale remain in the [published 4.6 revision](https://github.com/zebbel/meshcoreWatchUltraV2/tree/5695b01905db77ff5b207dec6352834bdf696a5f/docs/DECISIONS.md). This register consolidates the currently effective decisions rather than retaining obsolete instructions as active policy. New requirements must be agreed before implementation.

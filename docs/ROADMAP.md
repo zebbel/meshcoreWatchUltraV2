@@ -1,6 +1,8 @@
+> **Current status (3 December 2026):** Stages 1–7 accepted for development; Stage 7 published at `ac206a8` after successful native startup and PMU readback. User declined further physical tests; outstanding checks are deferred, not passed. Stage 8 is next. See [Validation](history/Validation.md) and [current documentation](README.md). The remaining milestone narratives preserve historical implementation scope and test plans, not mandatory new tests.
+
 # Development roadmap
 
-Current: Stage 5 ordinary startups confirmed and user-published at `838a2d3`; 4.7.4 deferred and 4.8 skipped. Stage 6 EEZ preparation baseline `08286ec`; 6.1 CO5300 driver startup and warning cleanup confirmed, user-published at `8381773`; 6.2 native CST9217/CST9220 initialized on target, user-published at `105dd8b`; 6.3 button foundation and 6.4 motion driver published by user; 6.4 native build/startup and motion firmware boot confirmed on 3 December 2026. Stage 6.5 native build/startup confirmed and user-published at `208ec611`; combined 6.6/6.7 target build and visual verification confirmed, user-published `5a81bc4`. Stage 7 local implementation delivered, native and physical validation pending. User deferred physical GPS checks because reception is unavailable at the PC. See [baseline](MeshCoreProductionBaseline.md) for recorded evidence and remaining physical checks.
+Current: Stage 5 ordinary startups confirmed and user-published at `838a2d3`; 4.7.4 deferred and 4.8 skipped. Stage 6 EEZ preparation baseline `08286ec`; 6.1 CO5300 driver startup and warning cleanup confirmed, user-published at `8381773`; 6.2 native CST9217/CST9220 initialized on target, user-published at `105dd8b`; 6.3 button foundation and 6.4 motion driver published by user; 6.4 native build/startup and motion firmware boot confirmed on 3 December 2026. Stage 6.5 native build/startup confirmed and user-published at `208ec611`; combined 6.6/6.7 target build and visual verification confirmed, user-published `5a81bc4`. Stage 7 native startup and PMU readback accepted on 3 December 2026 and user-published at `ac206a8`; further physical checks deferred by user. Stage 8 is next. User deferred physical GPS checks because reception is unavailable at the PC. See [baseline](MeshCoreProductionBaseline.md) for recorded evidence and remaining physical checks.
 
 | Stage | Scope and status |
 |---|---|
@@ -84,11 +86,11 @@ On 3 December 2026 the user built/flashed combined 6.6/6.7 (ELF `09565f0e5`), co
 
 | Increment | Scope | Status |
 |---|---|---|
-| 7.1 | Main-owned PowerService and owner mailbox | Local implementation |
-| 7.2 | AXP2101 2 s IRQ / 10 s cutoff and UI confirmation hint | Local implementation; readback/physical threshold pending |
-| 7.3 | Freeze admission, 30 s drain, persist, release radio/BLE/GPS/display/motion and failure recovery | Local implementation; target checks pending |
-| 7.4 | Retain VBUS guard, conservative input limiting classification, fresh battery/rail shutdown interlock, transition diagnostics | Local implementation; actual USB reconnect pending |
+| 7.1 | Main-owned PowerService and owner mailbox | Native build/startup passed; published |
+| 7.2 | AXP2101 2 s IRQ / 10 s cutoff and UI confirmation hint | Native readback passed; physical threshold and prompt deferred |
+| 7.3 | Freeze admission, 30 s drain, persist, release radio/BLE/GPS/display/motion and failure recovery | Native build/startup passed; real shutdown and recovery deferred |
+| 7.4 | Retain VBUS guard, conservative input limiting classification, fresh battery/rail shutdown interlock, transition diagnostics | Implemented; physical USB reconnect deferred |
 | 7.5 | Existing 80–160 MHz automatic light sleep; on-demand battery/heap/PM lock diagnostics, measurement plan | Infrastructure only; no physical power measurement or optimization claim |
-| 7.6 | Native build/startup, safe physical shutdown, recovery, power-on and current measurements | Pending |
+| 7.6 | Native build/startup, safe physical shutdown, recovery, power-on and current measurements | Native startup passed; physical checks deferred by user |
 
 See [PowerService](PowerService.md). No release authorized.
