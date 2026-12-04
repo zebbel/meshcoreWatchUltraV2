@@ -114,6 +114,19 @@ public:
         ++counters.pending;
         if (counters.pending > counters.high_watermark) counters.high_watermark = counters.pending;
     }
+    template<class Predicate> void discard_disabled(Predicate disabled) {
+        size_t kept=0;
+        for (size_t i=0;i<counters.pending;++i) {
+            const size_t from=(head+i)%fifo.size();
+            if (disabled(fifo[from].payload)) { ++counters.discarded_disabled; continue; }
+            const size_t to=(head+kept++)%fifo.size();
+            fifo[to]=fifo[from]; fifo_routes[to]=fifo_routes[from];
+        }
+        counters.pending=kept;
+    }
+    void record_input(size_t callbacks) {
+        if (callbacks) { ++counters.input_records; counters.input_callbacks+=callbacks; }
+    }
     void observe_core_drops(uint64_t total) {
         if (total != counters.core_rejected_full) { counters.core_rejected_full = total; loss(); }
     }

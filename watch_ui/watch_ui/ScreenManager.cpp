@@ -187,11 +187,13 @@ bool subscribed(const Screen &screen, EventType type) {
     const auto *s = find(screen);
     return s && (s->subscriptions & bit(type));
 }
-bool dispatch(const UIEvent &item) {
+bool will_change_selection() { return pending!=navigation::none && pending!=selected_id; }
+bool dispatch(const UIEvent &item, bool *consumed) {
     if (!screen_visible() || (pending != navigation::none && pending != selected_id)) return false;
     auto *s = current();
     if (!s->screen || !(s->subscriptions & bit(item.type()))) return false;
-    s->screen->on_event(item);
+    const bool result = s->screen->on_event(item);
+    if (consumed) *consumed = result;
     return true;
 }
 }

@@ -15,9 +15,10 @@ namespace watch_ui::screen_manager {
     esp_err_t reconcile(bool &became_ready);
     bool ready();
     bool has_pending();
+    bool will_change_selection();
     int64_t deadline();
     const timer_detail::Owner *timer_owner(const Screen &screen);
     esp_err_t set_subscription(const Screen &screen, EventType type, bool enabled);
     bool subscribed(const Screen &screen, EventType type);
-    bool dispatch(const UIEvent &item);
+    bool dispatch(const UIEvent &item, bool *consumed = nullptr);
 }

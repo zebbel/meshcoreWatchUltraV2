@@ -102,3 +102,7 @@ Identity and device preferences live in NVS, authoritative node dataset on SD, m
 ## Source of truth
 
 [Architecture before documentation rewrite](history/Architecture-stage7.md) retains the development-era details. Current reference includes Stage 8.4 against published `4adefb4`. [Screen management](watch_ui/Screens.md) separates logical selection from LVGL completion, integrates both navigation paths, and enables screen-owned timer/event routing only when eligible; it stays inside the same WatchUI task. The [living specification](WATCH_UI_STAGE8.md) records the current acceptance/publication status and later planned interfaces. Earlier forward-looking statements in legacy documents may have been superseded.
+
+### Stage 8.5 input arbitration
+
+[Input](watch_ui/Input.md) extends the owner with synchronous raw/gesture arbitration before native LVGL pointer processing, a separate per-contact capture decision, independently requested hardware sources, and verified held-wake forwarding. Main derives BOOT timing from debounced snapshots via its scheduler; no change to the PMU classification or shutdown interlock. Input callbacks share the existing 16-callback budget with optional queued events. Gesture deadlines are on demand; no additional task or compulsory tick. Wrist diagnostics are opt-in and cached; the actual detection issue remains open.

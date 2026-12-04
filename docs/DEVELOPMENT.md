@@ -62,3 +62,5 @@ Read [WATCH_UI_STAGE8.md](WATCH_UI_STAGE8.md) from the current user-published Gi
 Stages 1–7 are accepted for development and published. Native build/startup at Stage 7 and Stage 6 visible EEZ main screen confirmed. User explicitly deferred further physical tests; no new tests are required as a gate for Stage 8. Investigate actual defects when observed. Do not equate mocked checks, startup or register readback with physical shutdown, sleep residency, RF delivery or sensor accuracy. See [Validation](history/Validation.md).
 
 Original development-era guide remains available in the [pinned published baseline](https://github.com/zebbel/meshcoreWatchUltraV2/blob/ac206a8d4c77d1401f24616ac5170b930ec51e45/docs/DEVELOPMENT.md).
+
+Stage 8.5 adds [Input.h and the input guide](watch_ui/Input.md). Keep generated EEZ sources unchanged, use the public input API and user-owned policy; do not add a competing input driver/polling task. The WatchUI component now references the existing Scheduler for the Main-side BOOT hold deadline. Native validation and known wrist-wake limitations are in the living specification.

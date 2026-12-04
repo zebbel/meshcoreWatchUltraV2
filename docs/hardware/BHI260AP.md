@@ -12,7 +12,7 @@ Runs Bosch Klio firmware in the sensor hub RAM and exposes independent virtual m
 | --- | --- |
 | Owner | Main init/loop; task-safe requests/snapshots |
 | I2C0 | 0x28, 400 kHz |
-| IRQ | GPIO8 active high; wake FIFO/fault interrupts only |
+| IRQ | GPIO8 active high; wake and non-wake FIFO/fault interrupts enabled |
 | Power | ALDO4 1.8 V; off with no requested supported feature |
 | Firmware | Pinned unmodified BHI2xy SensorAPI; 123,696-byte Klio RAM binary |
 | Memory | PSRAM Bosch context and 2048-byte FIFO; internal I2C staging |
@@ -89,7 +89,7 @@ M --> E["EventBus hints"]
 
 ## Operation, errors and power behavior
 
-Firmware upload uses at most eight 64-byte chunks per Main pass. Do not program sensor flash. Driver masks non-wake FIFO interrupts: steps/orientation are collected on other wakes or explicit refresh, not one CPU wake per step. FIFO overflow invalidates affected data. Feature masks distinguish supported/requested/applied; no fallback wrist algorithm. One-shot accel/gyro operates at 25 Hz with 1 s acquisition timeout and 50 ms service deadlines while pending; samples auto-disable. Disabling all supported requested features powers off sensor; later enable reloads firmware. Fault masks only sensor IRQ/wake, attempts power-off and frees allocations; retry explicit. Stage 7 suspends features for shutdown, restores persistent feature intent on failure; one-shots are not restarted. Physical motion accuracy and wake/current behavior remain deferred. `WristTilt` and `MotionStatusChanged` hints are not per-sample delivery guarantees. See [Bosch integration history](../BHI260AP.md) for precise pin/hash and license.
+Firmware upload uses at most eight 64-byte chunks per Main pass. Do not program sensor flash. Both FIFO interrupt channels are enabled; step/orientation records may now trigger CPU wake, even when wrist is disabled. The additional wake frequency and battery cost have not been measured. Explicit refresh remains available; no idle FIFO polling. FIFO overflow invalidates affected data. Feature masks distinguish supported/requested/applied; no fallback wrist algorithm. One-shot accel/gyro operates at 25 Hz with 1 s acquisition timeout and 50 ms service deadlines while pending; samples auto-disable. Disabling all supported requested features powers off sensor; later enable reloads firmware. Fault masks only sensor IRQ/wake, attempts power-off and frees allocations; retry explicit. Stage 7 suspends features for shutdown, restores persistent feature intent on failure; one-shots are not restarted. Physical motion accuracy and wake/current behavior remain deferred. `WristTilt` and `MotionStatusChanged` hints are not per-sample delivery guarantees. See [Bosch integration history](../BHI260AP.md) for precise pin/hash and license.
 
 ## Usage
 
@@ -105,3 +105,19 @@ bool accepted = hardware::bhi260ap::request_refresh();
 
 
 Historical design and validation: [BHI260AP.md](../BHI260AP.md).
+
+### Stage 8.5 wrist investigation
+
+The known wrist-wake issue predates Stage 8. Source inspection confirms sensor 67 requested and cached detection sequence path; pinned Bosch header defines separate wake gesture ID 57, not proven equivalent. No sensor algorithm, firmware, rate or IRQ mask changes in the original 8.5 delivery. Optional cached diagnostic logging is available through `input::set_wrist_diagnostics(true)` and `input::log_wrist_status()`; explicit refresh remains the existing mailbox. See [Input](../watch_ui/Input.md). Startup enablement is not proof of detection or CPU wake.
+
+### Stage 8.5 wrist initialization correction (historical; superseded below)
+
+User observed reversed wrist detection with the original 180° Z remap. Identity mapping corrected the raise/lower direction, but wrist wake failed when temporary application diagnostics/refresh were removed. One explicit automatic FIFO refresh restored observed detections and user-reported battery wake. Exact initialization fault is not established.
+
+The approved correction applies identity mapping to both physical accelerometer and gyroscope, and primes the FIFO after each successful wrist enable in Main, using the existing drain and GPIO rearm path. The first drain runs even with GPIO8 low; pending flags may require bounded follow-up (existing 2 s refresh budget). A timeout warns and leaves ordinary IRQ service in place; transport/stuck-line/rearm faults use existing cleanup. Disable/power-down cancels startup service. Explicit refresh completion token is unaffected. No ongoing polling, no new task, no sensor substitution. Step-only mode does not prime. `Initial wrist FIFO service complete; wrist=...` indicates a successful drain, not a verified gesture or IRQ. Fresh-boot battery wake and other IMU axis accuracy still need target checks.
+
+### Stage 8.5 FIFO interrupt correction and cleanup (current)
+
+The initial post-enable FIFO service did not restore reliable wrist wake on target. Comparison with original `zebbel/meshcoreWatchUltra` commit `b84ace40bbb1e9bcd225bf678ce10c97ba67bff1` showed both FIFO IRQ channels enabled in V1. V2 retained the Klio firmware and GPIO8 high-level wake; removing `BHY2_ICTL_DISABLE_FIFO_NW` from the V2 mask restored wrist wake according to the user's test, with the earlier startup workaround still installed. This isolates the mask change in that configuration; exact FIFO routing is not established.
+
+The approved cleanup retains identity orientation and both FIFO interrupts, masks status/debug as before, and removes all startup-prime state, deadlines and forced post-enable drains. Existing normal IRQ/level-driven drain, boot FIFO processing, explicit refresh, raw acquisition, feature independence, fault handling and rearm are unchanged. The startup log now reports `GPIO8 high-level wake, both FIFO IRQs enabled`. Verify fresh boot and battery wake without the startup workaround or application refresh, step counting and other IMU axes. Battery/current impact remains unmeasured.

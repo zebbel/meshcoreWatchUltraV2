@@ -14,6 +14,8 @@ namespace events {
     struct ChargerDisconnected {};
     struct PowerKeyShortPressed {};
     struct ButtonLongPressed { ButtonId button; }; // POWER hardware classification
+    struct BootLongPressed {}; // derived BOOT classification; never PMU confirmation
+    struct ButtonShortPressed { ButtonId button; }; // derived BOOT only
     struct MotionStatusChanged { uint32_t revision; };
     // Logical link state captured under Bluetooth's data mutex. No PIN,
     // credentials, addresses or borrowed pointers. Best-effort notification.

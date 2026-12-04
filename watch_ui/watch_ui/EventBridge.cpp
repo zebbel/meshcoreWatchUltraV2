@@ -11,6 +11,7 @@
 namespace watch_ui {
 // Internal notification helper in the existing owner source, not a new task.
 void notify_owner();
+namespace input_detail { bool allows_event(const EventPayload &payload); }
 namespace {
 portMUX_TYPE lock = portMUX_INITIALIZER_UNLOCKED;
 event_bridge::Queue queue{};
@@ -20,7 +21,17 @@ bool screen_delivery_pending = false;
 EventType dispatch_type = EventType::Count;
 
 void observe_core(const ::events::Event &event) {
-    std::visit([](const auto &payload) { event_bridge::post(payload); }, event);
+    std::visit([](const auto &payload) {
+        using T = std::decay_t<decltype(payload)>;
+        // The mandatory touch bridge is now the sole UI raw/arbitration path.
+        // Other core subscribers still receive the original driver events.
+        if constexpr (std::is_same_v<T, ::events::BootLongPressed>)
+            event_bridge::post(::events::ButtonLongPressed{::events::ButtonId::boot});
+        else if constexpr (!std::is_same_v<T, ::events::TouchPressed> &&
+                      !std::is_same_v<T, ::events::TouchMoved> &&
+                      !std::is_same_v<T, ::events::TouchReleased>)
+            event_bridge::post(payload);
+    }, event);
 }
 bool battery_changed(const hardware::axp2101::BatteryState &a,
                      const hardware::axp2101::BatteryState &b) {
@@ -40,10 +51,11 @@ void init() {
     if (!installed) ESP_LOGE("WatchUI", "EventBus observer unavailable; core UI notifications disabled");
 }
 void post(EventPayload payload) {
+    if (!input_detail::allows_event(payload)) return;
     const UIEvent item{payload, esp_timer_get_time()};
     portENTER_CRITICAL(&lock);
     const bool had_work = queue.has_work();
-    queue.push(item);
+    if (input_detail::allows_event(payload)) queue.push(item);
     const bool wake = !had_work && queue.has_work();
     portEXIT_CRITICAL(&lock);
     if (wake) notify_owner();
@@ -109,12 +121,39 @@ void set_screen_subscriptions(uint64_t mask, bool new_recipient) {
     queue.set_screen_subscriptions(mask, new_recipient);
     portEXIT_CRITICAL(&lock);
 }
-bool dispatch() {
+void drop_disabled_input() {
+    portENTER_CRITICAL(&lock);
+    queue.discard_disabled([](const EventPayload &payload){return !input_detail::allows_event(payload);});
+    portEXIT_CRITICAL(&lock);
+}
+bool dispatch_input(const UIEvent &item, size_t &callbacks, bool allow_screen) {
+    if (services::power_service::get_status().ui_suspend_requested || !input_detail::allows_event(item.payload)) return false;
+    portENTER_CRITICAL(&lock);
+    const auto before=callbacks;
+    const bool global = queue.subscribed(item.type());
+    screen_delivery_pending = allow_screen && queue.screen_subscribed(item.type());
+    dispatch_type = item.type();
+    portEXIT_CRITICAL(&lock);
+    bool consumed = false;
+    if (global) { consumed = application::on_event(item); ++callbacks; }
+    portENTER_CRITICAL(&lock);
+    const bool to_screen = screen_delivery_pending;
+    screen_delivery_pending = false;
+    portEXIT_CRITICAL(&lock);
+    if (!consumed && to_screen && !services::power_service::get_status().ui_suspend_requested && input_detail::allows_event(item.payload)) {
+        if (screen_manager::dispatch(item, &consumed)) ++callbacks;
+    }
+    portENTER_CRITICAL(&lock);
+    queue.record_input(callbacks-before);
+    portEXIT_CRITICAL(&lock);
+    return consumed;
+}
+bool dispatch(size_t budget) {
     bool delivered = false, overflow_delivered = false;
     size_t callbacks = 0;
     // Reserve room for two handlers before popping a record. Bounded even
     // if global and screen both subscribe, or callbacks change subscriptions.
-    for (size_t n = 0; n < events::dispatch_budget && callbacks + 2 <= events::dispatch_budget; ++n) {
+    for (size_t n = 0; n < events::dispatch_budget && callbacks + 2 <= budget; ++n) {
         if (services::power_service::get_status().ui_suspend_requested) break;
         const int64_t now = esp_timer_get_time();
         UIEvent item{};
@@ -132,6 +171,12 @@ bool dispatch() {
             screen_delivery_pending = false;
             portEXIT_CRITICAL(&lock);
             break;
+        }
+        if (!input_detail::allows_event(item.payload)) {
+            portENTER_CRITICAL(&lock);
+            screen_delivery_pending = false;
+            portEXIT_CRITICAL(&lock);
+            continue;
         }
         if (item.type() == EventType::Overflow) overflow_delivered = true;
         bool consumed = false, ran = false;

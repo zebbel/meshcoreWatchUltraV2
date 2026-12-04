@@ -18,6 +18,12 @@ namespace watch_ui {
         struct PowerStatusChanged { uint32_t revision; };
         struct DisplayTransition { display::Status status; };
         struct DisplayStatusChanged { uint32_t revision; };
+        enum class SwipeDirection : uint8_t { Left, Right, Up, Down };
+        struct TouchCancelled { uint16_t x, y; };
+        struct Tap { uint16_t x, y; };
+        struct DoubleTap { uint16_t x, y; };
+        struct LongPress { uint16_t x, y; };
+        struct Swipe { uint16_t start_x, start_y, x, y; SwipeDirection direction; };
         struct Overflow {}; // Reconcile snapshots and inspect events::get_stats().
     }
 
@@ -32,7 +38,9 @@ namespace watch_ui {
         ::events::BluetoothLinkChanged,
         event::BatteryStatusChanged, event::MotionOrientationChanged, event::MotionStationary,
         event::MotionSignificant, event::ShutdownConfirmation, event::PowerStatusChanged,
-        event::DisplayTransition, event::DisplayStatusChanged, event::Overflow>;
+        event::DisplayTransition, event::DisplayStatusChanged, event::Overflow,
+        ::events::ButtonShortPressed, event::TouchCancelled, event::Tap, event::DoubleTap,
+        event::LongPress, event::Swipe>;
 
     template<class T> constexpr uint8_t event_index() {
         return static_cast<uint8_t>(EventPayload{T{}}.index());
@@ -69,11 +77,18 @@ namespace watch_ui {
         DisplayTransition = event_index<event::DisplayTransition>(),
         DisplayStatusChanged = event_index<event::DisplayStatusChanged>(),
         Overflow = event_index<event::Overflow>(),
+        ButtonShortPressed = event_index<::events::ButtonShortPressed>(),
+        TouchCancelled = event_index<event::TouchCancelled>(),
+        Tap = event_index<event::Tap>(),
+        DoubleTap = event_index<event::DoubleTap>(),
+        LongPress = event_index<event::LongPress>(),
+        Swipe = event_index<event::Swipe>(),
         Count = std::variant_size_v<EventPayload>
     };
     struct UIEvent {
         EventPayload payload{};
-        // Bridge receipt time, monotonic microseconds; not a physical edge timestamp.
+        // Monotonic host observation/bridge receipt time; for raw touch the
+        // driver report timestamp, for a due gesture the dispatch time. Not a physical edge timestamp.
         int64_t received_at_us = 0;
         EventType type() const { return static_cast<EventType>(payload.index()); }
         template<class T> const T *get_if() const { return std::get_if<T>(&payload); }
@@ -90,7 +105,8 @@ namespace watch_ui {
         struct Stats {
             uint64_t accepted = 0, delivered = 0, coalesced = 0;
             uint64_t dropped_full = 0, discarded_unsubscribed = 0, discarded_shutdown = 0;
-            uint64_t core_rejected_full = 0, touch_report_overflows = 0;
+            uint64_t input_records = 0, input_callbacks = 0, discarded_disabled = 0;
+        uint64_t core_rejected_full = 0, touch_report_overflows = 0;
             size_t pending = 0, status_pending = 0, high_watermark = 0;
             bool reconciliation_pending = false, suspended = false, core_observer_installed = false;
         };

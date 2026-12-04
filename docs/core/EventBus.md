@@ -18,7 +18,8 @@ Namespace `events`. Bounded typed queue, copied events, Main-only registry/dispa
 
 | Event | Payload / interpretation |
 | --- | --- |
-| ButtonPressed, ButtonReleased, ButtonLongPressed | ButtonId button (boot/power); long classified by PMU |
+| ButtonShortPressed, BootLongPressed | Derived BOOT classification from Main WatchUI bridge; short carries boot ButtonId, long has no payload; distinct from hardware POWER long. |
+| ButtonPressed, ButtonReleased, ButtonLongPressed | ButtonId button (boot/power); long classified by PMU (POWER only on core bus) |
 | TouchPressed, TouchMoved, TouchReleased | uint16_t x,y; primary pointer hints |
 | WristTilt | empty, observed detection |
 | ChargerConnected, ChargerDisconnected | empty, observed VBUS transition |

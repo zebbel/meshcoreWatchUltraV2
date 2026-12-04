@@ -61,7 +61,7 @@ The arrows show actual logical relationships, not permission for direct access t
 flowchart TD
 A["hardware loop"] --> B["meshcore loop: currently empty"]
 B --> C["services loop: bridge TimeService GPS policy GPSService PowerService"]
-C --> D["watch_ui loop: snapshot bridge only"]
+C --> D["watch_ui loop: snapshot bridge / BOOT hold deadline"]
 D --> E["core loop"]
 E --> F{"Startup released?"}
 F -->|No| G["Release barrier"]
@@ -71,7 +71,7 @@ H --> I["Scheduler wait"]
 I -->|Wake or earliest deadline| A
 ```
 
-Hardware `loop()` runs PMU, buttons, touch and motion, then updates the USB sleep guard. Services performs time bridge before/after TimeService, forwards changed persisted GPS policy, processes GPSService then PowerService. WatchUI loop compares cached input and power state, no LVGL or panel I/O. Core dispatches events; Scheduler takes binary semaphore until work or earliest absolute deadline. Main must not block waiting on a task that needs its own loop to progress.
+Hardware `loop()` runs PMU, buttons, touch and motion, then updates the USB sleep guard. Services performs time bridge before/after TimeService, forwards changed persisted GPS policy, processes GPSService then PowerService. WatchUI loop compares cached input and power state, derives BOOT classification from debounced observations and registers an on-demand Main deadline, no LVGL or panel I/O. Core dispatches events; Scheduler takes binary semaphore until work or earliest absolute deadline. Main must not block waiting on a task that needs its own loop to progress.
 
 ## MeshCore owner
 
@@ -115,7 +115,7 @@ E --> N[Wait for recovery notification]
 N --> C
 ```
 
-Owner-only EEZ/LVGL/panel, with user-owned application code under `watch_ui/application/`. Stage 8.1 supplies explicit display requests and status; normal startup/wake/sleep/USB/inactivity decisions are in the application policy. Stage 8.3 removes the mandatory 100 ms awake tick and old policy deadline. A 32-slot application-owned timer pool shares the scheduler with LVGL deadlines and 33 ms held-pointer reads. No separate task; generated refresh follows work. The initial application owns a 5 s one-shot inactivity timer. Always timers may run asleep. Touch FIFO 16 reports, overflow cancels/resynchronizes gesture. The default application handles BOOT/POWER/wrist/touch/charger wake and POWER confirmation hint without choosing new screens. System shutdown still overrides normal policy. Stage 8.2 installs a single Main-owned EventBus observer, a separate 64-record UI FIFO, nine latest-value slots and a 16-callback per-pass budget. Subscribed global callbacks run on WatchUI even while asleep; optional unsubscriptions do not disable mandatory pointer/safety processing. Stage 8.4 adds screen lifecycle, screen timer ownership and screen-specific routing in this same task; serialized EEZ fades and their bounded completion deadline join the scheduler. No new task or periodic tick. [Screens](watch_ui/Screens.md). [Timers](watch_ui/Timers.md). [WatchUI](watch_ui/WatchUI.md), [Stage 8 specification](WATCH_UI_STAGE8.md).
+Owner-only EEZ/LVGL/panel, with user-owned application code under `watch_ui/application/`. Stage 8.1 supplies explicit display requests and status; normal startup/wake/sleep/USB/inactivity decisions are in the application policy. Stage 8.3 removes the mandatory 100 ms awake tick and old policy deadline. A 32-slot application-owned timer pool shares the scheduler with LVGL deadlines and 33 ms held-pointer reads. No separate task; generated refresh follows work. The initial application owns a 5 s one-shot inactivity timer. Always timers may run asleep. Touch FIFO 16 reports, overflow cancels/resynchronizes gesture. The default application handles BOOT/POWER/wrist/touch/charger wake and POWER confirmation hint without choosing new screens. System shutdown still overrides normal policy. Stage 8.2 installs a single Main-owned EventBus observer, a separate 64-record UI FIFO, nine latest-value slots and a 16-callback per-pass budget. Subscribed global callbacks run on WatchUI even while asleep; optional unsubscriptions do not disable mandatory pointer/safety processing. Stage 8.4 adds screen lifecycle, screen timer ownership and screen-specific routing in this same task; serialized EEZ fades and their bounded completion deadline join the scheduler. Stage 8.5 handles up to two retained touch reports per pass with pre-LVGL global/screen arbitration, shared 16-callback input/queue budget, cancellation and one-shot gesture deadlines. No new task or periodic tick. [Input](watch_ui/Input.md). [Screens](watch_ui/Screens.md). [Timers](watch_ui/Timers.md). [WatchUI](watch_ui/WatchUI.md), [Stage 8 specification](WATCH_UI_STAGE8.md).
 
 ## GPS and Bluetooth workers
 

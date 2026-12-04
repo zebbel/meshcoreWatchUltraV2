@@ -33,9 +33,11 @@ namespace hardware::bhi260ap {
         constexpr int64_t sample_timeout_us = 1000000, sample_interval_us = 50000;
         constexpr int64_t refresh_timeout_us = 2000000, retry_fifo_us = 20000;
         constexpr FeatureMask raw_mask = bit(Feature::accelerometer) | bit(Feature::gyroscope);
-        constexpr uint8_t interrupt_control = BHY2_ICTL_DISABLE_FIFO_NW |
+        // Keep both FIFO interrupts enabled: masking non-wake FIFO prevented
+        // reliable wrist wake in the user's target test. Status/debug stay masked.
+        constexpr uint8_t interrupt_control =
             BHY2_ICTL_DISABLE_STATUS_FIFO | BHY2_ICTL_DISABLE_DEBUG;
-        // HIRQ active high, level, push-pull; wake FIFO and faults unmasked.
+        // HIRQ active high, level, push-pull; both FIFO channels and faults unmasked.
         struct Definition { Feature feature; uint8_t id; uint8_t frame_size; float rate; };
         constexpr Definition definitions[] = {
             {Feature::wrist, BHY2_SENSOR_ID_WRIST_TILT_GESTURE, 1, 1.0f},
@@ -388,9 +390,10 @@ namespace hardware::bhi260ap {
                 if(!api("register sensor callback", [&]{ return bhy2_register_fifo_parse_callback(d.id, fifo_callback, nullptr, dev); })) return false;
                 live.supported |= bit(d.feature);
             }
-            // LilyGO Ultra TOP_LAYER_BOTTOM_RIGHT_CORNER: rotate 180 degrees
-            // around Z for both physical accelerometer and gyroscope.
-            const bhy2_orient_matrix remap{{-1,0,0,0,-1,0,0,0,1}};
+            // T-Watch Ultra: identity mapping corrected the reversed wrist
+            // gesture in the user's wearing test. Other axis consumers still
+            // require independent physical verification.
+            const bhy2_orient_matrix remap{{1,0,0,0,1,0,0,0,1}};
             if(!api("accelerometer axis remap", [&]{ return bhy2_set_orientation_matrix(BHY2_PHYS_SENSOR_ID_ACCELEROMETER, remap, dev); }) ||
                !api("gyroscope axis remap", [&]{ return bhy2_set_orientation_matrix(BHY2_PHYS_SENSOR_ID_GYROSCOPE, remap, dev); })) return false;
             // Drain boot-time meta records before enabling any feature, so a
@@ -444,7 +447,7 @@ namespace hardware::bhi260ap {
                 if(actual != interrupt_control) return error("interrupt mask readback", ESP_ERR_INVALID_RESPONSE);
             }
             live.state = State::ready; dirty = true;
-            ESP_LOGI(tag, "Ready: product=0x%02X chip=0x%02X kernel=%u supported=0x%02X; GPIO8 high-level wake, nonwake IRQ masked",
+            ESP_LOGI(tag, "Ready: product=0x%02X chip=0x%02X kernel=%u supported=0x%02X; GPIO8 high-level wake, both FIFO IRQs enabled",
                 live.product_id, live.chip_id, live.kernel_version, static_cast<unsigned>(live.supported));
             if(!(live.supported & bit(Feature::wrist))) ESP_LOGW(tag, "Approved wrist gesture ID 67 absent; wrist wake unavailable (no fallback)");
             return true;

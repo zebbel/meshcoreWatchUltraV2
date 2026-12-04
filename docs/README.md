@@ -2,7 +2,7 @@
 
 [Project README](../README.md) · [Architecture](ARCHITECTURE.md) · [Task reference](TASKS.md)
 
-This is the current-behavior reference including Stage 8.4 implementation against published baseline `4adefb45bb7cd33806073632fb22b7a72d3dd62e`. Target acceptance and publication are tracked separately in [the living specification](WATCH_UI_STAGE8.md). Public API pages refer to the real source headers. Read the owner and calling-context rules before using a function. When a call is asynchronous, its acceptance result is not completion. The previous flat documents are preserved as historical and detailed design records; prefer these organized references for current behavior.
+This is the current-behavior reference including Stage 8.5 implementation against published baseline `c0c1ae1879ff8995c8f9166d8b2aca3740eef36c`. Target acceptance and publication are tracked separately in [the living specification](WATCH_UI_STAGE8.md). Public API pages refer to the real source headers. Read the owner and calling-context rules before using a function. When a call is asynchronous, its acceptance result is not completion. The previous flat documents are preserved as historical and detailed design records; prefer these organized references for current behavior.
 
 ## Start here
 
@@ -17,6 +17,7 @@ This is the current-behavior reference including Stage 8.4 implementation agains
 | UI owner and explicit display control | [WatchUI](watch_ui/WatchUI.md) |
 | UI event subscriptions and recovery | [UI events](watch_ui/Events.md), [Bluetooth events](watch_ui/BluetoothEvents.md) |
 | Application timers / EEZ refresh | [Timers](watch_ui/Timers.md) |
+| Source controls, raw input, gesture arbitration | [Input](watch_ui/Input.md) |
 | Screen classes, navigation, lifecycle | [Screens](watch_ui/Screens.md) |
 | Stage 8 requirements and progress | [Living specification](WATCH_UI_STAGE8.md) |
 | Writing the actual application | [Application guide](watch_ui/ApplicationDevelopment.md) |

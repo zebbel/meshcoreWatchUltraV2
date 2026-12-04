@@ -1,6 +1,5 @@
 #include "Application.h"
 #include "watch_ui.h"
-#include "BHI260AP.h"
 #include "esp_timer.h"
 #include "esp_log.h"
 
@@ -27,10 +26,7 @@ namespace {
             input::set_touch_wake_enabled(next.touch_wake) != ESP_OK) return false;
         // Wrist is an independent feature; step counting is not touched.
         if (!settings_initialized || next.wrist_wake != applied.wrist_wake) {
-            namespace motion = hardware::bhi260ap;
-            const bool enabled = (motion::get_status().requested & motion::bit(motion::Feature::wrist)) != 0;
-            if (enabled != next.wrist_wake)
-                motion::request_enabled(motion::Feature::wrist, next.wrist_wake);
+            if (input::set_source_enabled(input::Source::Wrist, next.wrist_wake) != ESP_OK) return false;
         }
         const bool interval_changed = !settings_initialized || applied.inactivity_ms != next.inactivity_ms;
         applied = next;

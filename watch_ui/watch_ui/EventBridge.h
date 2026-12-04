@@ -17,6 +17,9 @@ namespace watch_ui::event_bridge {
     // Owner-only. No application callback while a shutdown suspension is pending/held.
     void suspend(bool value);
     void set_screen_subscriptions(uint64_t mask, bool new_recipient);
-    bool dispatch(); // true if at least one application callback ran
+    bool dispatch(size_t budget = events::dispatch_budget); // queued callbacks
+    // Owner-only synchronous input arbitration, current recipients, no FIFO replay.
+    bool dispatch_input(const UIEvent &item, size_t &callbacks, bool allow_screen);
+    void drop_disabled_input();
     bool has_work();
 }

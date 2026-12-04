@@ -1,6 +1,11 @@
 #include "watch_ui.h"
 #include "Application.h"
 #include "EventBridge.h"
+#include "GestureRecognizer.h"
+#include "TouchTracker.h"
+#include "BootClassifier.h"
+#include "EventBus.h"
+#include "Scheduler.h"
 #include "TimerManager.h"
 #include "ScreenManager.h"
 #include "LvglPort.h"
@@ -36,6 +41,23 @@ constexpr UBaseType_t priority = 4;
 constexpr int64_t pointer_interval = 33000;
 constexpr int64_t never = std::numeric_limits<int64_t>::max();
 constexpr unsigned touch_capacity = 16;
+// At most two observed reports per owner pass, each up to three notifications
+// (two subscribers each). Reserve four callbacks for the due gestures.
+constexpr unsigned touch_budget = 2;
+std::atomic<uint32_t> source_mask{15};
+std::atomic<uint32_t> boot_threshold{600};
+std::atomic<bool> wrist_diagnostics{false};
+input_detail::BootClassifier boot_classifier; // Main only
+bool source_on(input::Source source) {
+    return (source_mask.load(std::memory_order_acquire) & (1U << static_cast<unsigned>(source))) != 0;
+}
+void log_motion(const motion::Status &m) {
+    ESP_LOGI("Wrist", "state=%u requested=0x%x active=0x%x supported=0x%x generation=%lu wrist=%lu at_us=%lld fifo_overflows=%lu malformed=%lu drops=%lu error=%s",
+             unsigned(m.state), unsigned(m.requested), unsigned(m.active), unsigned(m.supported),
+             static_cast<unsigned long>(m.generation), static_cast<unsigned long>(m.wrist_sequence),
+             static_cast<long long>(m.wrist_at_us), static_cast<unsigned long>(m.fifo_overflows),
+             static_cast<unsigned long>(m.malformed_reports), static_cast<unsigned long>(m.dropped_events), esp_err_to_name(m.last_error));
+}
 
 // Main is the only producer; WatchUI the only consumer. No allocation, I/O,
 // LVGL calls or notifications under this short internal-memory critical section.
@@ -49,7 +71,7 @@ struct Batch {
     Inputs latest{};
     touch::Status reports[touch_capacity]{};
     unsigned count = 0;
-    bool overflow = false;
+    bool overflow = false, more = false;
 };
 portMUX_TYPE bridge_lock = portMUX_INITIALIZER_UNLOCKED;
 Batch pending{};
@@ -69,16 +91,39 @@ Inputs read_inputs(hardware::axp2101::BatteryState &battery, motion::Status &mot
     in.vbus_valid = battery.valid;
     in.vbus = battery.charger_connected;
     in.shutdown = power::get_status();
+    const auto classification = boot_classifier.sample(keys.boot,
+        source_on(input::Source::Boot) ? boot_threshold.load(std::memory_order_acquire) : 0,
+        in.shutdown.ui_suspend_requested, esp_timer_get_time());
+    if (classification == input_detail::BootClassifier::Result::Short)
+        ::events::publish(::events::ButtonShortPressed{::events::ButtonId::boot});
+    if (classification == input_detail::BootClassifier::Result::Long)
+        ::events::publish(::events::BootLongPressed{});
+    if (boot_classifier.deadline() != never) scheduler::request_deadline(boot_classifier.deadline());
+    // Diagnostic logging only for real changes, or the first pass after enable.
+    static bool logged=false;
+    static motion::Status last{};
+    if (wrist_diagnostics.load(std::memory_order_acquire)) {
+        if (!logged || motion_status.wrist_sequence != last.wrist_sequence || motion_status.state != last.state ||
+            motion_status.requested != last.requested || motion_status.active != last.active ||
+            motion_status.supported != last.supported || motion_status.generation != last.generation ||
+            motion_status.dropped_events != last.dropped_events || motion_status.last_error != last.last_error ||
+            motion_status.fifo_overflows != last.fifo_overflows || motion_status.malformed_reports != last.malformed_reports) log_motion(motion_status);
+        last=motion_status; logged=true;
+    } else logged=false;
     return in;
 }
 bool finger_changed(const touch::Status &a, const touch::Status &b) {
     return a.state != b.state || a.mode != b.mode || a.pressed != b.pressed ||
-           a.press_sequence != b.press_sequence || a.x != b.x || a.y != b.y;
+           a.press_sequence != b.press_sequence || a.x != b.x || a.y != b.y ||
+           a.dropped_events != b.dropped_events || a.last_error != b.last_error;
 }
-Batch take_batch() {
+Batch take_batch(bool drain_all=false) {
     portENTER_CRITICAL(&bridge_lock);
     Batch b = pending;
-    pending.count = 0;
+    b.count = drain_all ? pending.count : std::min(pending.count, touch_budget);
+    for (unsigned i=b.count; i<pending.count; ++i) pending.reports[i-b.count] = pending.reports[i];
+    pending.count -= b.count;
+    b.more = pending.count != 0;
     pending.overflow = false;
     portEXIT_CRITICAL(&bridge_lock);
     return b;
@@ -103,6 +148,18 @@ bool application_initialized = false;
 bool display_pending = false, brightness_pending = false;
 // Mode selection is a mechanism; the application supplies the off-screen mode.
 bool touch_wake_enabled = false, touch_policy_pending = true;
+input::WakeTouchPolicy wake_touch_policy = input::WakeTouchPolicy::Consume;
+input::GestureSettings gesture_settings{};
+bool gesture_config_pending = false;
+input_detail::Recognizer recognizer;
+input_detail::TouchTracker tracker;
+bool captured=false, began_asleep=false, forward_wake=false;
+navigation::ScreenId contact_screen=navigation::none;
+int64_t visible_since=0;
+size_t input_callbacks=0; // reset once per owner pass
+uint32_t policy_touch_seq=0;
+uint32_t last_touch_drops=0;
+int64_t last_touch_at=0;
 lv_indev_t *pointer = nullptr;
 bool pointer_pressed = false, suppress_touch = true;
 lv_point_t position{};
@@ -142,7 +199,7 @@ void set_requested_awake(bool value) {
     publish_display();
 }
 touch::Mode offscreen_touch_mode() {
-    return touch_wake_enabled ? touch::Mode::wake_only : touch::Mode::sleeping;
+    return source_on(input::Source::Touch) && touch_wake_enabled ? touch::Mode::wake_only : touch::Mode::sleeping;
 }
 bool commands_allowed() {
     return is_owner_task() && display_status.state != display::State::uninitialized &&
@@ -160,34 +217,90 @@ void reset_pointer() {
     suppress_touch = true;
     if (pointer) lv_indev_reset(pointer, nullptr); // cancel, not a synthetic click
 }
+bool input_event(EventPayload payload, int64_t at) {
+    if (!application_initialized || shutdown_hold || power::get_status().ui_suspend_requested) return false;
+    const auto before=input_callbacks;
+    const bool consumed=event_bridge::dispatch_input(UIEvent{payload,at},input_callbacks,
+        contact_screen!=navigation::none && contact_screen==navigation::visible());
+    if (before!=input_callbacks) refresh_pending=true;
+    return consumed;
+}
+void cancel_contact(bool notify = true) {
+    if (tracker.cancel() && notify && application_initialized && !shutdown_hold)
+        input_event(event::TouchCancelled{tracker.last_x(),tracker.last_y()},now());
+    recognizer.cancel();
+    captured=forward_wake=false; contact_screen=navigation::none;
+    reset_pointer();
+}
+void capture_contact() {
+    captured=true;
+    forward_wake=false;
+    reset_pointer();
+}
 bool process_touch(const touch::Status &s) {
-    if (s.state != touch::State::ready || s.mode != touch::Mode::active) {
+    const bool valid=source_on(input::Source::Touch) && s.state==touch::State::ready && s.last_error==ESP_OK &&
+        (s.mode==touch::Mode::active || s.mode==touch::Mode::wake_only) &&
+        (!s.pressed || (s.x<panel::width && s.y<panel::height));
+    // A core EventBus rejection is not necessarily a missing hardware sample,
+    // but we cannot prove continuity from it. Fail closed for gesture/widget input.
+    if (s.dropped_events!=last_touch_drops) {
+        last_touch_drops=s.dropped_events;
+        cancel_contact();
+        tracker.seed(s.pressed,s.press_sequence);
+        return false;
+    }
+    const auto change=tracker.sample(valid,s.pressed,s.press_sequence,s.x,s.y);
+    using Change=input_detail::TouchTracker::Change;
+    const auto at=std::max(last_touch_at,std::min(s.sampled_at_us,now()));
+    last_touch_at=at;
+    const auto sink=[&](EventPayload payload){return input_event(payload,at);};
+    if (change==Change::Cancel || change==Change::Discontinuity || !valid) {
+        if (change==Change::Cancel) input_event(event::TouchCancelled{tracker.last_x(),tracker.last_y()},at);
+        recognizer.cancel(); captured=forward_wake=false; contact_screen=navigation::none; reset_pointer();
+        return false;
+    }
+    if (change==Change::Press) {
+        captured=false; began_asleep=!awake || at<visible_since; forward_wake=false;
+        contact_screen=(!began_asleep && screen_manager::ready()) ? navigation::visible() : navigation::none;
+        recognizer.press(s.x,s.y,at,sink);
+        if (input_event(::events::TouchPressed{s.x,s.y},at)) capture_contact();
+        // Do not forward contacts that began without a visible screen.
+        if (began_asleep || contact_screen==navigation::none) suppress_touch=true;
+        else if (!captured) suppress_touch=false;
+    } else if (change==Change::Move) {
+        recognizer.move(s.x,s.y);
+        if (input_event(::events::TouchMoved{s.x,s.y},at)) capture_contact();
+    } else if (change==Change::Release) {
+        const auto x=tracker.last_x(), y=tracker.last_y();
+        if (input_event(::events::TouchReleased{x,y},at)) capture_contact();
+        if (recognizer.release(x,y,at,sink)) capture_contact();
+    }
+    if (power::get_status().ui_suspend_requested || screen_manager::will_change_selection() ||
+        (display_pending && !display_status.requested_awake) || !source_on(input::Source::Touch)) {
+        if (tracker.active()) capture_contact();
         reset_pointer();
         return false;
     }
-    if (suppress_touch) {
-        if (!s.pressed) suppress_touch = false;
-        return false;
+    if (!awake || !screen_manager::ready() || s.mode!=touch::Mode::active) return false;
+    // Explicit wake forwarding can admit only the original still-held contact.
+    if (forward_wake && tracker.active() && s.pressed && tracker.sequence()==s.press_sequence && !captured)
+        suppress_touch=false;
+    if (captured || suppress_touch || (s.pressed && !tracker.active())) {
+        const bool activity=!began_asleep && captured && change!=Change::None;
+        if (!s.pressed) { suppress_touch=false; captured=forward_wake=false; }
+        return activity;
     }
-    if (s.pressed && (s.x >= panel::width || s.y >= panel::height)) {
-        reset_pointer();
-        return false;
+    if (pointer_pressed && s.pressed && s.press_sequence!=pointer_sequence) {
+        cancel_contact(); return false;
     }
-    if (pointer_pressed && s.pressed && s.press_sequence != pointer_sequence) {
-        // A primary-contact replacement may coalesce between Main passes.
-        // Cancel the prior gesture rather than generate a false release/click.
-        reset_pointer();
-        return false;
+    const bool changed=pointer_pressed!=s.pressed || (s.pressed && (position.x!=s.x || position.y!=s.y));
+    if (changed) {
+        position.x=s.x; position.y=s.y; pointer_pressed=s.pressed; pointer_sequence=s.press_sequence;
+        lv_indev_read(pointer);
+        next_pointer=pointer_pressed?now()+pointer_interval:never;
     }
-    const bool changed = pointer_pressed != s.pressed || (s.pressed &&
-        (position.x != s.x || position.y != s.y));
-    if (!changed) return false;
-    position.x = s.x; position.y = s.y;
-    pointer_pressed = s.pressed;
-    pointer_sequence = s.press_sequence;
-    lv_indev_read(pointer);
-    next_pointer = pointer_pressed ? now() + pointer_interval : never;
-    return true;
+    if (!s.pressed) captured=forward_wake=false;
+    return changed;
 }
 void fail(esp_err_t err) {
     if (!faulted) ESP_LOGE(tag, "UI unavailable: %s; continuing headless", esp_err_to_name(err));
@@ -195,7 +308,7 @@ void fail(esp_err_t err) {
     faulted = true;
     awake = false;
     display_pending = brightness_pending = touch_policy_pending = false;
-    reset_pointer();
+    cancel_contact(false);
     if (pointer) lv_indev_enable(pointer, false);
     lvgl_port::suspend();
     const auto sleep_err = panel::sleep();
@@ -231,17 +344,18 @@ void service_lvgl() {
     if (completed) {
         refresh_pending = true;
         if (display_status.state == display::State::awake) {
-            reset_pointer();
-            lv_indev_enable(pointer, true);
+            visible_since=now();
+            cancel_contact();
+            lv_indev_enable(pointer, source_on(input::Source::Touch));
             const auto finger = touch::get_status();
             suppress_touch = finger.state != touch::State::ready || finger.mode != touch::Mode::active || finger.pressed;
         }
     }
 }
 void sleep_display() {
+    cancel_contact();
     screen_manager::before_sleep();
     set_display_state(display::State::sleeping_pending);
-    reset_pointer();
     lv_indev_enable(pointer, false);
     lvgl_port::suspend();
     const auto err = panel::sleep();
@@ -256,6 +370,9 @@ void sleep_display() {
 void wake_display() {
     if (faulted || awake) return;
     set_display_state(display::State::waking);
+    // Context changes invalidate delayed tap/long recognition; retain raw contact
+    // identity only for the explicitly selected held-wake behavior.
+    recognizer.cancel();
     reset_pointer();
     lv_indev_enable(pointer, false);
     auto err = panel::wake();
@@ -279,14 +396,19 @@ void wake_display() {
     if (err == ESP_OK && power::get_status().ui_suspend_requested) { sleep_display(); return; }
     if (err == ESP_OK) err = panel::show();
     if (err != ESP_OK) { fail(err); return; }
-    touch::request_mode(touch::Mode::active);
-    lv_indev_enable(pointer, true);
+    touch::request_mode(source_on(input::Source::Touch) ? touch::Mode::active : touch::Mode::sleeping);
+    lv_indev_enable(pointer, source_on(input::Source::Touch));
     // A held wake contact cannot reach LVGL until an active-mode release.
     // Reconcile the current sample even if the mode request is idempotent.
     const auto finger = touch::get_status();
-    suppress_touch = finger.state != touch::State::ready ||
-                     finger.mode != touch::Mode::active || finger.pressed;
+    forward_wake = wake_touch_policy==input::WakeTouchPolicy::ForwardIfHeld && began_asleep &&
+        tracker.active() && !captured && finger.state==touch::State::ready && finger.last_error==ESP_OK && finger.pressed &&
+        finger.press_sequence==tracker.sequence() && finger.dropped_events==last_touch_drops &&
+        finger.x<panel::width && finger.y<panel::height;
+    suppress_touch = !forward_wake && (finger.state != touch::State::ready ||
+                     finger.mode != touch::Mode::active || finger.pressed);
     const auto shown_at = now();
+    visible_since=shown_at;
     next_lvgl = shown_at;
     set_display_state(display::State::awake);
     ESP_LOGI(tag, "Display awake");
@@ -296,14 +418,20 @@ void apply_requests() {
     // A Main-side shutdown can be newer than the bridge snapshot.
     if (!display_pending && !brightness_pending && !touch_policy_pending && !screen_manager::has_pending()) return;
     if (faulted || shutdown_hold || power::get_status().ui_suspend_requested) return;
+    if (screen_manager::will_change_selection()) {
+        // Cancel before changing the recipient; no stale screen delivery.
+        if (awake) cancel_contact();
+        else recognizer.cancel();
+    }
     if (screen_manager::apply_selection(awake)) {
         refresh_pending = true;
         if (awake) {
             next_lvgl = now(); // a load queued after the last handler needs service
             reset_pointer();
             const bool ready = screen_manager::ready();
-            lv_indev_enable(pointer, ready);
+            lv_indev_enable(pointer, ready && source_on(input::Source::Touch));
             if (ready) {
+                visible_since=now();
                 const auto finger = touch::get_status();
                 suppress_touch = finger.state != touch::State::ready || finger.mode != touch::Mode::active || finger.pressed;
             }
@@ -327,7 +455,9 @@ void apply_requests() {
     }
     if (!faulted && touch_policy_pending) {
         touch_policy_pending = false;
-        if (!awake) touch::request_mode(offscreen_touch_mode());
+        if (!source_on(input::Source::Touch)) { cancel_contact(); if (pointer) lv_indev_enable(pointer,false); }
+        else if (awake && screen_manager::ready()) lv_indev_enable(pointer,true);
+        touch::request_mode(awake && source_on(input::Source::Touch) ? touch::Mode::active : offscreen_touch_mode());
     }
 }
 void suspend_for_shutdown(uint32_t transaction) {
@@ -344,7 +474,7 @@ void suspend_for_shutdown(uint32_t transaction) {
     display_status.shutdown_held = true;
     publish_display();
     if (!faulted && awake) set_display_state(display::State::sleeping_pending);
-    reset_pointer();
+    cancel_contact(false);
     if (pointer) lv_indev_enable(pointer, false);
     lvgl_port::suspend();
     const auto err = panel::get_status().state == panel::State::sleeping ? ESP_OK : panel::sleep();
@@ -374,8 +504,11 @@ void resume_after_shutdown() {
 }
 void task(void *) {
     startup::wait();
-    auto b = take_batch();
+    auto b = take_batch(true);
     seen = b.latest;
+    tracker.seed(seen.finger.pressed,seen.finger.press_sequence);
+    policy_touch_seq=seen.finger.press_sequence;
+    last_touch_drops=seen.finger.dropped_events;
     const auto err = lvgl_port::init();
     if (err != ESP_OK) { fail(err); }
     else {
@@ -415,23 +548,31 @@ void task(void *) {
     }
     for (;;) {
         b = take_batch();
-        const bool key = b.latest.boot != seen.boot || b.latest.power != seen.power ||
+        input_callbacks=0;
+        const bool key = (source_on(input::Source::Boot) && b.latest.boot != seen.boot) ||
+            (source_on(input::Source::Power) && b.latest.power != seen.power) ||
             b.latest.shutdown.confirmation_sequence != seen.shutdown.confirmation_sequence;
-        const bool wrist = b.latest.wrist != seen.wrist;
-        const bool touch_press = b.latest.finger.press_sequence != seen.finger.press_sequence;
+        const bool wrist = source_on(input::Source::Wrist) && b.latest.wrist != seen.wrist;
+        const bool touch_press = source_on(input::Source::Touch) && b.latest.finger.press_sequence != seen.finger.press_sequence;
         const bool input_changed = key || wrist || touch_press ||
             finger_changed(b.latest.finger, seen.finger) || b.count || b.overflow ||
             b.latest.vbus_valid != seen.vbus_valid || b.latest.vbus != seen.vbus ||
             b.latest.shutdown.revision != seen.shutdown.revision;
         seen = b.latest;
         if (seen.shutdown.ui_suspend_requested) {
+            (void)take_batch(true); // discard retained input during shutdown
             event_bridge::suspend(true);
             if (!shutdown_hold || shutdown_transaction != seen.shutdown.transaction)
                 suspend_for_shutdown(seen.shutdown.transaction);
             ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
             continue;
         }
+        const bool recovering_now=shutdown_hold;
         if (shutdown_hold) {
+            b=take_batch(true); b.count=0; b.more=false;
+            tracker.seed(b.latest.finger.pressed,b.latest.finger.press_sequence);
+            policy_touch_seq=b.latest.finger.press_sequence;
+            last_touch_drops=b.latest.finger.dropped_events;
             event_bridge::suspend(false);
             resume_after_shutdown();
         }
@@ -441,7 +582,7 @@ void task(void *) {
         }
         // Optional event callbacks run even with a sleeping display. The
         // mandatory input/safety bridge remains independent of subscriptions.
-        if (application_initialized && event_bridge::dispatch()) refresh_pending = true;
+        if (faulted && application_initialized && event_bridge::dispatch()) refresh_pending = true;
         if (power::get_status().ui_suspend_requested) {
             // Main may not have forwarded the new suspension snapshot yet.
             // Yield instead of continuing application work or starving Main.
@@ -460,20 +601,42 @@ void task(void *) {
         // Bridge only supplies observed changes; it makes no wake/sleep or
         // inactivity decision. Preserve the pre-existing pointer reconciliation.
         bool touch_activity = false;
-        if (awake && screen_manager::ready()) {
-            if (b.overflow) reset_pointer();
-            else for (unsigned i = 0; i < b.count; ++i)
-                touch_activity = process_touch(b.reports[i]) || touch_activity;
-            touch_activity = process_touch(b.latest.finger) || touch_activity;
+        if (gesture_config_pending) { recognizer.configure(gesture_settings); gesture_config_pending=false; }
+        if (b.overflow) { cancel_contact(); tracker.seed(b.latest.finger.pressed,b.latest.finger.press_sequence); }
+        else {
+            for (unsigned i=0;i<b.count && !power::get_status().ui_suspend_requested;++i)
+                touch_activity=process_touch(b.reports[i]) || touch_activity;
+            // Do not leap over queued observations or synthesize missing edges.
+            if (!b.more && !b.count) touch_activity=process_touch(b.latest.finger) || touch_activity;
+        }
+        if (!b.more && !power::get_status().ui_suspend_requested && !gesture_config_pending) {
+            // The fresh snapshot may be newer than this batch. If so, wait for
+            // Main to forward it before a deadline can classify the held contact.
+            const auto current=touch::get_status();
+            if (!finger_changed(current,b.latest.finger)) {
+                const auto at=now();
+                if (recognizer.advance(at,[&](EventPayload p){return input_event(p,at);})) capture_contact();
+            }
+        }
+        // Keep two callback slots for a possible context cancellation at the
+        // subsequent display/navigation boundary. At most one held contact.
+        const size_t reserve=tracker.active()?2:0;
+        if (application_initialized && input_callbacks+reserve<events::dispatch_budget &&
+            event_bridge::dispatch(events::dispatch_budget-input_callbacks-reserve)) refresh_pending=true;
+        if (power::get_status().ui_suspend_requested) {
+            ulTaskNotifyTake(pdTRUE,1);
+            continue;
         }
         application::PolicyInput input{};
-        input.key = key;
-        input.wrist = wrist;
-        input.touch_press = touch_press;
+        input.key = key && !recovering_now;
+        input.wrist = wrist && !recovering_now;
+        const auto processed_seq=b.more && b.count ? b.reports[b.count-1].press_sequence : b.latest.finger.press_sequence;
+        input.touch_press=source_on(input::Source::Touch) && processed_seq!=policy_touch_seq;
+        policy_touch_seq=processed_seq;
         input.charger_valid = b.latest.vbus_valid;
         input.charger_connected = b.latest.vbus;
         input.touch_activity = touch_activity;
-        input.pointer_held = pointer_pressed;
+        input.pointer_held = awake && (pointer_pressed || (tracker.active() && captured && !began_asleep));
         application::update_policy(input);
         if (input_changed || touch_activity) refresh_pending = true;
         apply_requests();
@@ -502,13 +665,30 @@ void task(void *) {
             apply_requests();
         }
         if (faulted) continue;
-        int64_t deadline = timer_manager::next_deadline();
+        int64_t deadline = std::min(timer_manager::next_deadline(),recognizer.deadline());
         if (awake) deadline = std::min({deadline, next_lvgl, next_pointer, screen_manager::deadline()});
         if (display_pending || brightness_pending || touch_policy_pending || event_bridge::has_work() ||
-            screen_manager::has_pending() || (awake && refresh_pending))
+            screen_manager::has_pending() || b.more || gesture_config_pending || (awake && refresh_pending))
             deadline = std::min(deadline, now());
         ulTaskNotifyTake(pdTRUE, ticks_until(deadline));
     }
+}
+}
+
+namespace input_detail {
+bool allows_event(const EventPayload &payload) {
+    return std::visit([](const auto &p) {
+        using T=std::decay_t<decltype(p)>;
+        if constexpr (std::is_same_v<T, ::events::ButtonPressed> || std::is_same_v<T, ::events::ButtonReleased> ||
+                      std::is_same_v<T, ::events::ButtonLongPressed> || std::is_same_v<T, ::events::ButtonShortPressed>)
+            return source_on(p.button==::events::ButtonId::boot ? input::Source::Boot : input::Source::Power);
+        else if constexpr (std::is_same_v<T,::events::PowerKeyShortPressed>) return source_on(input::Source::Power);
+        else if constexpr (std::is_same_v<T,::events::WristTilt>) return source_on(input::Source::Wrist);
+        else if constexpr (std::is_same_v<T,::events::TouchPressed> || std::is_same_v<T,::events::TouchMoved> ||
+            std::is_same_v<T,::events::TouchReleased> || std::is_same_v<T,event::Tap> || std::is_same_v<T,event::DoubleTap> ||
+            std::is_same_v<T,event::LongPress> || std::is_same_v<T,event::Swipe>) return source_on(input::Source::Touch);
+        else return true;
+    },payload);
 }
 }
 
@@ -618,6 +798,43 @@ namespace eez {
     }
 }
 namespace input {
+    esp_err_t set_source_enabled(Source source, bool enabled) {
+        if (!commands_allowed()) return ESP_ERR_INVALID_STATE;
+        const auto i=static_cast<unsigned>(source);
+        if (i>static_cast<unsigned>(Source::Power)) return ESP_ERR_INVALID_ARG;
+        if (source==Source::Wrist && !motion::request_enabled(motion::Feature::wrist,enabled)) return ESP_FAIL;
+        const uint32_t bit=1U<<i;
+        if (enabled) source_mask.fetch_or(bit,std::memory_order_release);
+        else { source_mask.fetch_and(~bit,std::memory_order_release); event_bridge::drop_disabled_input(); }
+        if (source==Source::Touch) touch_policy_pending=true;
+        if (source==Source::Boot) scheduler::wake();
+        return ESP_OK;
+    }
+    esp_err_t set_wake_touch_policy(WakeTouchPolicy value) {
+        if (!commands_allowed()) return ESP_ERR_INVALID_STATE;
+        if (value!=WakeTouchPolicy::Consume && value!=WakeTouchPolicy::ForwardIfHeld) return ESP_ERR_INVALID_ARG;
+        wake_touch_policy=value;
+        return ESP_OK;
+    }
+    esp_err_t configure_gestures(const GestureSettings &value) {
+        if (!commands_allowed()) return ESP_ERR_INVALID_STATE;
+        if (!input_detail::Recognizer::valid(value)) return ESP_ERR_INVALID_ARG;
+        gesture_settings=value; gesture_config_pending=true;
+        return ESP_OK;
+    }
+    GestureSettings get_gesture_settings() { return is_owner_task()?gesture_settings:GestureSettings{}; }
+    esp_err_t set_boot_long_press_ms(uint32_t value) {
+        if (!commands_allowed()) return ESP_ERR_INVALID_STATE;
+        boot_threshold.store(value,std::memory_order_release); scheduler::wake(); return ESP_OK;
+    }
+    esp_err_t set_wrist_diagnostics(bool value) {
+        if (!is_owner_task()) return ESP_ERR_INVALID_STATE;
+        wrist_diagnostics.store(value,std::memory_order_release); scheduler::wake(); return ESP_OK;
+    }
+    esp_err_t log_wrist_status() {
+        if (!is_owner_task()) return ESP_ERR_INVALID_STATE;
+        log_motion(motion::get_status()); return ESP_OK;
+    }
     esp_err_t set_touch_wake_enabled(bool enabled) {
         if (!commands_allowed()) return ESP_ERR_INVALID_STATE;
         touch_wake_enabled = enabled;

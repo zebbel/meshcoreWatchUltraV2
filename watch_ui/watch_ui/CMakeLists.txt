@@ -9,7 +9,7 @@ idf_component_register(
     PRIV_INCLUDE_DIRS "../generated" "../application"
     REQUIRES EventBus LvglPort
     PRIV_REQUIRES
-        log freertos esp_timer Startup CO5300 CST9217 Buttons AXP2101 BHI260AP
+        log freertos esp_timer Scheduler Startup CO5300 CST9217 Buttons AXP2101 BHI260AP
         meshcore GPSService TimeService PowerService
 )
 

@@ -3,6 +3,7 @@
 #include "esp_err.h"
 #include "Display.h"
 #include "Timer.h"
+#include "Input.h"
 #include <stdint.h>
 
 namespace watch_ui {
@@ -16,14 +17,6 @@ namespace watch_ui {
         // Owner-only deferred binding refresh, coalesced until awake.
         // No periodic ui_tick; LVGL scheduling remains independent.
         esp_err_t request_refresh();
-    }
-
-    namespace input {
-        // Stage 8.1 transitional mechanism: choose normal touch scanning
-        // (wake_only) or controller sleep while the display is off. Active
-        // display still has normal LVGL touch. No automatic display wake.
-        // Owner-only deferred request; applied mode is in CST9217::get_status.
-        esp_err_t set_touch_wake_enabled(bool enabled);
     }
 
     // Compatibility adapter implemented by the initial USER application,

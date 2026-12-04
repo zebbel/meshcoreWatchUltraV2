@@ -6,6 +6,9 @@
 #include "screens/ChargingScreen.h"
 #include "screens/PairingScreen.h"
 #include "esp_log.h"
+#include "Input.h"
+#include "BHI260AP.h"
+#include "Timer.h"
 
 // User-owned application. The framework never automatically wakes the display.
 namespace watch_ui::application {
@@ -30,8 +33,8 @@ namespace watch_ui::application {
         (void)event;
         return false;
     }
-    void on_timer(TimerId id) {
+    void on_timer(TimerId id)
+    {
         if (policy::on_timer(id)) return;
-        // Add other application-owned timer handlers here.
     }
 }
