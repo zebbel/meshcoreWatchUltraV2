@@ -5,7 +5,7 @@
 **Approved starting baseline:** `5d0255e00a7b9d6c8757d06f72d6718f527d2539` (`fixed display sleep`)  
 **Repository location for this document:** `docs/WATCH_UI_STAGE8.md`  
 **Last updated:** 2026-12-04  
-**Status:** 8.1–8.7 user-published; 8.6 native startup and ordinary functional operation accepted; 8.7 obsolete source deletion verified, native cleanup build not separately confirmed; EEZ automatic generated-source discovery delivered before 8.8; native logo build pending; 8.8 reference application and Stage 9 planned
+**Status:** 8.1–8.7 published; automatic EEZ source discovery published at `1a67948`; Stage 8.8 reference application implemented, first native compile failed, corrected overlay host-tested; native recompile and physical acceptance pending; Stage 9 planned
 **Release / GitHub publication:** Not authorized
 
 This file is the persistent development handover for the WatchUI redesign. It records the agreed architecture, functional requirements, decisions, open engineering questions, implementation order and acceptance evidence. It must remain current after each successful development increment. Sections describing the approved final architecture remain requirements unless the increment log and current reference explicitly record implementation.
@@ -377,9 +377,9 @@ These are planned development increments, not completed features. Each delivery 
 | 8.5 | Input and gestures | Raw inputs, BOOT/POWER semantics, configurable source/gesture handling, wake-contact choices, exclusive gesture arbitration, LVGL cancellation, coalescence and overflow recovery | Implemented; native startup and battery wrist wake without workaround confirmed; user-published `d7adbf3` |
 | 8.6 | Initial application | Main/Charging/Pairing classes; preserve migrated startup, brightness, wake, USB and 5 s timeout policies; framework policy-free; no mandatory application tick; application-owned settings and workflow | Implemented; host regression and native startup passed; user accepted and published `4344224` |
 | 8.7 | Final documentation, internal regression and cleanup | Current public references, owner boundaries, integrated host regression, build manifest audit and safe deletion | User-published; host regression passed; obsolete source deletion verified; native cleanup build not separately confirmed |
-| 8.8 | Reference watch application | User describes behavior; implement agreed behavior in application classes using the framework; explain implementation | Planned; behavior requirements not yet specified |
+| 8.8 | Reference watch application | User describes behavior; implement agreed behavior in application classes using the framework; explain implementation | Implemented; corrected overlay host-tested; native acceptance pending |
 
-**Current next step:** Apply the automatic EEZ source-discovery overlay to `4e69cb7974557c6cbfd838ace5477491201858a2` (`eez update`), reconfigure/build/flash and verify the new Main logo. Then agree the Stage 8.8 reference application behavior and implement it in the application directory. Stage 9 follows Stage 8.8. See [EEZ integration](watch_ui/EEZ.md) and [regression and cleanup](watch_ui/Regression.md).
+**Current next step:** Apply corrected Stage 8.8 overlay to `1a679484ca3509cc1e7d3dd20272aef4ea19f33b` or the already overlaid local tree; reconfigure/build/flash, verify [application behavior](watch_ui/ApplicationFlow.md), then publish only by user instruction. Stage 9 follows acceptance.
 
 ## 14. Decisions still open
 
@@ -517,7 +517,7 @@ All following choices were agreed in the WatchUI design discussion. Discussion n
 | 8.5 | Delivered | Model checks 92,380 / 20,000 randomized BOOT holds; default owner 295 checks; custom owner 1,263 checks with 16 maximum combined callbacks/pass; wrist cleanup 12 mocked control-flow scenarios | Native build/startup; user confirmed battery wrist wake after final cleanup, no manual refresh/BOOT; other axes, step counts, power/current and extended gestures not verified | `d7adbf3cecc1c88067eb7e8ba38bf52e7fca3247` |
 | 8.6 | Delivered | Actual owner/core/bridge/timer/screen/default app: 1,071 assertions, 211 waits; same baseline suite 1,068 assertions, 211 waits; replacement app 196 assertions, 17 waits; strict C++17/UBSan and stub CMake registration passed | Native build/startup verified; user confirmed ordinary function including requested wake/sleep checks | `4344224b1d76176d501568650ba50fbcbdb2ebf3` |
 | 8.7 | User-published | 8,207 model assertions; actual default owner 274 / 31 waits, replacement owner 150 / 13 waits; strict C++17/UBSan; build manifest audit | Obsolete source deletion verified; native cleanup build not separately confirmed | `fc186d49424d32ec77d71ddf090280c0aed02afa` |
-| 8.8 | Planned | Not run | Not started | — |
+| 8.8 | Corrected overlay delivered | 144 host assertions, seven application translation units, mocked APIs; CMake manifest check | Initial native compile failed; corrected build pending | — |
 
 ### 2026-12-03 — Requirements and handover established
 
@@ -693,3 +693,11 @@ Update both progress tables and the current next-step line; retain prior entries
 ## 17. Final framework acceptance criteria
 
 The redesign is complete when the user can implement ordinary watch behavior wholly within the application directory, including selecting screens on wake, defining per-screen lifecycle and timers, controlling sleep and wake sources, consuming input and handling buttons/gestures/services. No normal behavior requires editing the framework, generated sources or hardware drivers. All agreed event and timer contracts are documented, owner boundaries hold, no new permanent task or compulsory application tick remains, and existing firmware and shutdown safety are preserved. Record relevant regression evidence and unresolved physical risks; user acceptance and publication remain explicit.
+
+### Stage 8.8 — reference application and compile correction
+
+- Baseline: user-published `1a67948`, four EEZ pages Info, Main, Charging, Pairing. See [application flow and acceptance checklist](watch_ui/ApplicationFlow.md). User approved dark boot, wrist/touch Info, BOOT Main, Info 5 s/Main 10 s, double tap Info→Main, BOOT immediate sleep/return, actual charging hold and charging detours, USB disconnect Info, POWER short ignored, PIN priority, German CET/CEST, gray disconnected/blue connected Bluetooth symbol, actual charging lightning.
+- First source overlay produced compiler errors in UiBindings.cpp and DisplayPolicy.cpp. Correction uses real Bluetooth State and uint32 PIN, exact EEZ obj0, namespace-qualified navigation::ScreenId, includes screens.h and watch_ui.h, runtime LVGL color conversion and default selector. Zero PIN is inactive. PIN is cleared on exit/sleep. Restore published automatic generated C discovery with Bluetooth dependency.
+- Controller uses cached PMU/BOOT snapshots and event hints, no added driver polling or task; Info clock screen-visible timer only. Inactivity restarts on relevant interaction, not arbitrary status updates. Compatibility settings remain functional (Info timeout, brightness, wake flags; Main 10 s). Actual charging, rather than USB presence, governs return to Charging even at full battery; disconnect explicitly wakes Info.
+- Validation: seven application .cpp files compiled under host C++17 with strict warnings (unused parameters permitted), real archived framework headers and mock hardware/LVGL declarations. Linked mock application with UBSan; 137 battery startup/interaction assertions and 7 charging startup assertions passed. CMake script fixture confirmed generated asset discovery, Bluetooth dependency and gateway declaration. Not a real ESP-IDF build or full framework regression. Native recompile, real gesture timing, PIN lifecycle and display behavior pending. No new production test code.
+- Corrected complete source overlay; no generated EEZ changes, hardware changes, commit, push or release.

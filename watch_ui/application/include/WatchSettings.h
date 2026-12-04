@@ -2,12 +2,9 @@
 #include "esp_err.h"
 #include <stdint.h>
 
-// User application settings. Kept in namespace watch_ui for compatibility
-// with existing source; this header is owned by the application, not the
-// framework. Historical value-initializer defaults remain source-compatible.
-// The supplied application explicitly selects its 5000 ms startup default.
 namespace watch_ui {
-    // Owner task only; volatile, no persistence.
+    // Owner task only; volatile settings. inactivity_ms controls Info;
+    // Main always has its separately defined 10 s timeout.
     struct Settings {
         uint32_t inactivity_ms = 5000;
         uint8_t brightness_percent = 40;

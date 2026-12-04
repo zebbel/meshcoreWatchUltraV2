@@ -14,7 +14,7 @@ idf_component_register(
     REQUIRES EventBus LvglPort
     PRIV_REQUIRES
         log freertos esp_timer Scheduler Startup CO5300 CST9217 Buttons AXP2101 BHI260AP
-        meshcore GPSService TimeService PowerService
+        meshcore GPSService TimeService PowerService Bluetooth
 )
 
 # Preserve the generated file and its private currentScreen bookkeeping.

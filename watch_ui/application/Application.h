@@ -6,10 +6,11 @@
 #include "WatchSettings.h"
 
 namespace watch_ui::application {
-    // Supplied application policy, not a required framework interface.
-    // Remove/replace these calls in Application.cpp to implement other policy.
+    // The application keeps the framework hooks in Application.cpp small and
+    // delegates the actual state machine to the policy/controller module.
     namespace policy {
         void init();
+        bool on_event(const UIEvent &event);
         bool on_timer(TimerId id);
     }
 }

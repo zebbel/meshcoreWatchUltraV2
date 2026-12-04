@@ -2,36 +2,42 @@
 #include "Display.h"
 #include "Navigation.h"
 #include "screens.h"
+#include "screens/InfoScreen.h"
 #include "screens/MainScreen.h"
 #include "screens/ChargingScreen.h"
 #include "screens/PairingScreen.h"
 #include "esp_log.h"
 
-// User-owned application. The framework never automatically wakes the display.
 namespace watch_ui::application {
-    namespace {
-        MainScreen main_screen;
-        ChargingScreen charging_screen;
-        PairingScreen pairing_screen;
+namespace {
+    // Static lifetime is required by the screen registry.
+    InfoScreen info_screen;
+    MainScreen main_screen;
+    ChargingScreen charging_screen;
+    PairingScreen pairing_screen;
+}
+
+void init() {
+    // Register all EEZ screens that participate in the application state machine.
+    bool ok = true;
+    ok &= navigation::register_screen(SCREEN_ID_INFO, objects.info, info_screen) == ESP_OK;
+    ok &= navigation::register_screen(SCREEN_ID_MAIN, objects.main, main_screen) == ESP_OK;
+    ok &= navigation::register_screen(SCREEN_ID_CHARGING, objects.charging, charging_screen) == ESP_OK;
+    ok &= navigation::register_screen(SCREEN_ID_PAIRING, objects.pairing, pairing_screen) == ESP_OK;
+    if (!ok) {
+        ESP_LOGE("WatchUI", "Screen registration failed");
     }
-    void init() {
-        if (navigation::register_screen(SCREEN_ID_MAIN, objects.main, main_screen) != ESP_OK ||
-            navigation::register_screen(SCREEN_ID_CHARGING, objects.charging, charging_screen) != ESP_OK ||
-            navigation::register_screen(SCREEN_ID_PAIRING, objects.pairing, pairing_screen) != ESP_OK)
-            ESP_LOGE("WatchUI", "Screen registration failed");
-        policy::init();
-        // Preserve the current startup behavior. Remove this request to boot dark.
-        display::wake();
-    }
-    bool on_event(const UIEvent &event) {
-        // Subscribe to any EventType in init() to receive it here. The default
-        // display policy registers its own optional reconciled-activity and
-        // transition observers; no duplicate subscriptions or extra wake-ups.
-        (void)event;
-        return false;
-    }
-    void on_timer(TimerId id)
-    {
-        if (policy::on_timer(id)) return;
-    }
+
+    // The application controller decides whether startup stays dark, wakes to
+    // charging, or is overridden by an active pairing flow.
+    policy::init();
+}
+
+bool on_event(const UIEvent &event) {
+    return policy::on_event(event);
+}
+
+void on_timer(TimerId id) {
+    (void)policy::on_timer(id);
+}
 }
