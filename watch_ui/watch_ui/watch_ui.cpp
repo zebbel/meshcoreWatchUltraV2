@@ -1,5 +1,5 @@
 #include "watch_ui.h"
-#include "WatchApplication.h"
+#include "Application.h"
 #include "LvglPort.h"
 #include "CO5300.h"
 #include "CST9217.h"
@@ -93,18 +93,53 @@ TickType_t ticks_until(int64_t deadline) {
     return static_cast<TickType_t>(std::min<uint64_t>(ticks, static_cast<uint64_t>(portMAX_DELAY) - 1));
 }
 
-// All state below belongs exclusively to WatchUI.
-Settings desired{}, applied{};
-bool settings_pending = false;
+// All mutable controller state below belongs exclusively to WatchUI.
+// Only the published display value is read from other tasks.
+portMUX_TYPE display_lock = portMUX_INITIALIZER_UNLOCKED;
+display::Status display_status{}, published_display{};
+bool application_initialized = false;
+bool display_pending = false, brightness_pending = false;
+// Mode selection is a mechanism; the application supplies the off-screen mode.
+bool touch_wake_enabled = false, touch_policy_pending = true;
 lv_indev_t *pointer = nullptr;
 bool pointer_pressed = false, suppress_touch = true;
 lv_point_t position{};
 uint32_t pointer_sequence = 0;
-bool awake = false, vbus = false, faulted = false, first_frame = true;
-int64_t activity_at = 0, next_app = never, next_lvgl = never, next_pointer = never;
+bool awake = false, faulted = false, first_frame = true;
+int64_t next_app = never, next_lvgl = never, next_pointer = never;
 Inputs seen{};
 bool shutdown_hold = false, shutdown_was_awake = false, shutdown_was_faulted = false;
 uint32_t shutdown_transaction = 0, recovery_reported = 0;
+
+void publish_display() {
+    ++display_status.revision;
+    portENTER_CRITICAL(&display_lock);
+    published_display = display_status;
+    portEXIT_CRITICAL(&display_lock);
+}
+void set_display_state(display::State state) {
+    if (display_status.state == state) return;
+    display_status.state = state;
+    publish_display();
+    // This temporary hook runs only on the owner, outside all locks. Any
+    // display requests from callbacks are deferred until a safe boundary.
+    if (application_initialized) {
+        const auto snapshot = display_status;
+        application::display_changed(snapshot);
+    }
+}
+void set_requested_awake(bool value) {
+    if (display_status.requested_awake == value) return;
+    display_status.requested_awake = value;
+    publish_display();
+}
+touch::Mode offscreen_touch_mode() {
+    return touch_wake_enabled ? touch::Mode::wake_only : touch::Mode::sleeping;
+}
+bool commands_allowed() {
+    return is_owner_task() && display_status.state != display::State::uninitialized &&
+           !faulted && !shutdown_hold && !power::get_status().ui_suspend_requested;
+}
 
 void read_pointer(lv_indev_t *, lv_indev_data_t *data) {
     data->point = position;
@@ -117,46 +152,49 @@ void reset_pointer() {
     suppress_touch = true;
     if (pointer) lv_indev_reset(pointer, nullptr); // cancel, not a synthetic click
 }
-void process_touch(const touch::Status &s) {
+bool process_touch(const touch::Status &s) {
     if (s.state != touch::State::ready || s.mode != touch::Mode::active) {
         reset_pointer();
-        return;
+        return false;
     }
     if (suppress_touch) {
         if (!s.pressed) suppress_touch = false;
-        return;
+        return false;
     }
     if (s.pressed && (s.x >= panel::width || s.y >= panel::height)) {
         reset_pointer();
-        return;
+        return false;
     }
     if (pointer_pressed && s.pressed && s.press_sequence != pointer_sequence) {
         // A primary-contact replacement may coalesce between Main passes.
         // Cancel the prior gesture rather than generate a false release/click.
         reset_pointer();
-        return;
+        return false;
     }
     const bool changed = pointer_pressed != s.pressed || (s.pressed &&
         (position.x != s.x || position.y != s.y));
-    if (!changed) return;
+    if (!changed) return false;
     position.x = s.x; position.y = s.y;
     pointer_pressed = s.pressed;
     pointer_sequence = s.press_sequence;
-    activity_at = now();
     lv_indev_read(pointer);
     next_pointer = pointer_pressed ? now() + pointer_interval : never;
+    return true;
 }
 void fail(esp_err_t err) {
     if (!faulted) ESP_LOGE(tag, "UI unavailable: %s; continuing headless", esp_err_to_name(err));
+    if (!faulted) display_status.last_error = err;
     faulted = true;
     awake = false;
+    display_pending = brightness_pending = touch_policy_pending = false;
     reset_pointer();
     if (pointer) lv_indev_enable(pointer, false);
     lvgl_port::suspend();
     const auto sleep_err = panel::sleep();
     if (sleep_err != ESP_OK) ESP_LOGW(tag, "Display cleanup: %s", esp_err_to_name(sleep_err));
-    touch::request_mode(desired.touch_wake ? touch::Mode::wake_only : touch::Mode::sleeping);
+    touch::request_mode(offscreen_touch_mode());
     next_app = next_lvgl = next_pointer = never;
+    set_display_state(display::State::fault);
 }
 void app_tick() {
     ui_tick();
@@ -170,18 +208,22 @@ void service_lvgl() {
     next_lvgl = delay == LV_NO_TIMER_READY ? never : now() + static_cast<int64_t>(delay) * 1000;
 }
 void sleep_display() {
+    set_display_state(display::State::sleeping_pending);
     reset_pointer();
     lv_indev_enable(pointer, false);
     lvgl_port::suspend();
     const auto err = panel::sleep();
     awake = false;
     next_app = next_lvgl = next_pointer = never;
-    touch::request_mode(desired.touch_wake ? touch::Mode::wake_only : touch::Mode::sleeping);
+    touch::request_mode(offscreen_touch_mode());
+    touch_policy_pending = false;
     if (err != ESP_OK) { fail(err); return; }
+    set_display_state(display::State::sleeping);
     ESP_LOGI(tag, "Display sleeping");
 }
 void wake_display() {
     if (faulted || awake) return;
+    set_display_state(display::State::waking);
     reset_pointer();
     lv_indev_enable(pointer, false);
     auto err = panel::wake();
@@ -212,30 +254,50 @@ void wake_display() {
     const auto finger = touch::get_status();
     suppress_touch = finger.state != touch::State::ready ||
                      finger.mode != touch::Mode::active || finger.pressed;
-    activity_at = now();
-    next_app = activity_at + app_interval;
-    next_lvgl = activity_at;
+    const auto shown_at = now();
+    next_app = shown_at + app_interval;
+    next_lvgl = shown_at;
+    set_display_state(display::State::awake);
     ESP_LOGI(tag, "Display awake");
 }
-void apply_settings() {
-    if (!settings_pending) return;
-    settings_pending = false;
-    const auto old = applied;
-    applied = desired;
-    if (old.brightness_percent != applied.brightness_percent) {
-        const auto err = panel::set_brightness(applied.brightness_percent);
+void apply_requests() {
+    // Never re-enter a panel transition from an LVGL/application callback.
+    // A Main-side shutdown can be newer than the bridge snapshot.
+    if (!display_pending && !brightness_pending && !touch_policy_pending) return;
+    if (faulted || shutdown_hold || power::get_status().ui_suspend_requested) return;
+    if (brightness_pending) {
+        brightness_pending = false;
+        const auto value = display_status.requested_brightness_percent;
+        const auto err = panel::set_brightness(value);
         if (err != ESP_OK) { fail(err); return; }
+        if (display_status.applied_brightness_percent != value) {
+            display_status.applied_brightness_percent = value;
+            publish_display();
+        }
     }
-    if (old.wrist_wake != applied.wrist_wake)
-        motion::request_enabled(motion::Feature::wrist, applied.wrist_wake);
-    if (!awake && old.touch_wake != applied.touch_wake)
-        touch::request_mode(applied.touch_wake ? touch::Mode::wake_only : touch::Mode::sleeping);
+    if (power::get_status().ui_suspend_requested) return;
+    if (display_pending) {
+        display_pending = false; // callbacks may submit the next target
+        if (display_status.requested_awake && !awake) wake_display();
+        else if (!display_status.requested_awake && awake) sleep_display();
+    }
+    if (!faulted && touch_policy_pending) {
+        touch_policy_pending = false;
+        if (!awake) touch::request_mode(offscreen_touch_mode());
+    }
 }
 void suspend_for_shutdown(uint32_t transaction) {
     shutdown_hold = true;
     shutdown_transaction = transaction;
     shutdown_was_awake = awake;
     shutdown_was_faulted = faulted;
+    // Cancel ordinary pending power requests; the recovery target is the
+    // prior applied state, not an unexecuted application command.
+    display_pending = false;
+    display_status.requested_awake = false;
+    display_status.shutdown_held = true;
+    publish_display();
+    if (!faulted && awake) set_display_state(display::State::sleeping_pending);
     reset_pointer();
     if (pointer) lv_indev_enable(pointer, false);
     lvgl_port::suspend();
@@ -243,13 +305,22 @@ void suspend_for_shutdown(uint32_t transaction) {
     awake = false;
     next_app = next_lvgl = next_pointer = never;
     const auto touch_err = touch::request_mode(touch::Mode::sleeping);
-    if (err != ESP_OK) faulted = true;
+    if (err != ESP_OK) {
+        if (!faulted) display_status.last_error = err;
+        faulted = true;
+        set_display_state(display::State::fault);
+    } else if (!faulted) set_display_state(display::State::sleeping);
     power::report_ui(transaction, true, err != ESP_OK ? err : touch_err);
 }
 void resume_after_shutdown() {
     shutdown_hold = false;
-    if (!faulted && (shutdown_was_awake || vbus)) wake_display();
-    else touch::request_mode(desired.touch_wake ? touch::Mode::wake_only : touch::Mode::sleeping);
+    display_status.shutdown_held = false;
+    display_status.requested_awake = shutdown_was_awake && !faulted;
+    publish_display();
+    // System recovery restores prior applied state. Whether external power
+    // should wake an otherwise sleeping display is the application's policy.
+    if (display_status.requested_awake) wake_display();
+    else touch::request_mode(offscreen_touch_mode());
     const auto err = faulted && !shutdown_was_faulted ? ESP_FAIL : ESP_OK;
     power::report_ui(shutdown_transaction, false, err);
     recovery_reported = shutdown_transaction;
@@ -258,7 +329,6 @@ void task(void *) {
     startup::wait();
     auto b = take_batch();
     seen = b.latest;
-    if (seen.vbus_valid) vbus = seen.vbus;
     const auto err = lvgl_port::init();
     if (err != ESP_OK) { fail(err); }
     else {
@@ -271,9 +341,23 @@ void task(void *) {
             lv_indev_set_mode(pointer, LV_INDEV_MODE_EVENT);
             lv_indev_enable(pointer, false);
             ui_init();
-            application::init();
-            apply_settings();
-            if (!faulted) wake_display();
+            const auto initial = panel::get_status();
+            display_status.requested_brightness_percent = initial.brightness_percent;
+            display_status.applied_brightness_percent = initial.brightness_percent;
+            if (initial.state != panel::State::sleeping) {
+                fail(initial.last_error != ESP_OK ? initial.last_error : ESP_ERR_INVALID_STATE);
+            } else {
+                set_display_state(display::State::sleeping);
+                application_initialized = true;
+                application::init(); // startup visibility is an application decision
+                // Seed the last-valid normal charger indication before the first
+                // frame, just as the old owner retained its initial sample.
+                application::PolicyInput initial_input{};
+                initial_input.charger_valid = seen.vbus_valid;
+                initial_input.charger_connected = seen.vbus;
+                application::update_policy(initial_input);
+                apply_requests();
+            }
         }
     }
     for (;;) {
@@ -282,8 +366,6 @@ void task(void *) {
             b.latest.shutdown.confirmation_sequence != seen.shutdown.confirmation_sequence;
         const bool wrist = b.latest.wrist != seen.wrist;
         const bool touch_press = b.latest.finger.press_sequence != seen.finger.press_sequence;
-        const bool was_vbus = vbus;
-        if (b.latest.vbus_valid) vbus = b.latest.vbus;
         seen = b.latest;
         if (seen.shutdown.ui_suspend_requested) {
             if (!shutdown_hold || shutdown_transaction != seen.shutdown.transaction)
@@ -297,41 +379,45 @@ void task(void *) {
             power::report_ui(recovery_reported, false, ESP_OK);
         }
         if (faulted) { ulTaskNotifyTake(pdTRUE, portMAX_DELAY); continue; }
-        apply_settings();
-        if (faulted) continue;
-        const bool was_awake = awake;
-        if (!awake && (key || vbus || (wrist && applied.wrist_wake) ||
-                       (touch_press && applied.touch_wake))) wake_display();
+        // Bridge only supplies observed changes; it makes no wake/sleep or
+        // inactivity decision. Preserve the pre-existing pointer reconciliation.
+        bool touch_activity = false;
+        if (awake) {
+            if (b.overflow) reset_pointer();
+            else for (unsigned i = 0; i < b.count; ++i)
+                touch_activity = process_touch(b.reports[i]) || touch_activity;
+            touch_activity = process_touch(b.latest.finger) || touch_activity;
+        }
+        application::PolicyInput input{};
+        input.key = key;
+        input.wrist = wrist;
+        input.touch_press = touch_press;
+        input.charger_valid = b.latest.vbus_valid;
+        input.charger_connected = b.latest.vbus;
+        input.touch_activity = touch_activity;
+        input.pointer_held = pointer_pressed;
+        application::update_policy(input);
+        apply_requests();
         if (faulted) continue;
         if (awake) {
-            if (key || (was_vbus && !vbus)) activity_at = now();
-            // Discard reports accumulated before/during a wake transition.
-            if (was_awake) {
-                if (b.overflow) reset_pointer();
-                else for (unsigned i = 0; i < b.count; ++i) process_touch(b.reports[i]);
-                // Recover a release or mode change after a coalesced report.
-                process_touch(b.latest.finger);
-            }
             const auto t = now();
-            if (!vbus && !pointer_pressed && t - activity_at >= static_cast<int64_t>(applied.inactivity_ms) * 1000) {
-                sleep_display();
-            } else {
-                if (pointer_pressed && t >= next_pointer) {
-                    lv_indev_read(pointer);
-                    next_pointer = now() + pointer_interval;
-                }
-                if (t >= next_app) app_tick();
-                apply_settings();
-                if (!faulted) service_lvgl();
+            if (pointer_pressed && t >= next_pointer) {
+                lv_indev_read(pointer);
+                next_pointer = now() + pointer_interval;
             }
+            if (t >= next_app) app_tick();
+            // Deferred commands from generated ticks or LVGL actions are
+            // applied only outside their callbacks, not recursively.
+            if (!faulted) service_lvgl();
+            apply_requests();
         }
         if (faulted) continue;
         int64_t deadline = never;
-        if (awake) {
-            deadline = std::min({next_app, next_lvgl, next_pointer});
-            if (!vbus && !pointer_pressed)
-                deadline = std::min(deadline, activity_at + static_cast<int64_t>(applied.inactivity_ms) * 1000);
-        }
+        if (awake) deadline = std::min({next_app, next_lvgl, next_pointer});
+        const auto application_deadline = application::next_policy_deadline_us();
+        if (application_deadline >= 0) deadline = std::min(deadline, application_deadline);
+        if (display_pending || brightness_pending || touch_policy_pending)
+            deadline = std::min(deadline, now());
         ulTaskNotifyTake(pdTRUE, ticks_until(deadline));
     }
 }
@@ -339,10 +425,21 @@ void task(void *) {
 
 void init() {
     if (owner.load(std::memory_order_acquire)) return;
+    // No owner exists here. If task creation previously failed, a retry of
+    // this Main-only init may reset that pre-owner failure, as before.
+    if (display_status.state == display::State::fault) {
+        const auto revision = display_status.revision;
+        display_status = {};
+        display_status.revision = revision;
+        publish_display();
+    }
     // Default xTaskCreate uses an internal-capable stack (not PSRAM-specific
     // APIs). The task waits for Startup so Main can publish the handle first.
     TaskHandle_t handle = nullptr;
     if (xTaskCreate(task, "WatchUI", stack_bytes, nullptr, priority, &handle) != pdPASS) {
+        display_status.state = display::State::fault;
+        display_status.last_error = ESP_ERR_NO_MEM;
+        publish_display();
         ESP_LOGE(tag, "Task allocation failed; continuing headless");
         return;
     }
@@ -371,12 +468,48 @@ void loop() {
     portEXIT_CRITICAL(&bridge_lock);
     xTaskNotifyGive(handle);
 }
-Settings get_settings() { return desired; }
-esp_err_t set_settings(const Settings &s) {
-    if (xTaskGetCurrentTaskHandle() != owner.load(std::memory_order_acquire)) return ESP_ERR_INVALID_STATE;
-    if (s.brightness_percent > 100 || s.inactivity_ms == 0) return ESP_ERR_INVALID_ARG;
-    desired = s;
-    settings_pending = true;
-    return ESP_OK;
+bool is_owner_task() {
+    const auto handle = owner.load(std::memory_order_acquire);
+    return handle && xTaskGetCurrentTaskHandle() == handle;
+}
+
+namespace display {
+    esp_err_t wake() {
+        if (!commands_allowed()) return ESP_ERR_INVALID_STATE;
+        set_requested_awake(true);
+        display_pending = true;
+        return ESP_OK;
+    }
+    esp_err_t sleep() {
+        if (!commands_allowed()) return ESP_ERR_INVALID_STATE;
+        set_requested_awake(false);
+        display_pending = true;
+        return ESP_OK;
+    }
+    esp_err_t set_brightness(uint8_t percent) {
+        if (!commands_allowed()) return ESP_ERR_INVALID_STATE;
+        if (percent > 100) return ESP_ERR_INVALID_ARG;
+        if (display_status.requested_brightness_percent != percent) {
+            display_status.requested_brightness_percent = percent;
+            publish_display();
+        }
+        brightness_pending = true;
+        return ESP_OK;
+    }
+    Status get_status() {
+        portENTER_CRITICAL(&display_lock);
+        const auto result = published_display;
+        portEXIT_CRITICAL(&display_lock);
+        return result;
+    }
+    bool is_awake() { return get_status().state == State::awake; }
+}
+namespace input {
+    esp_err_t set_touch_wake_enabled(bool enabled) {
+        if (!commands_allowed()) return ESP_ERR_INVALID_STATE;
+        touch_wake_enabled = enabled;
+        touch_policy_pending = true;
+        return ESP_OK;
+    }
 }
 }

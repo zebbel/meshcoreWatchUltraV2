@@ -1,8 +1,8 @@
-> **Current status (3 December 2026):** Stages 1–7 accepted for development; Stage 7 published at `ac206a8` after successful native startup and PMU readback. User declined further physical tests; outstanding checks are deferred, not passed. Stage 8 is next. See [Validation](history/Validation.md) and [current documentation](README.md). The remaining milestone narratives preserve historical implementation scope and test plans, not mandatory new tests.
+> **Current status (3 December 2026):** Stages 1–7 accepted for development; Stage 7 published at `ac206a8` after successful native startup and PMU readback. User declined further physical tests; outstanding checks are deferred, not passed. Stage 8.1 is implemented and host-tested; native acceptance/publication pending. See [WATCH_UI_STAGE8.md](WATCH_UI_STAGE8.md). See [Validation](history/Validation.md) and [current documentation](README.md). The remaining milestone narratives preserve historical implementation scope and test plans, not mandatory new tests.
 
 # Development roadmap
 
-Current: Stage 5 ordinary startups confirmed and user-published at `838a2d3`; 4.7.4 deferred and 4.8 skipped. Stage 6 EEZ preparation baseline `08286ec`; 6.1 CO5300 driver startup and warning cleanup confirmed, user-published at `8381773`; 6.2 native CST9217/CST9220 initialized on target, user-published at `105dd8b`; 6.3 button foundation and 6.4 motion driver published by user; 6.4 native build/startup and motion firmware boot confirmed on 3 December 2026. Stage 6.5 native build/startup confirmed and user-published at `208ec611`; combined 6.6/6.7 target build and visual verification confirmed, user-published `5a81bc4`. Stage 7 native startup and PMU readback accepted on 3 December 2026 and user-published at `ac206a8`; further physical checks deferred by user. Stage 8 is next. User deferred physical GPS checks because reception is unavailable at the PC. See [baseline](MeshCoreProductionBaseline.md) for recorded evidence and remaining physical checks.
+Current: Stage 5 ordinary startups confirmed and user-published at `838a2d3`; 4.7.4 deferred and 4.8 skipped. Stage 6 EEZ preparation baseline `08286ec`; 6.1 CO5300 driver startup and warning cleanup confirmed, user-published at `8381773`; 6.2 native CST9217/CST9220 initialized on target, user-published at `105dd8b`; 6.3 button foundation and 6.4 motion driver published by user; 6.4 native build/startup and motion firmware boot confirmed on 3 December 2026. Stage 6.5 native build/startup confirmed and user-published at `208ec611`; combined 6.6/6.7 target build and visual verification confirmed, user-published `5a81bc4`. Stage 7 native startup and PMU readback accepted on 3 December 2026 and user-published at `ac206a8`; further physical checks deferred by user. Stage 8.1 is implemented and host-tested; native acceptance/publication pending. See [WATCH_UI_STAGE8.md](WATCH_UI_STAGE8.md). User deferred physical GPS checks because reception is unavailable at the PC. See [baseline](https://github.com/zebbel/meshcoreWatchUltraV2/blob/ac206a8d4c77d1401f24616ac5170b930ec51e45/docs/MeshCoreProductionBaseline.md) for recorded evidence and remaining physical checks.
 
 | Stage | Scope and status |
 |---|---|
@@ -19,7 +19,7 @@ Current: Stage 5 ordinary startups confirmed and user-published at `838a2d3`; 4.
 | 5 | GPS application integration — implemented and user-published, physical tests deferred |
 | 6 | Display, touch and LVGL integration — in development |
 | 7 | System power management with display and input |
-| 8 | Watch UI |
+| 8 | Application-controlled WatchUI framework and user application — 8.1 implemented/host-tested; 8.2–8.7 pending |
 
 ## Completed 4.6 work
 
@@ -38,11 +38,11 @@ Agreed scope: status, received-message history, delivery state and sending prede
 | 4.7.5 | Compact event hints and final public contract | Accepted: 10/10; real incoming channel record, matching identity and both BLE states |
 | 4.7 cleanup | Remove sole temporary checker, consolidate docs | User-published at `bce0a6a`; ordinary startup not separately observed |
 
-The single incremental WatchUI consumer has been removed in the published 4.7 tree. No old checker, external harness or new verification build mode is retained. See [MeshCoreApplicationAPI](MeshCoreApplicationAPI.md). Protocol v14's receive-message response frames have no documented outgoing-history direction field; do not encode outgoing private messages as incoming messages from their recipients. No outgoing history extension is included in 4.7. Revisit only when a compatible mechanism or app support is agreed. Existing incoming synchronization is unchanged.
+The single incremental WatchUI consumer has been removed in the published 4.7 tree. No old checker, external harness or new verification build mode is retained. See [MeshCoreApplicationAPI](https://github.com/zebbel/meshcoreWatchUltraV2/blob/ac206a8d4c77d1401f24616ac5170b930ec51e45/docs/MeshCoreApplicationAPI.md). Protocol v14's receive-message response frames have no documented outgoing-history direction field; do not encode outgoing private messages as incoming messages from their recipients. No outgoing history extension is included in 4.7. Revisit only when a compatible mechanism or app support is agreed. Existing incoming synchronization is unchanged.
 
 ## Stage 5 — GPS application integration
 
-Agreed: disabled/periodic/continuous acquisition; phone controls persistent enable/interval; eligible cached positions may be shared; acquisition and sharing are independent; no automatic advertisements. GPSService and TimeService have independent named ownership of the existing MIA-M10Q worker. See [GPSService](GPSService.md).
+Agreed: disabled/periodic/continuous acquisition; phone controls persistent enable/interval; eligible cached positions may be shared; acquisition and sharing are independent; no automatic advertisements. GPSService and TimeService have independent named ownership of the existing MIA-M10Q worker. See [GPSService](https://github.com/zebbel/meshcoreWatchUltraV2/blob/ac206a8d4c77d1401f24616ac5170b930ec51e45/docs/GPSService.md).
 
 | Increment | Scope | Status |
 |---|---|---|
@@ -51,7 +51,7 @@ Agreed: disabled/periodic/continuous acquisition; phone controls persistent enab
 | 5.3 | Smartphone GPS custom variables, authenticated local CLI and compatible persistence | Ordinary startup confirmed; physical controls and persistence unverified |
 | 5.4 | Eligible position selection for existing advertisements and telemetry | Ordinary startup confirmed; user-published at `838a2d3` |
 
-No new permanent task, automatic RF or position broadcast. Practical functional checks only; production WatchUI remains unchanged. Cache validity, sharing and configuration instructions are defined in [GPSService](GPSService.md). Settings v4 reads prior v1–v3 files. Stage 5 accepted for development and published. User deferred physical GPS, acquisition timing, phone settings, persistence and RF position sharing until normal outdoor use. No temporary checker or additional test milestone required.
+No new permanent task, automatic RF or position broadcast. Practical functional checks only; production WatchUI remains unchanged. Cache validity, sharing and configuration instructions are defined in [GPSService](https://github.com/zebbel/meshcoreWatchUltraV2/blob/ac206a8d4c77d1401f24616ac5170b930ec51e45/docs/GPSService.md). Settings v4 reads prior v1–v3 files. Stage 5 accepted for development and published. User deferred physical GPS, acquisition timing, phone settings, persistence and RF position sharing until normal outdoor use. No temporary checker or additional test milestone required.
 
 ## Stage 6 — Display, touch and LVGL integration
 
@@ -60,12 +60,12 @@ User owns EEZ design, exports and application logic. LVGL 9.5.0 exactly for both
 | Increment | Scope | Status |
 |---|---|---|
 | 6.0 | EEZ configuration and generated source | User-published `08286ec` |
-| 6.1 | [CO5300](CO5300.md) driver; ordinary controller sleep, retain ALDO2; official Espressif 2.2.0 | Ordinary startup confirmed; warning cleanup confirmed; user-published `8381773` |
-| 6.2 | [CST9217/CST9220](CST9217.md) native driver; normal scanning for active/wake-only, reset-required sleep if touch wake disabled | Target startup confirmed; user-published `105dd8b`; physical touch/wake not fully verified |
-| 6.3 | [Buttons](Buttons.md): GPIO0 debounce and level wake; PMU POWER edges/long/short; events only | Ordinary target startup confirmed; user-published `b84ae8b`; physical press/wake checks deferred |
-| 6.4 | [BHI260AP](BHI260AP.md): pinned Bosch API/Klio, wrist, steps, activity, stationary/significant motion, orientation and independent one-shot IMU | User-published; native build/startup, firmware boot and default IDs 67/52 enabled; physical motion tests deferred by user |
-| 6.5 | [LVGL 9.5.0 port and display buffers](LvglPort.md) | Native build/startup confirmed; user-published `208ec611` |
-| 6.6 + 6.7 | [WatchUI owner, sleep/wake, scheduling and EEZ integration](WatchUI.md) | Native build/startup and visible EEZ Main screen confirmed; user-published `5a81bc4` |
+| 6.1 | [CO5300](https://github.com/zebbel/meshcoreWatchUltraV2/blob/ac206a8d4c77d1401f24616ac5170b930ec51e45/docs/CO5300.md) driver; ordinary controller sleep, retain ALDO2; official Espressif 2.2.0 | Ordinary startup confirmed; warning cleanup confirmed; user-published `8381773` |
+| 6.2 | [CST9217/CST9220](https://github.com/zebbel/meshcoreWatchUltraV2/blob/ac206a8d4c77d1401f24616ac5170b930ec51e45/docs/CST9217.md) native driver; normal scanning for active/wake-only, reset-required sleep if touch wake disabled | Target startup confirmed; user-published `105dd8b`; physical touch/wake not fully verified |
+| 6.3 | [Buttons](https://github.com/zebbel/meshcoreWatchUltraV2/blob/ac206a8d4c77d1401f24616ac5170b930ec51e45/docs/Buttons.md): GPIO0 debounce and level wake; PMU POWER edges/long/short; events only | Ordinary target startup confirmed; user-published `b84ae8b`; physical press/wake checks deferred |
+| 6.4 | [BHI260AP](https://github.com/zebbel/meshcoreWatchUltraV2/blob/ac206a8d4c77d1401f24616ac5170b930ec51e45/docs/BHI260AP.md): pinned Bosch API/Klio, wrist, steps, activity, stationary/significant motion, orientation and independent one-shot IMU | User-published; native build/startup, firmware boot and default IDs 67/52 enabled; physical motion tests deferred by user |
+| 6.5 | [LVGL 9.5.0 port and display buffers](https://github.com/zebbel/meshcoreWatchUltraV2/blob/ac206a8d4c77d1401f24616ac5170b930ec51e45/docs/LvglPort.md) | Native build/startup confirmed; user-published `208ec611` |
+| 6.6 + 6.7 | [WatchUI owner, sleep/wake, scheduling and EEZ integration](https://github.com/zebbel/meshcoreWatchUltraV2/blob/ac206a8d4c77d1401f24616ac5170b930ec51e45/docs/WatchUI.md) | Native build/startup and visible EEZ Main screen confirmed; user-published `5a81bc4` |
 
 Stage 7 addresses overall power consumption using complete display/touch/motion infrastructure. Stage 8 is the user application. No automatic GitHub publication or release.
 
@@ -93,4 +93,8 @@ On 3 December 2026 the user built/flashed combined 6.6/6.7 (ELF `09565f0e5`), co
 | 7.5 | Existing 80–160 MHz automatic light sleep; on-demand battery/heap/PM lock diagnostics, measurement plan | Infrastructure only; no physical power measurement or optimization claim |
 | 7.6 | Native build/startup, safe physical shutdown, recovery, power-on and current measurements | Native startup passed; physical checks deferred by user |
 
-See [PowerService](PowerService.md). No release authorized.
+See [PowerService](https://github.com/zebbel/meshcoreWatchUltraV2/blob/ac206a8d4c77d1401f24616ac5170b930ec51e45/docs/PowerService.md). No release authorized.
+
+## Stage 8 — WatchUI framework redesign
+
+The user approved the seven-increment redesign and published its [living specification](WATCH_UI_STAGE8.md). Stage 7 display sleep was confirmed working after the correction published at `5d0255e`. Stage 8.1 is implemented against `b8a00b3`: normal startup, inactivity, USB and wake decisions moved into user-owned `watch_ui/application/`; explicit deferred display API and requested/applied status. Existing owner task, touch bridge, 100 ms tick and shutdown safety retained during incremental migration. 23 external host scenarios passed; native ESP-IDF build/startup, target behavior and publication remain pending. Next, after acceptance, resolve the event-delivery decisions for 8.2 before implementation. Consult the living specification for exact gates and progress.

@@ -28,7 +28,7 @@ flowchart LR
         D["Storage / companion protocol"]
     end
     subgraph UI["WatchUI task"]
-        A["WatchApplication / EEZ"]
+        A["User application / EEZ"]
         L["LVGL / display owner"]
     end
     G["GPS worker CPU1"]
@@ -96,23 +96,25 @@ Single authoritative runtime in PSRAM, protected snapshots and bounded 16-entry 
 
 ```mermaid
 flowchart TD
-A["Startup / init LVGL and EEZ"] --> B["Wake blank / draw / show"]
-B --> C["Consume cached reports and requests"]
-C --> D{"Shutdown hold?"}
-D -->|Yes| E["Suspend UI and panel / acknowledge"]
-D -->|No| F{"Awake?"}
-F -->|Yes| G["LVGL service / due app tick"]
-G --> H{"Inactivity elapsed and no VBUS?"}
-H -->|Yes| I["Sleep display / suspend ticks"]
-H -->|No| J["Wait next deadline or notification"]
-I --> K["Wait indefinitely for notification"]
-F -->|No| K
-K --> C
-J --> C
-E --> K
+A[Startup / init LVGL and EEZ] --> B[Application init / request target]
+B --> C[Consume cached reports and requests]
+C --> D{Shutdown hold?}
+D -->|Yes| E[Force suspend / acknowledge]
+D -->|No| F[Reconcile touch if awake]
+F --> G[Application policy decides target and deadline]
+G --> H[Apply deferred display commands]
+H --> I{Awake?}
+I -->|Yes| J[LVGL service / due EEZ and application tick]
+I -->|No| K[No LVGL or periodic tick]
+J --> L[Apply callback requests / compute earliest deadline]
+K --> L
+L --> M[Wait for deadline or notification]
+M --> C
+E --> N[Wait for recovery notification]
+N --> C
 ```
 
-Owner-only EEZ/LVGL/panel. Awake user/application tick approximately 100 ms; held pointer 33 ms; LVGL deadline and inactivity timeout determine wait. Sleeps indefinitely when inactive, except meaningful wake or shutdown changes. Touch FIFO 16 reports, overflow cancels/resynchronizes gesture. Long POWER confirmation hint wakes display but does not choose screen. [WatchUI](watch_ui/WatchUI.md).
+Owner-only EEZ/LVGL/panel, with user-owned application code under `watch_ui/application/`. Stage 8.1 supplies explicit display requests and status; normal startup/wake/sleep/USB/inactivity decisions are in the application policy. The existing 100 ms awake tick, 33 ms held-pointer reads and LVGL deadline are retained temporarily; the application supplies its own inactivity deadline. No periodic tick while asleep. Touch FIFO 16 reports, overflow cancels/resynchronizes gesture. The default application handles BOOT/POWER/wrist/touch/charger wake and POWER confirmation hint without choosing new screens. System shutdown still overrides normal policy. The full event subscriptions, timer pool and screen lifecycle arrive in later increments. [WatchUI](watch_ui/WatchUI.md), [Stage 8 specification](WATCH_UI_STAGE8.md).
 
 ## GPS and Bluetooth workers
 

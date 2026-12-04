@@ -1,42 +1,112 @@
-# WatchUI — owner, settings and application lifecycle
+# WatchUI — owner, explicit display controller and application boundary
 
-[Documentation home](../README.md) · [Header](../../watch_ui/watch_ui/include/watch_ui.h) · [Source](../../watch_ui/watch_ui/watch_ui.cpp) · [Application guide](ApplicationDevelopment.md)
+[Documentation home](../README.md) · [Display API](../../watch_ui/watch_ui/include/Display.h) · [Framework header](../../watch_ui/watch_ui/include/watch_ui.h) · [Owner source](../../watch_ui/watch_ui/watch_ui.cpp) · [Application guide](ApplicationDevelopment.md) · [Stage 8 living specification](../WATCH_UI_STAGE8.md)
 
-One unpinned task, priority 4, 16 KiB internal stack. Exclusive LVGL, EEZ and panel owner after Startup. Main retains other hardware operations and forwards changed cached values; no extra hardware polling or EventBus registration. 16-report touch FIFO, overflow cancels/resynchronizes gesture. Existing EEZ object tree is retained during sleep.
+**Stage 8.1 implementation:** one unpinned task, priority 4, 16 KiB internal stack. Exclusive LVGL, EEZ and panel owner after Startup. Main retains other hardware operations and forwards changed cached values; no extra hardware polling or EventBus registration. The 16-report touch FIFO, overflow cancellation/reconciliation and wake-contact suppression are retained. The existing EEZ object tree is retained during sleep.
+
+Normal display policy belongs to [the application](../../watch_ui/application/), not to the framework. Stage 8.1 moves the previous behavior into `Application.cpp` and `DisplayPolicy.cpp`; the temporary input/deadline bridge will be replaced by the agreed event system and timer pool in 8.2/8.3. Screen classes and lifecycle navigation are not yet implemented.
 
 ```mermaid
 flowchart TD
-A["Startup"] --> B["Init LVGL and pointer / ui_init / application init"]
-B --> W["Blank wake"]
-W --> R["Resume / tick / redraw"]
-R --> S["Show"]
-S --> T["Awake LVGL and application ticks"]
-T -->|Inactivity without VBUS| D["Suspend / sleep"]
-D -->|Touch / buttons / wrist / VBUS| W
-T -->|Shutdown transaction| Q["Quiesce and acknowledge"]
-Q -->|Recovery| W
+A[Startup] --> B[Init LVGL and pointer / ui_init]
+B --> C[Application init and policy]
+C --> Q{Requested display target}
+Q -->|Wake| W[Blank wake / resume / tick / full redraw / show]
+Q -->|Stay asleep| S[Keep panel asleep]
+W --> E[Process input snapshots and application policy]
+S --> E
+E --> P{Application power request}
+P -->|Sleep| D[Suspend / sleep]
+P -->|Wake| W
+P -->|None| T[Service due LVGL / tick if awake]
+D --> J[Wait for notification or application deadline]
+T --> J
+J --> E
+E -->|System shutdown transaction| H[Force quiescence / acknowledge]
+H -->|Recovery| R[Restore prior applied state]
+R --> E
 ```
 
-Default 10 s timeout, 40% brightness, touch/wrist wake true. POWER short and BOOT reset activity; 2 s POWER wakes for confirmation; wrist wakes asleep only. Touch wake is consumed until active release. A valid normal charger indication (`BatteryState::charger_connected`, VBUS good AND NOT VINDPM) keeps the display awake even fully charged; loss of that indication restarts timeout. Retain the last valid indication on invalid sample. The separate conservative `external_power_possible` flag is for System and shutdown safety, not display wake. Awake app tick roughly every 100 ms; held input processed 33 ms; LVGL schedules its own deadlines. No periodic UI tick asleep and no wake on network activity. Startup 250 ms blank animation window accommodates existing 200 ms fade, followed by full successful redraw. Future longer animations may require review. Fault stays headless; no automatic retry.
+## Display controller API
 
-## Public API
+Namespace `watch_ui::display`, declared in `Display.h` (also included by `watch_ui.h`). The controller handles blank wake, safe complete-frame rendering, panel show, LVGL suspend and panel sleep. It does not choose startup visibility, inactivity, USB behavior, wake sources or screens.
+
+| Signature | Contract |
+|---|---|
+| `esp_err_t wake()` | Owner only, after UI initialization. Request visible display. |
+| `esp_err_t sleep()` | Owner only, after UI initialization. Request display sleep. |
+| `esp_err_t set_brightness(uint8_t percent)` | Owner only; 0–100 percent, retained even while asleep. |
+| `Status get_status()` | Task-safe cached copy, no hardware I/O; usable before startup. |
+| `bool is_awake()` | Task-safe, true only in applied `State::awake` after successful show. |
+
+Calls are not ISR-safe. Power/brightness commands return `ESP_OK` for acceptance, not completion. They update requested status and are applied outside the submitting application/EEZ/LVGL callback, at a safe owner boundary. Multiple requests before that boundary are latest-wins; an already executing transition completes safely before its next requested target is applied. Idempotent requests do not cause repeated physical transitions. Wrong task, uninitialized controller, fault or pending/active system shutdown return `ESP_ERR_INVALID_STATE`; brightness above 100 returns `ESP_ERR_INVALID_ARG` when admission is otherwise allowed. No direct panel or LVGL calls from these public request functions.
+
+### State and status
+
+| `State` | Meaning |
+|---|---|
+| `uninitialized` | Before owner initialization; no display commands accepted. |
+| `sleeping` | Successful applied sleep or initially sleeping panel. |
+| `waking` | Blank wake/render sequence in progress; not yet visible. |
+| `awake` | Complete-frame show succeeded. |
+| `sleeping_pending` | Owner is executing suspend/sleep. |
+| `fault` | Initialization/transition/render error latched; physical state may be uncertain. Headless network continues. |
+
+| `Status` field | Meaning |
+|---|---|
+| `state` | Applied transition state; not a physical optical measurement. |
+| `requested_awake` | Latest ordinary requested target; forced system suspension overrides it. |
+| `shutdown_held` | System shutdown suspension owns the display. |
+| `requested_brightness_percent` | Latest accepted brightness request, 0–100. |
+| `applied_brightness_percent` | Driver's successfully retained brightness setting, even while asleep/blank; not optical output. Both values are initialized from the panel on owner startup. |
+| `last_error` | Latched display/initialization error, `ESP_OK` when none; not the last rejected API argument. Task allocation failure is reported as `ESP_ERR_NO_MEM`. |
+| `revision` | Changes on published request/status changes, boot-local uint32_t. Compare equality rather than relying on an unbounded counter. |
+
+State diagram (ordinary requests are executed only after callback return):
+
+```mermaid
+stateDiagram-v2
+    [*] --> uninitialized
+    uninitialized --> sleeping: owner and sleeping panel ready
+    sleeping --> waking: accepted wake applied
+    waking --> awake: full redraw and show succeed
+    awake --> sleeping_pending: sleep applied or shutdown
+    sleeping_pending --> sleeping: suspend and panel sleep succeed
+    uninitialized --> fault: init failure
+    waking --> fault: wake/render/show failure
+    awake --> fault: service/brightness failure
+    sleeping_pending --> fault: sleep failure
+```
+
+Fault handling remains headless, no automatic panel retry. If application initialization was never reached, no off-screen touch scanning policy has been supplied and the fault cleanup requests touch sleep; other components continue. An explicit retry of Main-only task creation is possible only before an owner exists, as in the original implementation.
+
+## Other public interfaces
 
 Namespace `watch_ui`:
 
-| Signature | Contract / calling context |
-| --- | --- |
+| Signature | Contract |
+|---|---|
 | `void init()` | Main only; create owner, which waits for Startup. |
 | `void loop()` | Main only; compare snapshots and notify UI; never render. |
-| `Settings get_settings()` | WatchUI owner only; current desired volatile settings. |
-| `esp_err_t set_settings(const Settings &settings)` | WatchUI owner only; validate and apply after callback returns. Wrong task returns ESP_ERR_INVALID_STATE, invalid brightness or zero inactivity ESP_ERR_INVALID_ARG. Hardware commands may be asynchronous. |
+| `bool is_owner_task()` | Task context; true only on the existing WatchUI task. |
+| `esp_err_t input::set_touch_wake_enabled(bool enabled)` | Transitional owner-only deferred mechanism: while display sleeps choose CST9217 `wake_only` or `sleeping`. Awake display still has normal LVGL touch. No automatic display wake. Same admission restriction as display commands; actual driver mode via `cst9217::get_status()`. Full independent source API is Stage 8.5. |
+| `Settings get_settings()` | Owner-only compatibility adapter in user application, desired volatile settings. |
+| `esp_err_t set_settings(const Settings &settings)` | Owner-only compatibility adapter; `ESP_ERR_INVALID_STATE` from another task, `ESP_ERR_INVALID_ARG` for zero inactivity or brightness >100. Deferred app-level application of settings. No NVS changes. |
 
-### Settings
+The compatibility `Settings` type retains its original fields: `inactivity_ms` (>0, ms), `brightness_percent` (0–100), `touch_wake`, `wrist_wake`. The initial defaults (10000, 40, true, true) are chosen in [DisplayPolicy.cpp](../../watch_ui/application/DisplayPolicy.cpp), not used by the controller. Direct display commands are independent of this legacy adapter; prefer the explicit display API when writing new policy. The final user-owned settings interface is a later increment.
 
-| Field(s) | Meaning |
-| --- | --- |
-| `inactivity_ms` | uint32_t default 10000; >0 ms. |
-| `brightness_percent` | uint8_t default 40; 0..100. |
-| `touch_wake` | bool true; disabled uses touch sleeping during screen sleep. |
-| `wrist_wake` | bool true; affects only wrist feature, not steps or others. |
+## Initial application policy and transitional scheduling
 
-No storage schema or actual screen selection in owner. User hooks (`watch_ui::application::init()` and `tick()` in [WatchApplication.h](../../watch_ui/watch_ui/include/WatchApplication.h)) are owner-only; init once after generated objects exist, tick immediately on wake and every 100 ms while awake. Generated `ui_init()` and `ui_tick()` are called by infrastructure; don't duplicate them. Shutdown hold suspends ticks, sleeps panel and touch, reports transaction; recovery restores prior state as possible. [PowerService](../services/PowerService.md), [LVGL port](LvglPort.md), [legacy design](../WatchUI.md).
+The default application explicitly requests startup wake, 40% brightness, and sleeps after 10 s of eligible inactivity on battery. POWER short, BOOT press and the POWER confirmation hint wake or reset activity; wrist wakes asleep only. Touch wake is consumed until active release. Valid normal `BatteryState::charger_connected` (VBUS good AND NOT VINDPM) holds the display awake even when fully charged; disconnection starts a new timeout. Invalid PMU sample retains last valid indication. The separate conservative `external_power_possible` is only for System/shutdown safety. A held LVGL pointer protects against inactivity. No message wake. All these decisions can be changed in the user application.
+
+The existing 100 ms EEZ/application tick while awake, 33 ms held-pointer reads and LVGL deadlines are preserved for 8.1. No tick or LVGL service while asleep. The app supplies its own absolute monotonic inactivity deadline through the temporary bridge; the owner waits for the earliest application/LVGL/pointer deadline or a notification. No new task, queue or periodic polling. The first requested wake retains the 250 ms blank animation window for EEZ's existing 200 ms fade, followed by full successful redraw. Future navigation animation handling belongs to Stage 8.4.
+
+### Transitional application hooks
+
+[Application.h](../../watch_ui/application/Application.h) and [WatchApplication.h](../../watch_ui/watch_ui/include/WatchApplication.h) declare owner-only hooks. `application::init()` runs once after EEZ objects and the initially sleeping panel are ready. `application::tick()` runs on blank wake and every 100 ms while awake (temporary). `application::update_policy(const PolicyInput&)` receives the observed input changes from the existing snapshot bridge, including while asleep, on notification/deadline passes. `application::next_policy_deadline_us()` returns an absolute monotonic deadline or `-1` for none. `application::display_changed(const display::Status&)` receives a value snapshot on applied state transitions after application initialization; it is not the final subscription-based event API and may also run during forced suspension. Keep callbacks bounded; commands submitted from them are deferred. No callback when initialization fails before application startup.
+
+`PolicyInput` fields: `key` (aggregated BOOT press / POWER short / confirmation hint), `wrist`, `touch_press` (observed sequence change), `charger_valid`, `charger_connected`, `touch_activity` (accepted LVGL pointer change), `pointer_held` (accepted contact, not a suppressed wake contact). Snapshot changes can coalesce. This is intentionally not the full raw event/gesture interface; see Stage 8.2/8.5 requirements.
+
+## System shutdown exception
+
+PowerService remains the authority for a confirmed system shutdown. The framework cancels unexecuted ordinary power requests, forces LVGL/panel/touch suspension, acknowledges the exact transaction and rejects ordinary display commands while pending/held. Ticks and input delivery are suspended. Recovery restores the prior applied awake/asleep state when possible and reports the result; ordinary USB/wake policy belongs to the application after recovery. No safety interlock, PMU, MeshCore or service changes. [PowerService](../services/PowerService.md), [LVGL port](LvglPort.md), [living specification](../WATCH_UI_STAGE8.md).

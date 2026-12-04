@@ -2,7 +2,7 @@
 
 [WatchUI](WatchUI.md) · [EEZ](EEZ.md) · [MeshCore API](../meshcore/ApplicationAPI.md) · [Services](../services/README.md)
 
-The infrastructure is ready for user-owned EEZ screens and application logic. Work in `watch_ui/watch_ui/WatchApplication.cpp` and user-owned code, not in generated screens or low-level owner loops. Use C++ bounded callbacks. All examples below are snippets for the existing UI owner, not a new task/entry point. Include the appropriate public header; check component dependencies when adding includes (e.g. direct pairing status from `Bluetooth.h` requires the Bluetooth component dependency if not already available). Avoid holding borrowed LVGL object pointers in other tasks.
+Stage 8.1 separates user-owned code into [`watch_ui/application/`](../../watch_ui/application/). The full framework redesign is in progress; see the [living specification](../WATCH_UI_STAGE8.md). Work in `Application.cpp` and `DisplayPolicy.cpp`, not the old `WatchApplication.cpp`, generated screens or low-level owner loops. Individual screen classes, complete event subscriptions and the 32-slot timer API are later increments. Use C++ bounded callbacks. All examples below are snippets for the existing UI owner, not a new task/entry point. Include the appropriate public header; check component dependencies when adding includes (e.g. direct pairing status from `Bluetooth.h` requires the Bluetooth component dependency if not already available). Avoid holding borrowed LVGL object pointers in other tasks.
 
 ## Which API to use
 
@@ -13,24 +13,38 @@ The infrastructure is ready for user-owned EEZ screens and application logic. Wo
 | Steps | `hardware::bhi260ap::get_status`, explicit refresh | Assuming count persists across reset |
 | Position | `services::gps_service::get_status`, `request_position`, temporary override | Starting competing UART owner |
 | Pairing screen | `hardware::bluetooth::get_status().active_pairing_pin` when a current passkey exists | Logging the passkey or treating an old PIN as current |
-| Brightness and timeout | `watch_ui::get_settings/set_settings` | Direct CO5300 power/gate |
-| Touch | LVGL input events | Competing CST9217 mode control |
+| Display power / brightness | `watch_ui::display::wake/sleep/set_brightness/get_status` | Direct CO5300 power/gate |
+| Normal timeout and wake policy | `application/DisplayPolicy.cpp`; old `watch_ui::get_settings/set_settings` compatibility adapter | Hardcoded framework policy |
+| Touch | LVGL input events; transitional `input::set_touch_wake_enabled` for off-screen scan mode | Competing CST9217 mode control |
 | Contacts, node state | `meshcore::get_application_status`, revision getters | Reading internal runtime pointers |
 | Messaging | `send_private_message` / `send_channel_message` + result ledger | Direct radio or BLE packet send |
 | Shutdown | `power_service::get_status/request_shutdown` | PMU direct power_off |
 
-## Existing hooks
+## Where to write your code now
+
+| File | Ownership and purpose |
+|---|---|
+| `application/Application.cpp` | Your startup and content hooks. Explicitly decides whether to wake at startup. |
+| `application/DisplayPolicy.cpp` | Your ordinary wake, sleep, timeout, brightness and source policy. Initial behavior migrated from Stage 7. |
+| `application/Application.h` | Temporary shared owner-side hooks/input/deadline contract. |
+| `application/sources.cmake` | Explicit user application source list, included by existing WatchUI component. |
+| `watch_ui/watch_ui/include/Display.h` | Framework display commands and cached status; no normal display policy. |
+
+The old `WatchApplication.cpp` is an uncompiled compatibility path; its empty hooks have moved. `WatchApplication.h` remains a compatibility declaration. The application is still part of the existing WatchUI component; do not create a second UI task or independent ESP-IDF component with circular dependencies.
+
+Example `Application.cpp` hook (adapt the existing functions, do not add duplicate definitions):
 
 ```cpp
-#include "WatchApplication.h"
+#include "Application.h"
+#include "Display.h"
 #include "AXP2101.h"
 #include "TimeService.h"
 #include "MeshCoreApp.h"
-#include "PowerService.h"
 
 namespace watch_ui::application {
     void init() {
-        // EEZ objects already exist. Initialize user view state.
+        policy::init();           // apply user-owned defaults
+        display::wake();         // explicitly choose startup visibility
     }
     void tick() {
         const auto battery = hardware::axp2101::get_battery_state();
@@ -45,7 +59,9 @@ namespace watch_ui::application {
 }
 ```
 
-The scaffold shows the pattern; application label names and screen choices are intentionally not invented. Cache previous values, update widgets only on meaningful changes, and keep memory bounded. Tick stops while display sleeps; refresh from current snapshots on wake, not only events. No standalone background animation/task.
+`display::wake()` and `sleep()` are deferred, owner-only commands. For example, an EEZ action can request sleep by calling `watch_ui::display::sleep()`; the controller safely suspends rendering after the callback returns. `get_status()` distinguishes requested target from actual applied state. The supplied `DisplayPolicy.cpp` still implements USB stay-awake and other original defaults: change that application policy if you want to sleep while charging, ignore keys or change the inactivity behavior. The controller does not override your normal policy. `input::set_touch_wake_enabled()` changes off-screen scan mode only, not the decision to illuminate the display. Motion wrist detection can be configured through the existing motion API without affecting steps.
+
+To boot dark, remove the explicit startup wake request and adjust application wake policy (e.g. the initial USB rule). To select a different existing EEZ screen, use generated `loadScreen()` on the owner; unified screen lifecycle tracking arrives in 8.4. The temporary `PolicyInput` and application deadline hooks are documented in [WatchUI](WatchUI.md); replace them with event/timer interfaces as later increments land. Cache previous values, update widgets only on meaningful changes, and keep memory bounded. The transitional tick still stops asleep; refresh from current snapshots on wake. No standalone background animation/task.
 
 ## Send a message
 
@@ -101,4 +117,4 @@ Retain `last_confirmation` across UI sleeps. Check current status during ordinar
 
 ## General rules
 
-UI owns screen policy, formatting, predefined messages, confirmation and recipient choice. MeshCore owns RF, storage and companion behavior. Service and hardware getters expose current validity, not synthetic values. Avoid long synchronous work, calls to lower-level owner-only APIs, event subscription changes from UI, or new polling tasks. Protect user-generated export and persisted identity/data. Extended physical testing was deferred; investigate observed problems during normal use.
+The user application owns screen/display policy, formatting, predefined messages, confirmation and recipient choice. MeshCore owns RF, storage and companion behavior. Service and hardware getters expose current validity, not synthetic values. Avoid long synchronous work, calls to lower-level owner-only APIs, event subscription changes from UI, or new polling tasks. Protect user-generated export and persisted identity/data. Extended physical testing was deferred; investigate observed problems during normal use.

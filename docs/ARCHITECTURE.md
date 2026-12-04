@@ -18,7 +18,7 @@ C --> ST["Startup / Scheduler / EventBus"]
 H --> B["Board / buses / drivers"]
 M --> E["Native engine / storage / companion"]
 S --> G["GPSService / TimeService / PowerService"]
-W --> U["LvglPort / EEZ / WatchApplication"]
+W --> U["LvglPort / EEZ / user application"]
 ```
 
 | Layer | Responsibility | Reference |
@@ -27,7 +27,7 @@ W --> U["LvglPort / EEZ / WatchApplication"]
 | Hardware | Buses, device state, interrupts, resource ownership and driver cleanup | [Hardware](hardware/README.md) |
 | MeshCore | Native owner task, RF, dataset, companion protocol, inbox and commands | [MeshCore](meshcore/README.md) |
 | Services | Main-owned time, position and power policy; bounded callback bridge to MeshCore | [Services](services/README.md) |
-| WatchUI | Owner task, user EEZ screens, LVGL port and cached input bridge | [WatchUI](watch_ui/WatchUI.md) |
+| WatchUI | Owner task, explicit display controller, user EEZ screens and application, LVGL port and cached input bridge | [WatchUI](watch_ui/WatchUI.md) |
 
 Normal dependencies point downward. Services supplies callback interfaces to MeshCore before Startup; callbacks do not synchronously call back into the owner. WatchUI sends status acknowledgments to PowerService through its public API. Hardware tasks and ISRs use Core wake mechanisms but never execute UI logic.
 
@@ -46,7 +46,7 @@ H --> I["core loop releases persistent barrier"]
 E -.-> M["MeshCore worker waits"]
 G -.-> W["WatchUI worker waits"]
 M --> J["Identity recovery / SD load / RF and BLE"]
-W --> K["LVGL / EEZ init / first frame"]
+W --> K["LVGL / EEZ init / application-requested first frame"]
 I --> J
 I --> K
 I --> L["Event dispatch and Scheduler wait"]
@@ -91,7 +91,7 @@ sequenceDiagram
 
 ## Power modes
 
-Display sleep, ESP32 automatic light sleep and PMU power-off are independent. Screen inactivity stops LVGL/app ticks and sleeps the CO5300 while MeshCore remains available. Touch wake-only continues normal scanning; step sensing may retain ALDO4. Normal charger detection keeps the screen awake. The separate conservative external-power-possible indication protects automatic light sleep and shutdown even when the display may sleep. CPU DFS remains 80–160 MHz; actual residency depends on locks and runnable work.
+Display sleep, ESP32 automatic light sleep and PMU power-off are independent. The user application now owns normal inactivity and display wake/sleep decisions (Stage 8.1). A requested display sleep stops LVGL/app ticks and sleeps the CO5300 while MeshCore remains available. Touch wake-only continues normal scanning; step sensing may retain ALDO4. The initial application uses normal charger detection to keep the screen awake; the framework does not impose that policy. The separate conservative external-power-possible indication protects automatic light sleep and shutdown even when the display may sleep. CPU DFS remains 80–160 MHz; actual residency depends on locks and runnable work.
 
 Graceful shutdown is battery-only, confirmed by a user action, and coordinated by Main. MeshCore drains accepted work and saves dirty state, then releases RF/BLE; the coordinator suspends GPS, UI, touch and motion, checks rails/power and requests PMU off. A failure initiates recovery rather than forced sleep/reboot. Independent 10 s POWER cutoff does not require firmware cooperation and can lose unsaved state. See [PowerService](services/PowerService.md).
 
@@ -101,4 +101,4 @@ Identity and device preferences live in NVS, authoritative node dataset on SD, m
 
 ## Source of truth
 
-[Architecture before documentation rewrite](history/Architecture-stage7.md) retains the development-era details. Current reference describes the published Stage 7 source; earlier forward-looking statements in legacy documents may have been superseded. No runtime change accompanies this rewrite.
+[Architecture before documentation rewrite](history/Architecture-stage7.md) retains the development-era details. Current reference includes the Stage 8.1 implementation against the published `b8a00b3` baseline. The [living specification](WATCH_UI_STAGE8.md) records the current acceptance/publication status and later planned interfaces. Earlier forward-looking statements in legacy documents may have been superseded.

@@ -5,10 +5,10 @@
 **Approved starting baseline:** `5d0255e00a7b9d6c8757d06f72d6718f527d2539` (`fixed display sleep`)  
 **Repository location for this document:** `docs/WATCH_UI_STAGE8.md`  
 **Last updated:** 2026-12-03  
-**Status:** Requirements approved; implementation not started  
+**Status:** 8.1 framework foundation implemented and host-tested; target acceptance / publication pending  
 **Release / GitHub publication:** Not authorized
 
-This file is the persistent development handover for the WatchUI redesign. It records the agreed architecture, functional requirements, decisions, open engineering questions, implementation order and acceptance evidence. It must remain current after each successful development increment. It is not a claim that the proposed APIs already exist.
+This file is the persistent development handover for the WatchUI redesign. It records the agreed architecture, functional requirements, decisions, open engineering questions, implementation order and acceptance evidence. It must remain current after each successful development increment. Sections describing the approved final architecture remain requirements unless the increment log and current reference explicitly record implementation.
 
 ## 1. Instructions for resuming development in a new chat
 
@@ -370,7 +370,7 @@ These are planned development increments, not completed features. Each delivery 
 
 | Step | Scope | Increment acceptance evidence to record | Status |
 |---|---|---|---|
-| 8.1 | Framework foundation | Existing task/Startup ownership; explicit display control/status; separate user application; safe blank-wake/full-frame/show/sleep; shutdown transaction regression; preserve behavior during transition | Not started |
+| 8.1 | Framework foundation | Existing task/Startup ownership; explicit display control/status; separate user application; safe blank-wake/full-frame/show/sleep; shutdown transaction regression; preserve behavior during transition | Implemented; host checks passed; target acceptance pending |
 | 8.2 | Event system | Global-first dispatch, subscriptions, sleeping global handler, bounded delivery, status coalescing, overflow/reconciliation, producer nonblocking, all callbacks on owner | Not started |
 | 8.3 | Application timers | Exactly 32 shared slots, ownership, one-shot/repeat, eligibility modes, stop/restart/query, no catch-up, callback mutation, no new periodic wake or task | Not started |
 | 8.4 | Screen management | Static registration, once-only init, enter/exit/wake/sleep ordering, selected versus visible, selection while asleep, both EEZ/C++ navigation, no duplicates or stale generated screen index | Not started |
@@ -378,7 +378,7 @@ These are planned development increments, not completed features. Each delivery 
 | 8.6 | Initial application | Main/Charging/Pairing classes; migrate startup, brightness, wake, USB and 10 s timeout policies; framework policy-free; remove mandatory application tick; document application workflow | Not started |
 | 8.7 | Documentation and integrated regression | Complete public API/type/event/timer/lifecycle reference, updated architecture/task diagrams and development guide; relevant integrated checks and actual acceptance evidence | Not started |
 
-**Current next step:** 8.1 — Framework foundation. First verify latest published checkout and resolve any open engineering decisions necessary for this increment. No code change has been authorized by this document alone.
+**Current next step:** User builds and accepts/publishes the 8.1 source overlay. Then read the actual latest published commit and discuss/resolve the 8.2 event queue/capture/subscription decisions before implementation. Do not mark the next increment accepted or published without evidence.
 
 ## 14. Decisions still open
 
@@ -386,8 +386,8 @@ The approved architecture is not permission to invent important details. The fol
 
 | Open item | Resolve before | Required outcome |
 |---|---|---|
-| Public API signatures, owner validation, command acceptance/completion semantics, transition requests during callbacks | 8.1 / relevant API | Clear owner-task contract and error/status reporting without reentrancy hazards |
-| Staged migration and application CMake dependency layout, old hook compatibility, any file moves/deletions | 8.1 | Buildable increments; no user/generated-source loss or duplicate compilation |
+| Public API signatures, owner validation, command acceptance/completion semantics, transition requests during callbacks | 8.1 / relevant API | 8.1 resolved for display API; see `Display.h` and increment log. Later event/timer/navigation interfaces still open. |
+| Staged migration and application CMake dependency layout, old hook compatibility, any file moves/deletions | 8.1 | 8.1 uses same component, application-owned `sources.cmake`, retained compatibility path and headers; no deletions. Native build pending. |
 | Event queue capacities, per-pass budgets and payload sizes | 8.2 | Bounded memory and latency, no producer blocking; present RAM/power implications |
 | Event capture sources, subscription union, observed-transition ordering and recovery semantics | 8.2 / 8.5 | Honest event availability, protected internal input/safety processing, no unnecessary task wake |
 | Timer ID/owner representation, duplicate/start/restart semantics, capacity errors, eligibility defaults | 8.3 | Precise 32-slot contract, safe callback mutation |
@@ -417,11 +417,11 @@ All following choices were agreed in the WatchUI design discussion. Discussion n
 
 ## 16. Progress log — update after each successful increment
 
-**Progress: 0 / 7 implementation increments completed.**
+**Progress: 1 / 7 implementation increments delivered and host-tested; 0 / 7 target-accepted.**
 
 | Step | Implementation | Host regression | Target acceptance | Published commit |
 |---|---|---|---|---|
-| 8.1 | Not started | Not run | Not started | — |
+| 8.1 | Delivered | 23 scenarios passed (183,436 assertions); CMake source registration passed | Pending native build / user acceptance | Not published |
 | 8.2 | Not started | Not run | Not started | — |
 | 8.3 | Not started | Not run | Not started | — |
 | 8.4 | Not started | Not run | Not started | — |
@@ -437,6 +437,21 @@ All following choices were agreed in the WatchUI design discussion. Discussion n
 - Created this Markdown requirements/progress document for user upload to GitHub before implementation begins.
 - No Stage 8 firmware changes, tests, release, commit, push or publication performed.
 - Next: 8.1 after the user publishes the document and explicitly starts implementation; verify actual current baseline at that time.
+
+### 2026-12-03 — Stage 8.1 framework foundation delivered
+
+- **Actual starting checkout:** `main`, `b8a00b364e71162e57c61457991f152a7371203b` (`added watch ui WATCH_UI_STAGE8.md`). The published handover blob matches the user-uploaded file. The original owner/source/hooks and affected documentation were verified against the GitHub blob IDs. User previously confirmed the Stage 7 display-sleep fix works and published `5d0255e`.
+- **Scope:** Only 8.1 implemented. Retain the existing unpinned WatchUI task, priority 4, 16 KiB stack, Startup barrier, 16-entry touch-report bridge, notification/deadline wait, LVGL/EEZ generated sources and safe panel sequence. No new task, queue, storage schema, dependency, generated source, hardware driver, PowerService or SDK configuration change. No release/version change.
+- **Implemented display API:** `watch_ui::display::wake()`, `sleep()`, `set_brightness(uint8_t)`, `get_status()`, `is_awake()` in `watch_ui/watch_ui/include/Display.h`. State enum: `uninitialized`, `sleeping`, `waking`, `awake`, `sleeping_pending`, `fault`. Status includes latest requested awake/brightness, applied state/driver-retained brightness, shutdown hold, latched error and revision. Commands only on the UI owner after initialization; acceptance is not execution. Read-only status is task-safe, not ISR-safe. `ESP_ERR_INVALID_STATE` when unavailable/wrong owner/pending or held shutdown/fault; brightness >100 rejected. `is_awake` is true only after successful full-frame show. Commanded state is not a physical measurement.
+- **Routine implementation choices, consistent with prior decisions:** Use the existing deferred mailbox convention (latest target before execution; an in-progress transition completes safely, then apply subsequent target), rather than re-entering LVGL from callbacks. A short critical section publishes status copies, with no I/O/callback under it. A temporary `input::set_touch_wake_enabled(bool)` mechanism selects off-screen touch scan/sleep, not automatic display wake; full input source controls arrive in 8.5. The user application and framework are compiled in the same existing IDF component to preserve exclusive owner and avoid circular component dependencies. The user-owned source list is `application/sources.cmake` rather than a second component CMakeLists. No additional material architecture decision made beyond approved scope.
+- **Application migration:** `watch_ui/application/Application.cpp` explicitly requests startup wake. `DisplayPolicy.cpp` owns normal 10 s inactivity, 40% brightness, normal charger hold/disconnect timeout, BOOT/POWER/confirmation wake, wrist wake (no awake extension), touch wake and held pointer protection. Actual default values are editable there. `application/Application.h` provides a transitional `PolicyInput` (observed aggregate key/wrist/touch press/charger/touch activity/held pointer), `update_policy`, `next_policy_deadline_us` and `display_changed` hooks, run on the owner. The old Settings type/get/set remain an application-implemented compatibility adapter; original empty hook bodies moved, old `WatchApplication.cpp` is retained as an uncompiled migration notice, old header declarations retained. The user can change normal behavior without editing controller logic. The 100 ms awake app/EEZ tick is retained only until 8.3/8.6; screen classes, unified events/subscriptions/gesture arbitration and final source controls are not yet implemented.
+- **Shutdown/faults:** Forced system suspension remains transaction-correlated and takes precedence over normal policy; cancel unexecuted ordinary display power commands, suspend LVGL/panel/touch and acknowledge exact transaction. Restore prior applied awake/asleep state on recovery; ordinary USB wake belongs to application thereafter. Preserve conservative external-power-possible shutdown/System protection, normal charger detection, PMU cutoff and existing service lifecycles. Failures latch actual display/initialization error and remain headless. If app init is never reached, fault cleanup selects touch sleep because no app scan policy exists; no other component is disabled.
+- **Source files added (5):** `watch_ui/watch_ui/include/Display.h`, `watch_ui/application/Application.h`, `Application.cpp`, `DisplayPolicy.cpp`, `sources.cmake` (last three under application directory). **Source/build files modified (5):** `watch_ui/watch_ui/watch_ui.cpp`, `include/watch_ui.h`, `include/WatchApplication.h`, `WatchApplication.cpp`, `CMakeLists.txt` (last four relative to existing WatchUI component). No files deleted. The existing generated C list and all dependencies are unchanged.
+- **Regression actually run:** External host C++17 compile/link of real owner and actual migrated application with strict `-Wall -Wextra -Werror -pedantic`, ASan and UBSan; published hardware/service headers byte-identical by blob hash. A second external test fixture substituted a policy-free application to verify independence. **23 scenarios, 183,436 assertions passed**, including repeated scheduler/owner/lock/mock-I/O checks. Default behavior, startup last-valid charger retention, touch/overflow/held behavior, settings and independent wrist feature, explicit deferred requests/status/brightness, dark boot and no implicit input/USB wake, no battery inactivity sleep without application policy, explicit sleep on USB, non-reentrant callback requests, shutdown pending/held/recovery/error and init/alloc/render failures. Initial strict host/stub CMake errors were in the external harness and corrected before successful runs. Stub CMake registration passed (8 unique actual source registrations including 5 unchanged generated sources, no legacy duplicate); no full ESP-IDF toolchain available in this environment. No harness, fixture or verification mode included in production overlay.
+- **Resource impact:** Existing task/stack unchanged; no new heap allocation, task, polling timer or queue. Small static controller/status and application policy state plus bounded status copy. No new periodic wake; existing cadence retained. Native stack watermark, RAM footprint, timing, power and physical behavior not measured in this increment.
+- **Documentation:** Current WatchUI API, application guide, EEZ integration, task/architecture diagrams, PowerService integration, development/roadmap/decisions/validation and navigation indexes updated along with this full living document. Removed flat legacy-document paths in the published tree are linked to their verified Stage 7 historical commit in the affected pages.
+- **Delivery:** `meshcoreWatchUltraV2_8.1_source_files.zip` complete repository-relative files. Extract over the exact published checkout; preserve overlapping local user changes first. No Git patch or deletions. Run `idf.py reconfigure`, `idf.py build`, `idf.py flash monitor`. Do not erase NVS or format SD. Ordinary startup/display behavior is the practical user acceptance; earlier deferred physical tests are not newly required.
+- **Acceptance/publication:** Host implementation passed. Native ESP-IDF build, ordinary startup/display observation and target acceptance not yet supplied. Real shutdown, physical input and actual power measurements remain unverified. No GitHub writes or release. Next: after user acceptance/publication, resolve 8.2 event capacity, capture, subscription union, delivery budget and recovery semantics; do not implement later timer/gesture/navigation decisions prematurely.
 
 ### Increment log template (append a new dated entry for each increment)
 

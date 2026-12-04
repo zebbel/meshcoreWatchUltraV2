@@ -14,7 +14,7 @@ Use LilyGO T-Watch Ultra / ESP32-S3, ESP-IDF **6.1.1**, existing [sdkconfig](../
 | ESP-IDF Component Manager `espressif/esp_lcd_co5300` | 2.2.0 |
 | ESP-IDF Component Manager `lvgl/lvgl` | 9.5.0 |
 
-Do not change these dependency pins silently. Root [CMakeLists.txt](../CMakeLists.txt) invokes [EnsureSubmodules.cmake](../cmake/EnsureSubmodules.cmake) before component discovery. Gitlinks from the index define required versions; initialize missing and correct clean mismatched checkouts automatically. No force/reset/clean/staging/publishing. Dirty or untracked sources, conflicts or missing gitlinks abort. Ignored files also prevent automatic revision change. Existing ready checkouts need no network for Git dependencies; registry packages may need initial retrieval. Bosch separately verifies exact commit, original input files and immutable Klio binary (123696 bytes, Git blob `a52c74b660e476300a7068e101ca6b20592d9430`). See [Submodules](Submodules.md) and [motion driver](hardware/BHI260AP.md).
+Do not change these dependency pins silently. Root [CMakeLists.txt](../CMakeLists.txt) invokes [EnsureSubmodules.cmake](../cmake/EnsureSubmodules.cmake) before component discovery. Gitlinks from the index define required versions; initialize missing and correct clean mismatched checkouts automatically. No force/reset/clean/staging/publishing. Dirty or untracked sources, conflicts or missing gitlinks abort. Ignored files also prevent automatic revision change. Existing ready checkouts need no network for Git dependencies; registry packages may need initial retrieval. Bosch separately verifies exact commit, original input files and immutable Klio binary (123696 bytes, Git blob `a52c74b660e476300a7068e101ca6b20592d9430`). See [Submodules](https://github.com/zebbel/meshcoreWatchUltraV2/blob/ac206a8d4c77d1401f24616ac5170b930ec51e45/docs/Submodules.md) and [motion driver](hardware/BHI260AP.md).
 
 ## Build and flash
 
@@ -42,16 +42,20 @@ git ls-files --stage third_party/BHI2xy_SensorAPI
 git -C third_party/BHI2xy_SensorAPI status --short
 ```
 
-Missing checkout is handled at CMake configure if the gitlink is present. If a tracked file such as LICENSE was manually deleted, build rejects the dirty checkout instead of silently restoring it. Inspect/preserve local work before repair. Missing/conflicted gitlink is an error; use correct Git checkout. Initial network or credentials failure: resolve the Git error and rerun configure. Do not use `git submodule update --remote` or destructive cleanup. For older source-overlay migration only see the pinned registration instructions in [legacy BHI260AP](BHI260AP.md). No runtime change or new tests required for this documentation rewrite.
+Missing checkout is handled at CMake configure if the gitlink is present. If a tracked file such as LICENSE was manually deleted, build rejects the dirty checkout instead of silently restoring it. Inspect/preserve local work before repair. Missing/conflicted gitlink is an error; use correct Git checkout. Initial network or credentials failure: resolve the Git error and rerun configure. Do not use `git submodule update --remote` or destructive cleanup. For older source-overlay migration only see the pinned registration instructions in [legacy BHI260AP](https://github.com/zebbel/meshcoreWatchUltraV2/blob/ac206a8d4c77d1401f24616ac5170b930ec51e45/docs/BHI260AP.md).
 
 ## Component and application development
 
 - Keep `main/main.cpp` layer-only. Register explicit component sources/dependencies. Use owning component and documented public APIs; no direct access to private runtime state.
 - Use C++17-compatible interfaces and real `esp_err_t` errors, monotonic deadlines, bounded queues and copied state. Distinguish accepted/executed/delivered.
 - Preserve native final CAD, identity/security validation and data schemas; never log private keys/PINs/raw private payloads. Do not erase unrelated data.
-- EEZ designer, generated export and WatchApplication logic are user-owned. Update CMake list if export sources change. No permanent checker/test task or alternate compile mode.
+- EEZ designer, generated export and `watch_ui/application/` logic are user-owned. Add application sources in `watch_ui/application/sources.cmake`; they compile into the existing WatchUI component. Update the generated source list if export sources change. The old WatchApplication.cpp is not compiled. No permanent checker/test task or alternate compile mode.
 - Agree significant technical choices before implementation. Deliver complete changed/new repository-relative files in ZIP, not Git patches. Preserve existing functionality and report checks and limitations. Only publish/commit/push/merge or create PR when explicitly authorized; increment release version only on authorized release.
 - Keep current documentation in organized reference folders; record decisions, implementation history and actual validation separately under [history](history/README.md).
+
+## Stage 8 continuation
+
+Read [WATCH_UI_STAGE8.md](WATCH_UI_STAGE8.md) from the current user-published GitHub baseline before each increment. It records approved requirements, unresolved decisions, implementation progress, host regression, target acceptance and publication separately. Stage 8.1 adds the explicit display API and application-owned normal policy while retaining temporary input/tick/deadline hooks. Use `idf.py reconfigure`, `idf.py build`, `idf.py flash monitor` after applying the complete source ZIP. Do not remove the temporary hooks until the corresponding event/timer increments.
 
 ## Acceptance policy
 

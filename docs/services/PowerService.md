@@ -2,7 +2,7 @@
 
 [Services](README.md) · [Header](../../services/PowerService/include/PowerService.h) · [Source](../../services/PowerService/PowerService.cpp) · [PMU](../hardware/AXP2101.md) · [WatchUI](../watch_ui/WatchUI.md)
 
-Namespace `services::power_service`. Main-owned, no permanent worker or periodic diagnostic wake. Short POWER wakes display; 2 s hardware long IRQ advances `confirmation_sequence` and wakes WatchUI. The application owns the confirmation screen. Only an explicit confirmed UI action or authenticated local `poweroff` / `shutdown` CLI request submits shutdown. Remote destructive commands forbidden. Independent 10 s PMU hardware power-off works without cooperation from the firmware; it is not graceful. Register readback observed; physical cutoff deferred.
+Namespace `services::power_service`. Main-owned, no permanent worker or periodic diagnostic wake. Short POWER and the 2 s hardware long IRQ confirmation hint reach WatchUI through the existing snapshot bridge. The Stage 8.1 initial application decides to wake the display; the framework no longer hardcodes this normal wake policy. The application owns the confirmation screen. Only an explicit confirmed UI action or authenticated local `poweroff` / `shutdown` CLI request submits shutdown. Remote destructive commands forbidden. Independent 10 s PMU hardware power-off works without cooperation from the firmware; it is not graceful. Register readback observed; physical cutoff deferred.
 
 ```mermaid
 stateDiagram-v2
@@ -90,4 +90,8 @@ const auto error = services::power_service::request_shutdown();
 // Do not call axp2101::power_off() from the application.
 ```
 
-Extended physical shutdown, USB, power-on and recovery checks were deferred by user. No new tests required for documentation. [Historical design](../PowerService.md).
+Extended physical shutdown, USB, power-on and recovery checks were deferred by user. No new tests required for documentation. [Historical design](https://github.com/zebbel/meshcoreWatchUltraV2/blob/ac206a8d4c77d1401f24616ac5170b930ec51e45/docs/PowerService.md).
+
+### Stage 8.1 display ownership
+
+The controller still forces UI, panel and touch suspension for an exact shutdown transaction and rejects ordinary display commands during pending or active suspension. The ordinary application target is canceled; recovery restores the prior applied awake/asleep state where possible and reports the original transaction. After recovery, the user application decides any ordinary USB or input-driven wake. No PowerService implementation, PMU safety interlock, CPU policy or shutdown deadline changed. See [WatchUI](../watch_ui/WatchUI.md).

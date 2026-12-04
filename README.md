@@ -2,7 +2,7 @@
 
 Native ESP-IDF firmware for the **LilyGO T-Watch Ultra (ESP32-S3)**, turning the smartwatch into a MeshCore LoRa communication device with a local graphical interface. The project combines a native MeshCore companion node, smartphone Bluetooth connectivity, persistent node configuration, GNSS, motion sensing and coordinated power management. The watch interface is built with LVGL and EEZ Studio; the application and generated screen design are user-owned.
 
-Networking runs independently of the display and application task, so the radio can remain available while the display sleeps. This is a companion node, not a packet repeater. The firmware foundation is implemented; the full watch application is the next development stage.
+Networking runs independently of the display and application task, so the radio can remain available while the display sleeps. This is a companion node, not a packet repeater. The firmware foundation is implemented; Stage 8 is restructuring WatchUI into an application-controlled display framework before the full watch application.
 
 ## Features
 
@@ -43,7 +43,8 @@ Do not erase NVS or format SD for routine builds.
 | [Core reference](docs/core/README.md) | Startup, Scheduler and EventBus |
 | [MeshCore reference](docs/meshcore/README.md) | Protocol engine, storage, companion and public application API |
 | [Services](docs/services/README.md) | Time, GPS and coordinated power management |
-| [WatchUI](docs/watch_ui/WatchUI.md) | Display lifecycle, LVGL scheduling and settings |
+| [WatchUI](docs/watch_ui/WatchUI.md) | Explicit display control, owner scheduling and application policy |
+| [Stage 8 living specification](docs/WATCH_UI_STAGE8.md) | Approved WatchUI redesign, progress and recovery handover |
 | [Application developer guide](docs/watch_ui/ApplicationDevelopment.md) | Safe APIs and practical Stage 8 examples |
 | [EEZ integration](docs/watch_ui/EEZ.md) | Designer/export ownership and generated UI integration |
 | [Development and build](docs/DEVELOPMENT.md) | Dependencies, build, source delivery and conventions |
@@ -51,4 +52,4 @@ Do not erase NVS or format SD for routine builds.
 
 ## Project status
 
-Stages 1–7 are accepted for development and published at `ac206a8` (3 December 2026). Native compilation/startup, display output at Stage 6 and Stage 7 PMU configuration readback were observed. Extended physical testing was explicitly deferred; see [validation status](docs/history/Validation.md). Stage 8 is the user-owned watch application. No claim is made that every physical behavior or protocol interaction has been validated.
+Stages 1–7 are accepted for development and published at `ac206a8` (3 December 2026). Native compilation/startup, display output at Stage 6 and Stage 7 PMU configuration readback were observed. Extended physical testing was explicitly deferred; see [validation status](docs/history/Validation.md). The user confirmed the Stage 7 display-sleep correction and published it at `5d0255e`. Stage 8.1 framework foundation is implemented and host-tested against `b8a00b3`; target acceptance and publication of this increment remain pending. See the [living specification](docs/WATCH_UI_STAGE8.md). No claim is made that every physical behavior or protocol interaction has been validated.
