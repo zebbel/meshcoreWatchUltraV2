@@ -11,18 +11,24 @@ extern "C" {
 
 enum ScreensEnum {
     _SCREEN_ID_FIRST = 1,
-    SCREEN_ID_MAIN = 1,
-    SCREEN_ID_CHARGING = 2,
-    SCREEN_ID_PAIRING = 3,
-    _SCREEN_ID_LAST = 3
+    SCREEN_ID_INFO = 1,
+    SCREEN_ID_MAIN = 2,
+    SCREEN_ID_CHARGING = 3,
+    SCREEN_ID_PAIRING = 4,
+    _SCREEN_ID_LAST = 4
 };
 
 typedef struct _objects_t {
+    lv_obj_t *info;
     lv_obj_t *main;
     lv_obj_t *charging;
     lv_obj_t *pairing;
+    lv_obj_t *battery_label_1;
+    lv_obj_t *time_label_1;
+    lv_obj_t *battery_bar_1;
+    lv_obj_t *charge_lightning_icon_2;
+    lv_obj_t *bluetooth_icon_1;
     lv_obj_t *battery_label;
-    lv_obj_t *time_label;
     lv_obj_t *battery_bar;
     lv_obj_t *charge_lightning_icon_1;
     lv_obj_t *bluetooth_icon;
@@ -32,6 +38,9 @@ typedef struct _objects_t {
 } objects_t;
 
 extern objects_t objects;
+
+void create_screen_info();
+void tick_screen_info();
 
 void create_screen_main();
 void tick_screen_main();

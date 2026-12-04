@@ -12,6 +12,7 @@
     "ui.c",
     "ui.h",
     "ui_font_clock96.c",
+    "ui_image_meshcore_logo.c",
     "vars.h"
   ]
 }
