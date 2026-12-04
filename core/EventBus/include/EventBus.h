@@ -35,10 +35,17 @@ namespace events {
         template<class T> using Callback = void (*)(const T &);
         template<class> struct HandlerTypes;
         template<class... T> struct HandlerTypes<std::variant<T...>> {
-            using type = std::variant<Callback<T>...>;
+            using type = std::variant<Callback<T>..., Callback<Event>>;
         };
         using Handler = typename HandlerTypes<Event>::type;
         Subscription subscribe(Handler handler);
+    }
+
+    // One slot for a read-only observer of all dispatched events. Same Main-only
+    // registration and callback contract as typed subscriptions.
+    inline Subscription subscribe_all(void (*callback)(const Event &)){
+        if(callback == nullptr) return invalid_subscription;
+        return detail::subscribe(detail::Handler{callback});
     }
 
     template<class T> Subscription subscribe(void (*callback)(const T &)){

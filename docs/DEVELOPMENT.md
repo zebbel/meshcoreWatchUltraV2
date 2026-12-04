@@ -55,7 +55,7 @@ Missing checkout is handled at CMake configure if the gitlink is present. If a t
 
 ## Stage 8 continuation
 
-Read [WATCH_UI_STAGE8.md](WATCH_UI_STAGE8.md) from the current user-published GitHub baseline before each increment. It records approved requirements, unresolved decisions, implementation progress, host regression, target acceptance and publication separately. Stage 8.1 adds the explicit display API and application-owned normal policy while retaining temporary input/tick/deadline hooks. Use `idf.py reconfigure`, `idf.py build`, `idf.py flash monitor` after applying the complete source ZIP. Do not remove the temporary hooks until the corresponding event/timer increments.
+Read [WATCH_UI_STAGE8.md](WATCH_UI_STAGE8.md) from the current user-published GitHub baseline before each increment. It records approved requirements, unresolved decisions, implementation progress, host regression, target acceptance and publication separately. Stage 8.1 added explicit display API and user-owned normal policy; it is native-build/startup verified and published at `fc94648`. Stage 8.2 adds the bounded [event system](watch_ui/Events.md), retaining the transitional policy/tick/deadline hooks to preserve existing behavior. Use `idf.py reconfigure`, `idf.py build`, `idf.py flash monitor` after applying the complete source ZIP. Do not remove the temporary hooks until the corresponding migration increments.
 
 ## Acceptance policy
 

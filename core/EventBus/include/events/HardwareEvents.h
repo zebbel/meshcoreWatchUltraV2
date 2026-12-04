@@ -15,4 +15,10 @@ namespace events {
     struct PowerKeyShortPressed {};
     struct ButtonLongPressed { ButtonId button; }; // POWER hardware classification
     struct MotionStatusChanged { uint32_t revision; };
+    // Logical link state captured under Bluetooth's data mutex. No PIN,
+    // credentials, addresses or borrowed pointers. Best-effort notification.
+    struct BluetoothLinkChanged {
+        uint32_t connection_generation = 0;
+        bool connected = false, authenticated = false, pairing_available = false;
+    };
 }

@@ -127,10 +127,12 @@ namespace events {
         Event event{};
         // Capture the initial depth so events published by handlers wait for a later pass.
         while(count < limit && pop(event)){
-            std::visit([](const auto &payload){
+            std::visit([&event](const auto &payload){
                 using T = std::decay_t<decltype(payload)>;
                 for(const auto &slot : subscriptions){
                     if(slot.id == invalid_subscription) continue;
+                    const auto observer = std::get_if<detail::Callback<Event>>(&slot.handler);
+                    if(observer) { (*observer)(event); continue; }
                     const auto callback = std::get_if<detail::Callback<T>>(&slot.handler);
                     if(callback) (*callback)(payload);
                 }

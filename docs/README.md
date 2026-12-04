@@ -2,7 +2,7 @@
 
 [Project README](../README.md) · [Architecture](ARCHITECTURE.md) · [Task reference](TASKS.md)
 
-This is the current-behavior reference including Stage 8.1 implementation against published baseline `b8a00b364e71162e57c61457991f152a7371203b`. Target acceptance and publication are tracked separately in [the living specification](WATCH_UI_STAGE8.md). Public API pages refer to the real source headers. Read the owner and calling-context rules before using a function. When a call is asynchronous, its acceptance result is not completion. The previous flat documents are preserved as historical and detailed design records; prefer these organized references for current behavior.
+This is the current-behavior reference including Stage 8.2 implementation against published baseline `fc946483b6ef4bd47d6a8b5273b386dd89c2cfc8`. Target acceptance and publication are tracked separately in [the living specification](WATCH_UI_STAGE8.md). Public API pages refer to the real source headers. Read the owner and calling-context rules before using a function. When a call is asynchronous, its acceptance result is not completion. The previous flat documents are preserved as historical and detailed design records; prefer these organized references for current behavior.
 
 ## Start here
 
@@ -15,6 +15,7 @@ This is the current-behavior reference including Stage 8.1 implementation agains
 | Network, data, companion, node APIs | [MeshCore index](meshcore/README.md) |
 | UTC, position and power policy | [Services index](services/README.md) |
 | UI owner and explicit display control | [WatchUI](watch_ui/WatchUI.md) |
+| UI event subscriptions and recovery | [UI events](watch_ui/Events.md), [Bluetooth events](watch_ui/BluetoothEvents.md) |
 | Stage 8 requirements and progress | [Living specification](WATCH_UI_STAGE8.md) |
 | Writing the actual application | [Application guide](watch_ui/ApplicationDevelopment.md) |
 | EEZ exports and LVGL | [EEZ](watch_ui/EEZ.md), [LvglPort](watch_ui/LvglPort.md) |

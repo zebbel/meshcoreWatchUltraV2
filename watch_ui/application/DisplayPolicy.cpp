@@ -9,7 +9,7 @@ namespace watch_ui {
 namespace {
     // These are user-owned initial defaults; the old Settings type remains
     // available for source compatibility during the incremental migration.
-    Settings desired{10000, 40, true, true};
+    Settings desired{5000, 40, true, true};
     Settings applied{};
     bool settings_pending = true, settings_initialized = false;
     bool charger = false, pointer_held = false;

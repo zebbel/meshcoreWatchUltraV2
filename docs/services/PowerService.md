@@ -95,3 +95,8 @@ Extended physical shutdown, USB, power-on and recovery checks were deferred by u
 ### Stage 8.1 display ownership
 
 The controller still forces UI, panel and touch suspension for an exact shutdown transaction and rejects ordinary display commands during pending or active suspension. The ordinary application target is canceled; recovery restores the prior applied awake/asleep state where possible and reports the original transaction. After recovery, the user application decides any ordinary USB or input-driven wake. No PowerService implementation, PMU safety interlock, CPU policy or shutdown deadline changed. See [WatchUI](../watch_ui/WatchUI.md).
+
+
+### Stage 8.2 UI notifications
+
+Subscribe to `EventType::ShutdownConfirmation` for the observed confirmation sequence and `EventType::PowerStatusChanged` for current PowerService revision hints. They do not submit shutdown. The existing default snapshot policy remains loss-resistant. Optional UI event delivery is suspended/discarded during the exact-transaction forced UI hold, with reconciliation after recovery; the existing synchronous display-policy hook and transaction acknowledgements remain independent. See [WatchUI events](../watch_ui/Events.md).

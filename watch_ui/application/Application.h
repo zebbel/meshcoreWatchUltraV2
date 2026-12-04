@@ -2,13 +2,20 @@
 
 #include "WatchApplication.h"
 #include "Display.h"
+#include "UIEvents.h"
 #include <stdint.h>
 
 namespace watch_ui::application {
-    // Temporary Stage 8.1 input/deadline bridge. It carries the same observed
-    // changes as the pre-redesign policy, not the complete Stage 8 event API.
-    // All hooks are owner-task-only, bounded and nonblocking. Replace this
-    // bridge with event subscriptions and application timers in 8.2/8.3.
+    // Subscribed notifications, on the WatchUI task even while the panel sleeps.
+    // Return true to consume; screen propagation is added in 8.4. This does
+    // not cancel an LVGL pointer interaction (8.5 gesture arbitration).
+    bool on_event(const UIEvent &event);
+
+    // Temporary loss-resistant default policy/deadline shim, independent of
+    // optional raw-event delivery. The snapshot bridge reconciles wake input
+    // and accepted LVGL pointer activity even if either event queue drops.
+    // All hooks run on the owner and are bounded/nonblocking. Timer migration
+    // and later lifecycle/input integration replace this shim incrementally.
     struct PolicyInput {
         bool key = false;            // BOOT press / POWER short / confirmation hint
         bool wrist = false;

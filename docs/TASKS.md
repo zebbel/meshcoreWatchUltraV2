@@ -114,7 +114,7 @@ E --> N[Wait for recovery notification]
 N --> C
 ```
 
-Owner-only EEZ/LVGL/panel, with user-owned application code under `watch_ui/application/`. Stage 8.1 supplies explicit display requests and status; normal startup/wake/sleep/USB/inactivity decisions are in the application policy. The existing 100 ms awake tick, 33 ms held-pointer reads and LVGL deadline are retained temporarily; the application supplies its own inactivity deadline. No periodic tick while asleep. Touch FIFO 16 reports, overflow cancels/resynchronizes gesture. The default application handles BOOT/POWER/wrist/touch/charger wake and POWER confirmation hint without choosing new screens. System shutdown still overrides normal policy. The full event subscriptions, timer pool and screen lifecycle arrive in later increments. [WatchUI](watch_ui/WatchUI.md), [Stage 8 specification](WATCH_UI_STAGE8.md).
+Owner-only EEZ/LVGL/panel, with user-owned application code under `watch_ui/application/`. Stage 8.1 supplies explicit display requests and status; normal startup/wake/sleep/USB/inactivity decisions are in the application policy. The existing 100 ms awake tick, 33 ms held-pointer reads and LVGL deadline are retained temporarily; the application supplies its own inactivity deadline. No periodic tick while asleep. Touch FIFO 16 reports, overflow cancels/resynchronizes gesture. The default application handles BOOT/POWER/wrist/touch/charger wake and POWER confirmation hint without choosing new screens. System shutdown still overrides normal policy. Stage 8.2 installs a single Main-owned EventBus observer, a separate 64-record UI FIFO, nine latest-value slots and a 16-callback per-pass budget. Subscribed global callbacks run on WatchUI even while asleep; optional unsubscriptions do not disable mandatory pointer/safety processing. Timer pool, screen lifecycle and screen-specific routing arrive later. [WatchUI](watch_ui/WatchUI.md), [Stage 8 specification](WATCH_UI_STAGE8.md).
 
 ## GPS and Bluetooth workers
 
@@ -129,6 +129,7 @@ GPS starts on first named request and stops on last successful release; CPU1 aff
 | Main → WatchUI | Snapshot bridge, bounded FIFO, task notification | Do not render from Main |
 | WatchUI → MeshCore | Command queue, value-copy getters | Acceptance != execution != RF receipt |
 | MeshCore → Main | EventBus + Scheduler wake / status copies | Main dispatches, hints may drop |
+| Main / UI owner → WatchUI | [UI event bridge](watch_ui/Events.md) | Optional subscriptions, bounded FIFO/status slots; callbacks on WatchUI only |
 | Main → MeshCore | Shutdown begin/cancel, platform completion | Worker drains/restores; no direct RF I/O in Main |
 | Main ↔ GPS | Named request/release, cached snapshot, Scheduler wake | Last release bounded; no callback wait cycles |
 | NimBLE ↔ MeshCore | Frame queues, coherent generations, notification | Never replay into changed session |
@@ -145,6 +146,7 @@ GPS starts on first named request and stops on last successful release; CPU1 aff
 | NVS / flash | Identity, BLE bonds, PMU marker | Owner namespaces and SDK operations; no erase or unauthorized mutation |
 | MeshCore state | MeshCore, Main and UI getters | Bounded mutex-protected copies; no I/O/callbacks under lock |
 | EventBus | Task producers; Main registry/dispatch | 64 events, 32 subscriptions, 16 dispatches/pass; overflow is observable |
+| WatchUI events | Main observer and owner producers; WatchUI dispatch | 64 FIFO + 9 status slots, 16 callbacks/pass, overflow/reconciliation diagnostics |
 | LVGL | WatchUI only | All access on owner task; no Main/ISR render |
 | Internal RAM / PSRAM | All tasks | Internal stacks/required DMA/critical allocations; PSRAM for eligible bulk data; check allocation results |
 | CPU / power locks | All tasks and SDK | Priorities, no arbitrary core pinning, bounded budgets, PM locks; light sleep only when permitted |

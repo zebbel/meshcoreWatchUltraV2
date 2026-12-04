@@ -2,7 +2,7 @@
 
 [WatchUI](WatchUI.md) · [EEZ](EEZ.md) · [MeshCore API](../meshcore/ApplicationAPI.md) · [Services](../services/README.md)
 
-Stage 8.1 separates user-owned code into [`watch_ui/application/`](../../watch_ui/application/). The full framework redesign is in progress; see the [living specification](../WATCH_UI_STAGE8.md). Work in `Application.cpp` and `DisplayPolicy.cpp`, not the old `WatchApplication.cpp`, generated screens or low-level owner loops. Individual screen classes, complete event subscriptions and the 32-slot timer API are later increments. Use C++ bounded callbacks. All examples below are snippets for the existing UI owner, not a new task/entry point. Include the appropriate public header; check component dependencies when adding includes (e.g. direct pairing status from `Bluetooth.h` requires the Bluetooth component dependency if not already available). Avoid holding borrowed LVGL object pointers in other tasks.
+Stage 8.1 separates user-owned code into [`watch_ui/application/`](../../watch_ui/application/). The full framework redesign is in progress; see the [living specification](../WATCH_UI_STAGE8.md). Work in `Application.cpp` and `DisplayPolicy.cpp`, not the old `WatchApplication.cpp`, generated screens or low-level owner loops. Stage 8.2 provides [global event subscriptions and on_event](Events.md). Individual screen classes, screen-specific subscriptions and the 32-slot timer API are later increments. Use C++ bounded callbacks. All examples below are snippets for the existing UI owner, not a new task/entry point. Include the appropriate public header; check component dependencies when adding includes (e.g. direct pairing status from `Bluetooth.h` requires the Bluetooth component dependency if not already available). Avoid holding borrowed LVGL object pointers in other tasks.
 
 ## Which API to use
 
@@ -26,7 +26,7 @@ Stage 8.1 separates user-owned code into [`watch_ui/application/`](../../watch_u
 |---|---|
 | `application/Application.cpp` | Your startup and content hooks. Explicitly decides whether to wake at startup. |
 | `application/DisplayPolicy.cpp` | Your ordinary wake, sleep, timeout, brightness and source policy. Initial behavior migrated from Stage 7. |
-| `application/Application.h` | Temporary shared owner-side hooks/input/deadline contract. |
+| `application/Application.h` | Global event callback and temporary default-policy/deadline hooks. |
 | `application/sources.cmake` | Explicit user application source list, included by existing WatchUI component. |
 | `watch_ui/watch_ui/include/Display.h` | Framework display commands and cached status; no normal display policy. |
 
@@ -61,7 +61,7 @@ namespace watch_ui::application {
 
 `display::wake()` and `sleep()` are deferred, owner-only commands. For example, an EEZ action can request sleep by calling `watch_ui::display::sleep()`; the controller safely suspends rendering after the callback returns. `get_status()` distinguishes requested target from actual applied state. The supplied `DisplayPolicy.cpp` still implements USB stay-awake and other original defaults: change that application policy if you want to sleep while charging, ignore keys or change the inactivity behavior. The controller does not override your normal policy. `input::set_touch_wake_enabled()` changes off-screen scan mode only, not the decision to illuminate the display. Motion wrist detection can be configured through the existing motion API without affecting steps.
 
-To boot dark, remove the explicit startup wake request and adjust application wake policy (e.g. the initial USB rule). To select a different existing EEZ screen, use generated `loadScreen()` on the owner; unified screen lifecycle tracking arrives in 8.4. The temporary `PolicyInput` and application deadline hooks are documented in [WatchUI](WatchUI.md); replace them with event/timer interfaces as later increments land. Cache previous values, update widgets only on meaningful changes, and keep memory bounded. The transitional tick still stops asleep; refresh from current snapshots on wake. No standalone background animation/task.
+To boot dark, remove the explicit startup wake request and adjust application wake policy (e.g. the initial USB rule). To select a different existing EEZ screen, use generated `loadScreen()` on the owner; unified screen lifecycle tracking arrives in 8.4. The temporary `PolicyInput` and application deadline hooks are documented in [WatchUI](WatchUI.md); use the new typed event API for optional notifications; the loss-resistant default policy/accepted-pointer bridge stays until its later migration. Cache previous values, update widgets only on meaningful changes, and keep memory bounded. The transitional tick still stops asleep; refresh from current snapshots on wake. No standalone background animation/task. Subscribed events can execute while asleep; do not assume event receipt wakes the display. See [Events](Events.md) for examples and all available event types.
 
 ## Send a message
 

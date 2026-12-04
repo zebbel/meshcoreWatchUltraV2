@@ -19,6 +19,6 @@ namespace events {
         GpsFixAcquired, GpsFixLost,
         SystemReady, MeshCoreReady,
         MeshCoreStateChanged, MeshCoreDataChanged, MeshCoreCommandCompleted, GpsStatusChanged,
-        ButtonLongPressed, MotionStatusChanged
+        ButtonLongPressed, MotionStatusChanged, BluetoothLinkChanged
     >;
 }

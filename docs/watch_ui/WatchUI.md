@@ -2,9 +2,9 @@
 
 [Documentation home](../README.md) · [Display API](../../watch_ui/watch_ui/include/Display.h) · [Framework header](../../watch_ui/watch_ui/include/watch_ui.h) · [Owner source](../../watch_ui/watch_ui/watch_ui.cpp) · [Application guide](ApplicationDevelopment.md) · [Stage 8 living specification](../WATCH_UI_STAGE8.md)
 
-**Stage 8.1 implementation:** one unpinned task, priority 4, 16 KiB internal stack. Exclusive LVGL, EEZ and panel owner after Startup. Main retains other hardware operations and forwards changed cached values; no extra hardware polling or EventBus registration. The 16-report touch FIFO, overflow cancellation/reconciliation and wake-contact suppression are retained. The existing EEZ object tree is retained during sleep.
+**Stage 8.2 implementation:** one unpinned task, priority 4, 16 KiB internal stack. Exclusive LVGL, EEZ and panel owner after Startup. Main retains other hardware operations and forwards changed cached values; no extra hardware polling. A Main-owned observer copies subscribed core events into the separate bounded UI queue. The 16-report touch FIFO, overflow cancellation/reconciliation and wake-contact suppression are retained. The existing EEZ object tree is retained during sleep.
 
-Normal display policy belongs to [the application](../../watch_ui/application/), not to the framework. Stage 8.1 moves the previous behavior into `Application.cpp` and `DisplayPolicy.cpp`; the temporary input/deadline bridge will be replaced by the agreed event system and timer pool in 8.2/8.3. Screen classes and lifecycle navigation are not yet implemented.
+Normal display policy belongs to [the application](../../watch_ui/application/), not to the framework. Stage 8.1 moves the previous behavior into `Application.cpp` and `DisplayPolicy.cpp`; Stage 8.2 adds [global event subscriptions](Events.md); the loss-resistant default policy/accepted-pointer bridge and deadline hook remain during staged migration. The 32-slot timer pool arrives in 8.3. Screen classes and lifecycle navigation are not yet implemented.
 
 ```mermaid
 flowchart TD
@@ -13,15 +13,16 @@ B --> C[Application init and policy]
 C --> Q{Requested display target}
 Q -->|Wake| W[Blank wake / resume / tick / full redraw / show]
 Q -->|Stay asleep| S[Keep panel asleep]
-W --> E[Process input snapshots and application policy]
-S --> E
+W --> G[Dispatch up to 16 subscribed events]
+S --> G
+G --> E[Process input snapshots and application policy]
 E --> P{Application power request}
 P -->|Sleep| D[Suspend / sleep]
 P -->|Wake| W
 P -->|None| T[Service due LVGL / tick if awake]
 D --> J[Wait for notification or application deadline]
 T --> J
-J --> E
+J --> G
 E -->|System shutdown transaction| H[Force quiescence / acknowledge]
 H -->|Recovery| R[Restore prior applied state]
 R --> E
@@ -99,13 +100,13 @@ The compatibility `Settings` type retains its original fields: `inactivity_ms` (
 
 The default application explicitly requests startup wake, 40% brightness, and sleeps after 10 s of eligible inactivity on battery. POWER short, BOOT press and the POWER confirmation hint wake or reset activity; wrist wakes asleep only. Touch wake is consumed until active release. Valid normal `BatteryState::charger_connected` (VBUS good AND NOT VINDPM) holds the display awake even when fully charged; disconnection starts a new timeout. Invalid PMU sample retains last valid indication. The separate conservative `external_power_possible` is only for System/shutdown safety. A held LVGL pointer protects against inactivity. No message wake. All these decisions can be changed in the user application.
 
-The existing 100 ms EEZ/application tick while awake, 33 ms held-pointer reads and LVGL deadlines are preserved for 8.1. No tick or LVGL service while asleep. The app supplies its own absolute monotonic inactivity deadline through the temporary bridge; the owner waits for the earliest application/LVGL/pointer deadline or a notification. No new task, queue or periodic polling. The first requested wake retains the 250 ms blank animation window for EEZ's existing 200 ms fade, followed by full successful redraw. Future navigation animation handling belongs to Stage 8.4.
+The existing 100 ms EEZ/application tick while awake, 33 ms held-pointer reads and LVGL deadlines are retained temporarily. No tick or LVGL service while asleep; subscribed global events may still run. The app supplies its own absolute monotonic inactivity deadline through the temporary bridge; the owner waits for the earliest application/LVGL/pointer deadline or a notification. Stage 8.2 adds a fixed 64-record FIFO and nine latest-value slots, no new task, heap allocation or periodic polling. The first requested wake retains the 250 ms blank animation window for EEZ's existing 200 ms fade, followed by full successful redraw. Future navigation animation handling belongs to Stage 8.4.
 
-### Transitional application hooks
+### Application hooks
 
-[Application.h](../../watch_ui/application/Application.h) and [WatchApplication.h](../../watch_ui/watch_ui/include/WatchApplication.h) declare owner-only hooks. `application::init()` runs once after EEZ objects and the initially sleeping panel are ready. `application::tick()` runs on blank wake and every 100 ms while awake (temporary). `application::update_policy(const PolicyInput&)` receives the observed input changes from the existing snapshot bridge, including while asleep, on notification/deadline passes. `application::next_policy_deadline_us()` returns an absolute monotonic deadline or `-1` for none. `application::display_changed(const display::Status&)` receives a value snapshot on applied state transitions after application initialization; it is not the final subscription-based event API and may also run during forced suspension. Keep callbacks bounded; commands submitted from them are deferred. No callback when initialization fails before application startup.
+[Application.h](../../watch_ui/application/Application.h) and [WatchApplication.h](../../watch_ui/watch_ui/include/WatchApplication.h) declare owner-only hooks. `application::init()` runs once after EEZ objects and the initially sleeping panel are ready. `application::on_event(const UIEvent&)` receives subscribed notifications on the owner even while asleep (see [Events](Events.md)); consumption affects future screen routing, not LVGL pointer cancellation in 8.2. `application::tick()` runs on blank wake and every 100 ms while awake (temporary). `application::update_policy(const PolicyInput&)` receives the observed input changes from the existing snapshot bridge, including while asleep, on notification/deadline passes. `application::next_policy_deadline_us()` returns an absolute monotonic deadline or `-1` for none. `application::display_changed(const display::Status&)` receives a value snapshot on applied state transitions after application initialization; this legacy synchronous policy hook may also run during forced suspension, while optional event delivery is held. Keep callbacks bounded; commands submitted from them are deferred. No callback when initialization fails before application startup.
 
-`PolicyInput` fields: `key` (aggregated BOOT press / POWER short / confirmation hint), `wrist`, `touch_press` (observed sequence change), `charger_valid`, `charger_connected`, `touch_activity` (accepted LVGL pointer change), `pointer_held` (accepted contact, not a suppressed wake contact). Snapshot changes can coalesce. This is intentionally not the full raw event/gesture interface; see Stage 8.2/8.5 requirements.
+`PolicyInput` fields: `key` (aggregated BOOT press / POWER short / confirmation hint), `wrist`, `touch_press` (observed sequence change), `charger_valid`, `charger_connected`, `touch_activity` (accepted LVGL pointer change), `pointer_held` (accepted contact, not a suppressed wake contact). Snapshot changes can coalesce. This is intentionally not the full raw event/gesture interface; use the [typed event API](Events.md) for additional notifications; gesture recognition arrives in 8.5.
 
 ## System shutdown exception
 

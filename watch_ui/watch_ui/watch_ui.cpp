@@ -1,5 +1,6 @@
 #include "watch_ui.h"
 #include "Application.h"
+#include "EventBridge.h"
 #include "LvglPort.h"
 #include "CO5300.h"
 #include "CST9217.h"
@@ -56,14 +57,15 @@ Inputs previous{}; // Main only
 bool have_previous = false;
 std::atomic<TaskHandle_t> owner{nullptr};
 
-Inputs read_inputs() {
+Inputs read_inputs(hardware::axp2101::BatteryState &battery, motion::Status &motion_status) {
     Inputs in;
     in.finger = touch::get_status();
     const auto keys = hardware::buttons::get_status();
     in.boot = keys.boot.press_sequence;
     in.power = keys.power.short_sequence;
-    in.wrist = motion::get_status().wrist_sequence;
-    const auto battery = hardware::axp2101::get_battery_state();
+    motion_status = motion::get_status();
+    in.wrist = motion_status.wrist_sequence;
+    battery = hardware::axp2101::get_battery_state();
     in.vbus_valid = battery.valid;
     in.vbus = battery.charger_connected;
     in.shutdown = power::get_status();
@@ -116,11 +118,15 @@ void publish_display() {
     portENTER_CRITICAL(&display_lock);
     published_display = display_status;
     portEXIT_CRITICAL(&display_lock);
+    // Calls before owner creation have no subscribers. A status hint is
+    // replaceable; applied state transitions are separate ordered events.
+    event_bridge::post(event::DisplayStatusChanged{display_status.revision});
 }
 void set_display_state(display::State state) {
     if (display_status.state == state) return;
     display_status.state = state;
     publish_display();
+    event_bridge::post(event::DisplayTransition{display_status});
     // This temporary hook runs only on the owner, outside all locks. Any
     // display requests from callbacks are deferred until a safe boundary.
     if (application_initialized) {
@@ -368,17 +374,33 @@ void task(void *) {
         const bool touch_press = b.latest.finger.press_sequence != seen.finger.press_sequence;
         seen = b.latest;
         if (seen.shutdown.ui_suspend_requested) {
+            event_bridge::suspend(true);
             if (!shutdown_hold || shutdown_transaction != seen.shutdown.transaction)
                 suspend_for_shutdown(seen.shutdown.transaction);
             ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
             continue;
         }
-        if (shutdown_hold) resume_after_shutdown();
+        if (shutdown_hold) {
+            event_bridge::suspend(false);
+            resume_after_shutdown();
+        }
         if (seen.shutdown.phase == power::Phase::recovering && recovery_reported != seen.shutdown.transaction) {
             recovery_reported = seen.shutdown.transaction;
             power::report_ui(recovery_reported, false, ESP_OK);
         }
-        if (faulted) { ulTaskNotifyTake(pdTRUE, portMAX_DELAY); continue; }
+        // Optional event callbacks run even with a sleeping display. The
+        // mandatory input/safety bridge remains independent of subscriptions.
+        if (application_initialized) event_bridge::dispatch();
+        if (power::get_status().ui_suspend_requested) {
+            // Main may not have forwarded the new suspension snapshot yet.
+            // Yield instead of continuing application work or starving Main.
+            ulTaskNotifyTake(pdTRUE, 1);
+            continue;
+        }
+        if (faulted) {
+            ulTaskNotifyTake(pdTRUE, event_bridge::has_work() ? 1 : portMAX_DELAY);
+            continue;
+        }
         // Bridge only supplies observed changes; it makes no wake/sleep or
         // inactivity decision. Preserve the pre-existing pointer reconciliation.
         bool touch_activity = false;
@@ -416,7 +438,7 @@ void task(void *) {
         if (awake) deadline = std::min({next_app, next_lvgl, next_pointer});
         const auto application_deadline = application::next_policy_deadline_us();
         if (application_deadline >= 0) deadline = std::min(deadline, application_deadline);
-        if (display_pending || brightness_pending || touch_policy_pending)
+        if (display_pending || brightness_pending || touch_policy_pending || event_bridge::has_work())
             deadline = std::min(deadline, now());
         ulTaskNotifyTake(pdTRUE, ticks_until(deadline));
     }
@@ -444,29 +466,46 @@ void init() {
         return;
     }
     owner.store(handle, std::memory_order_release);
+    event_bridge::init();
     loop();
     ESP_LOGI(tag, "Task created (unpinned, stack=%u bytes, priority=%u)",
              unsigned(stack_bytes), unsigned(priority));
 }
+void notify_owner() {
+    const auto handle = owner.load(std::memory_order_acquire);
+    if (handle) xTaskNotifyGive(handle);
+}
 void loop() {
     const auto handle = owner.load(std::memory_order_acquire);
     if (!handle) return;
-    const auto in = read_inputs();
+    hardware::axp2101::BatteryState battery{};
+    motion::Status motion_status{};
+    const auto in = read_inputs(battery, motion_status);
     const bool finger = !have_previous || finger_changed(in.finger, previous.finger);
     const bool changed = finger || in.boot != previous.boot || in.power != previous.power ||
         in.wrist != previous.wrist || in.vbus_valid != previous.vbus_valid || in.vbus != previous.vbus ||
         in.shutdown.revision != previous.shutdown.revision;
-    if (!changed) return;
-    previous = in;
-    have_previous = true;
-    portENTER_CRITICAL(&bridge_lock);
-    pending.latest = in;
-    if (finger) {
-        if (pending.count < touch_capacity && !pending.overflow) pending.reports[pending.count++] = in.finger;
-        else { pending.count = 0; pending.overflow = true; }
+    if (changed) {
+        previous = in;
+        have_previous = true;
+        bool overflow_started = false;
+        portENTER_CRITICAL(&bridge_lock);
+        pending.latest = in;
+        if (finger) {
+            if (pending.count < touch_capacity && !pending.overflow) pending.reports[pending.count++] = in.finger;
+            else {
+                overflow_started = !pending.overflow;
+                pending.count = 0;
+                pending.overflow = true;
+            }
+        }
+        portEXIT_CRITICAL(&bridge_lock);
+        if (overflow_started) event_bridge::touch_overflow();
+        xTaskNotifyGive(handle);
     }
-    portEXIT_CRITICAL(&bridge_lock);
-    xTaskNotifyGive(handle);
+    // Reuse the values already read by the mandatory bridge. Optional status
+    // notifications are filtered even when no legacy wake-related value changed.
+    event_bridge::sample(battery, motion_status, in.shutdown);
 }
 bool is_owner_task() {
     const auto handle = owner.load(std::memory_order_acquire);

@@ -1,5 +1,6 @@
 #include "Internal.h"
 #include "BluetoothBonds.h"
+#include "EventBus.h"
 #include "host/ble_att.h"
 #include "host/ble_hs_mbuf.h"
 #include "nimble/nimble_port.h"
@@ -20,7 +21,24 @@ namespace detail {
     bool valid_name(const char *n){return n && n[0] && strnlen(n,max_name_length+1)<=max_name_length;}
     Slot *find(const char *n){if(!valid_name(n))return nullptr;for(auto &s:slots)if(!strcmp(s.name,n))return &s;return nullptr;}
     void notify(Slot &s){if(s.active && s.wake)s.wake();}
-    void notify_all(){for(auto &s:slots)notify(s);}
+    void notify_all(){
+        for(auto &s:slots)notify(s);
+        // Existing callers hold the data mutex. Publish only bounded value
+        // hints; EventBus never dispatches callbacks here or waits for UI.
+        // Derive the usable link from accepting + handle (state can be updated
+        // immediately after reset_link()). No credential value is copied.
+        static events::BluetoothLinkChanged previous{};
+        const bool connected = accepting && connection != no_connection;
+        const events::BluetoothLinkChanged next{status.connection_generation,
+            connected, connected && status.authenticated,
+            connected && status.active_pairing_pin != 0};
+        if(next.connection_generation == previous.connection_generation &&
+           next.connected == previous.connected && next.authenticated == previous.authenticated &&
+           next.pairing_available == previous.pairing_available) return;
+        previous = next;
+        // Loss is counted in EventBus::stats(); current get_status() is authoritative.
+        events::publish(next);
+    }
     void clear_frames(Slot &s){++s.session_generation;s.failed+=static_cast<uint32_t>(s.tx.count);s.rx.clear();s.tx.clear();s.retries=0;}
     static bool ready(const Slot &s){return accepting && host_ready && s.active && s.subscribed && status.authenticated && connection!=no_connection;}
     static int access(uint16_t conn,uint16_t attr,ble_gatt_access_ctxt *ctx,void *arg){
