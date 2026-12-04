@@ -1,10 +1,14 @@
 include("${CMAKE_CURRENT_LIST_DIR}/../application/sources.cmake")
 
+# EEZ exports new C files for images, fonts and other generated assets.
+# Re-run idf.py reconfigure after adding/removing generated files.
+# No CONFIGURE_DEPENDS: ESP-IDF also evaluates component manifests in script mode.
+file(GLOB EEZ_GENERATED_SOURCES LIST_DIRECTORIES false
+    "${CMAKE_CURRENT_LIST_DIR}/../generated/*.c")
+
 idf_component_register(
     SRCS "watch_ui.cpp" "EventBridge.cpp" "TimerManager.cpp" "ScreenManager.cpp" ${WATCH_UI_APPLICATION_SOURCES}
-         "../generated/ui.c" "../generated/screens.c"
-         "../generated/images.c" "../generated/styles.c"
-         "../generated/ui_font_clock96.c"
+         ${EEZ_GENERATED_SOURCES}
     INCLUDE_DIRS "include" "../application/include"
     PRIV_INCLUDE_DIRS "../generated" "../application"
     REQUIRES EventBus LvglPort

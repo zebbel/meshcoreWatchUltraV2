@@ -2,7 +2,7 @@
 
 [Documentation index](../README.md) · [Application guide](ApplicationDevelopment.md) · [Architecture](../ARCHITECTURE.md) · [Task flow](../TASKS.md) · [Living specification](../WATCH_UI_STAGE8.md)
 
-**Baseline:** `zebbel/meshcoreWatchUltraV2`, `main`, `4344224b1d76176d501568650ba50fbcbdb2ebf3` (`Initial application`), verified 4 December 2026. **Status:** Stage 8.6 accepted and user-published; Stage 8.7 documentation/cleanup and host regression delivered; local deletion/build/publication pending. This is not a new firmware feature or release.
+**Baseline:** `zebbel/meshcoreWatchUltraV2`, `main`, `4344224b1d76176d501568650ba50fbcbdb2ebf3` (`Initial application`), verified 4 December 2026. **Status:** Stage 8.6 accepted and user-published; Stage 8.7 documentation/cleanup and host regression delivered; user-published at `fc186d49424d32ec77d71ddf090280c0aed02afa`; obsolete source deletion verified; native cleanup build not separately confirmed. This is not a new firmware feature or release.
 
 ## What the framework now provides
 
@@ -31,7 +31,7 @@ The published Git tree returned 314 tracked blobs and 3 pinned Git submodules. A
 | `watch_ui/application/include/WatchSettings.h` | Keep unchanged | Public compatibility surface and user-owned settings. The published initializer `000` is zero and rejected by the setter; default policy explicitly sets 5000 ms. |
 | `core/EventBus/include/events/UIEvents.h` | Keep for now | Empty placeholder included by public core `Events.h`. Removing a public include path without auditing downstream callers is not needed for this cleanup. It is distinct from the actual WatchUI `UIEvents.h`. |
 | Main/Charging/Pairing classes, optional event/timer/gesture and diagnostic APIs | Keep | Intentional extension points needed for Stage 8.8 and diagnostic access; no requirement that current application exercise each one. |
-| EEZ designer, project UI state, generated C/headers/fonts/images and `.eez-project-build` | Keep | User-owned editor/export state; generated build inputs explicitly listed. No speculative cleanup. |
+| EEZ designer, project UI state, generated C/headers/fonts/images and `.eez-project-build` | Keep | User-owned editor/export state; generated build inputs were explicitly listed during the 8.7 audit; automatic discovery supersedes that list in the subsequent EEZ build fix. No speculative cleanup. |
 | SDK config/defaults, dependency lock, CMake helpers, `.gitmodules`, licenses, pinned submodules | Keep | Build reproducibility, dependency initialization and licensing. |
 | Historical design/validation records | Keep | Needed to preserve decisions and distinguish previous proposals from current evidence. |
 
