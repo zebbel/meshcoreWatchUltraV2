@@ -2,7 +2,25 @@
 
 [WatchUI](WatchUI.md) · [EEZ](EEZ.md) · [MeshCore API](../meshcore/ApplicationAPI.md) · [Services](../services/README.md)
 
-Stage 8.1 separates user-owned code into [`watch_ui/application/`](../../watch_ui/application/). Stage 8.6 completes the initial application migration; 8.7 integrated regression remains; see the [living specification](../WATCH_UI_STAGE8.md). Work in `Application.cpp` and `DisplayPolicy.cpp`, not the old `WatchApplication.cpp`, generated screens or low-level owner loops. Stage 8.2 provides [global event subscriptions and on_event](Events.md). Stage 8.3 supplies the [32-slot timer API](Timers.md). Stage 8.4 provides [individual screen classes, lifecycle, screen-owned timers and subscriptions](Screens.md). Stage 8.5 adds [input, configurable gestures and source controls](Input.md). Use C++ bounded callbacks. All examples below are snippets for the existing UI owner, not a new task/entry point. Include the appropriate public header; check component dependencies when adding includes (e.g. direct pairing status from `Bluetooth.h` requires the Bluetooth component dependency if not already available). Avoid holding borrowed LVGL object pointers in other tasks.
+Stage 8.1 separates user-owned code into [`watch_ui/application/`](../../watch_ui/application/). Stage 8.6 completes the initial application migration; 8.7 documents and checks the published framework; Stage 8.8 will implement your requested reference application; see the [living specification](../WATCH_UI_STAGE8.md). Work in `Application.cpp` and `DisplayPolicy.cpp`, not the removed legacy source, generated screens or low-level owner loops. Stage 8.2 provides [global event subscriptions and on_event](Events.md). Stage 8.3 supplies the [32-slot timer API](Timers.md). Stage 8.4 provides [individual screen classes, lifecycle, screen-owned timers and subscriptions](Screens.md). Stage 8.5 adds [input, configurable gestures and source controls](Input.md). Use C++ bounded callbacks. All examples below are snippets for the existing UI owner, not a new task/entry point. Include the appropriate public header; check component dependencies when adding includes (e.g. direct pairing status from `Bluetooth.h` requires the Bluetooth component dependency if not already available). Avoid holding borrowed LVGL object pointers in other tasks.
+
+## Where execution starts and what to change
+
+The ESP-IDF entry point is `main/main.cpp::app_main()`. Main starts the existing WatchUI task; the owner initializes LVGL and generated EEZ objects, calls `application::init()`, initializes registered screen instances, enters the selected screen and applies deferred requests. Only this owner may use LVGL. During ordinary operation it reconciles input, dispatches subscribed events, calls the optional activity observer, applies navigation/display requests, dispatches eligible timers and services rendering if awake. See [task flow](../TASKS.md).
+
+For Stage 8.8, describe a behavior first (e.g. what the watch should show on wake, during charging, or when a message arrives). Choose global policy vs screen-local logic, subscribe to needed events, use a timer only when necessary, and update the existing EEZ objects from the owner. Do not add a periodic Main/UI tick just to watch a flag.
+
+| Question | Mechanism |
+|---|---|
+| What happens when the watch starts? | `application::init()` in `Application.cpp` |
+| What happens on a global input/message/status event? | `events::subscribe()` + `application::on_event()`; return true only to consume |
+| What happens on each screen? | Static `Screen` subclass, `init/on_enter/on_exit/on_wake/on_sleep`, screen event/timer callbacks |
+| What happens after a delay? | Global `timer::start()` or screen `start_timer()`; choose eligibility |
+| When should the display illuminate? | Explicit `display::wake/sleep`; optional activity/transition observers for reliable wake policy |
+| How to select a screen? | `navigation::show()`; separate logical selection from actual visibility |
+| How to refresh a generated binding? | Work-triggered refresh, or `eez::request_refresh()`; no fixed application tick |
+
+The examples in the linked pages are instructional only, not compiled alternatives. Existing default behavior stays unchanged in Stage 8.7. See the [regression and cleanup record](Regression.md) for the audited framework and outstanding physical checks.
 
 ## Which API to use
 
@@ -33,7 +51,7 @@ Stage 8.1 separates user-owned code into [`watch_ui/application/`](../../watch_u
 | `watch_ui/watch_ui/include/Screen.h`, `Navigation.h` | Static registration, lifecycle, selection, screen timer/subscription interfaces. |
 | `watch_ui/watch_ui/include/Display.h` | Framework display commands and cached status; no normal display policy. |
 
-The old `WatchApplication.cpp` is an uncompiled, comment-only migration notice. `WatchApplication.h` declares the three required framework hooks. The application is still part of the existing WatchUI component; do not create a second UI task or independent ESP-IDF component with circular dependencies.
+The old `WatchApplication.cpp` is an uncompiled, comment-only migration notice and is removed by Stage 8.7 local cleanup. `WatchApplication.h` declares the three required framework hooks. The application is still part of the existing WatchUI component; do not create a second UI task or independent ESP-IDF component with circular dependencies.
 
 Example `Application.cpp` hook (adapt the existing functions, do not add duplicate definitions):
 
@@ -73,7 +91,7 @@ To boot dark, remove the explicit startup wake request and adjust application wa
 
 ## Application settings and optional persistence
 
-The supplied app uses volatile `watch_ui::Settings` declared in `application/include/WatchSettings.h`; the legacy umbrella/API remain source-compatible. Actual startup settings are selected in `DisplayPolicy.cpp`: `{5000, 40, true, true}`. The historical default construction of `Settings{}` remains 10000 ms for old callers; use `get_settings()` to edit the current desired values. Call `set_settings` from the owner after initialization; it validates and signals one deferred apply pass. No NVS changes and no automatic save. ID 0 is reserved by the default application, not the framework.
+The supplied app uses volatile `watch_ui::Settings` declared in `application/include/WatchSettings.h`; the legacy umbrella/API remain source-compatible. Actual startup settings are selected in `DisplayPolicy.cpp`: `{5000, 40, true, true}`. The actual published `WatchSettings.h` at `4344224` contains `inactivity_ms = 000` (zero). `set_settings(Settings{})` is therefore invalid; the running policy still starts at 5,000 ms. Use `get_settings()` to edit the current desired values, rather than default-constructing a reset value. This user-owned initializer has not been changed by Stage 8.7. Call `set_settings` from the owner after initialization; it validates and signals one deferred apply pass. No NVS changes and no automatic save. ID 0 is reserved by the default application, not the framework.
 
 The following **documentation-only** example shows a possible versioned NVS layout, not an approved production schema. Choose a separate owned namespace/key (example `watch_app` / `prefs`) after approval. Encode fields explicitly to avoid padding or ABI-dependent blobs. On missing key/namespace choose defaults; on other errors report them and do not overwrite automatically. Unknown versions are rejected for explicit future migration. Perform storage I/O in a suitable bounded task-context workflow, not an ISR, render callback or latency-sensitive owner callback; send loaded settings to WatchUI for `set_settings`. If implementing the example, declare the existing NVS component dependency, no new storage owner required. See [NVS API](../hardware/NVS.md).
 

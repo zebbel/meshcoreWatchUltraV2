@@ -9,7 +9,7 @@
 namespace watch_ui {
     // Owner task only; volatile, no persistence.
     struct Settings {
-        uint32_t inactivity_ms = 000;
+        uint32_t inactivity_ms = 5000;
         uint8_t brightness_percent = 40;
         bool touch_wake = true;
         bool wrist_wake = true;

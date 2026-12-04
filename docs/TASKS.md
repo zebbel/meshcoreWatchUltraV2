@@ -100,9 +100,10 @@ A[Startup / init LVGL and EEZ] --> B[Application init / request target]
 B --> C[Consume cached reports and requests]
 C --> D{Shutdown hold?}
 D -->|Yes| E[Force suspend / acknowledge]
-D -->|No| F[Reconcile touch if awake]
-F --> G[Application policy decides target and timers]
-G --> H[Apply deferred display commands]
+D -->|No| F[Reconcile raw input / pre-LVGL arbitration]
+F --> O[Dispatch subscribed events within shared budget]
+O --> G[Optional activity observer / application requests]
+G --> H[Apply deferred navigation / display requests]
 H --> X[Dispatch eligible timers / apply requests]
 X --> I{Awake?}
 I -->|Yes| J[Work-triggered EEZ refresh / LVGL service]
@@ -115,7 +116,7 @@ E --> N[Wait for recovery notification]
 N --> C
 ```
 
-Owner-only EEZ/LVGL/panel, with user-owned application code under `watch_ui/application/`. Stage 8.1 supplies explicit display requests and status; normal startup/wake/sleep/USB/inactivity decisions are in the application policy. Stage 8.3 removes the mandatory 100 ms awake tick and old policy deadline. A 32-slot application-owned timer pool shares the scheduler with LVGL deadlines and 33 ms held-pointer reads. No separate task; generated refresh follows work. The initial application owns a 5 s one-shot inactivity timer. Always timers may run asleep. Touch FIFO 16 reports, overflow cancels/resynchronizes gesture. The default application handles BOOT/POWER/wrist/touch/charger wake and POWER confirmation hint without choosing new screens. System shutdown still overrides normal policy. Stage 8.2 installs a single Main-owned EventBus observer, a separate 64-record UI FIFO, nine latest-value slots and a 16-callback per-pass budget. Subscribed global callbacks run on WatchUI even while asleep; optional unsubscriptions do not disable mandatory pointer/safety processing. Stage 8.4 adds screen lifecycle, screen timer ownership and screen-specific routing in this same task; serialized EEZ fades and their bounded completion deadline join the scheduler. Stage 8.5 handles up to two retained touch reports per pass with pre-LVGL global/screen arbitration, shared 16-callback input/queue budget, cancellation and one-shot gesture deadlines. No new task or periodic tick. [Input](watch_ui/Input.md). [Screens](watch_ui/Screens.md). [Timers](watch_ui/Timers.md). [WatchUI](watch_ui/WatchUI.md), [Stage 8 specification](WATCH_UI_STAGE8.md).
+Owner-only EEZ/LVGL/panel, with user-owned application code under `watch_ui/application/`. Stage 8.1 supplies explicit display requests and status; normal startup/wake/sleep/USB/inactivity decisions are in the application policy. Stage 8.3 removes the mandatory 100 ms awake tick and old policy deadline. A 32-slot framework-owned, application-configured timer pool shares the scheduler with LVGL deadlines and 33 ms held-pointer reads. No separate task; generated refresh follows work. The initial application owns a 5 s one-shot inactivity timer. Always timers may run asleep. Touch FIFO 16 reports, overflow cancels/resynchronizes gesture. The default application handles BOOT/POWER/wrist/touch/charger wake and POWER confirmation hint without choosing new screens. System shutdown still overrides normal policy. Stage 8.2 installs a single Main-owned EventBus observer, a separate 64-record UI FIFO, nine latest-value slots and a 16-callback per-pass budget. Subscribed global callbacks run on WatchUI even while asleep; optional unsubscriptions do not disable mandatory pointer/safety processing. Stage 8.4 adds screen lifecycle, screen timer ownership and screen-specific routing in this same task; serialized EEZ fades and their bounded completion deadline join the scheduler. Stage 8.5 handles up to two retained touch reports per pass with pre-LVGL global/screen arbitration, shared 16-callback input/queue budget, cancellation and one-shot gesture deadlines. Stage 8.6 exposes optional `input::Activity` and applied display transition observers; the framework no longer calls a private application policy function. Activity reconciliation precedes timers and is independent of queued hints. No new task or periodic tick. Stage 8.7 changes no runtime scheduling. [Regression](watch_ui/Regression.md). [Input](watch_ui/Input.md). [Screens](watch_ui/Screens.md). [Timers](watch_ui/Timers.md). [WatchUI](watch_ui/WatchUI.md), [Stage 8 specification](WATCH_UI_STAGE8.md).
 
 ## GPS and Bluetooth workers
 

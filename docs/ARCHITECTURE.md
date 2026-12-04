@@ -101,7 +101,7 @@ Identity and device preferences live in NVS, authoritative node dataset on SD, m
 
 ## Source of truth
 
-[Architecture before documentation rewrite](history/Architecture-stage7.md) retains the development-era details. Current reference includes Stage 8.4 against published `4adefb4`. [Screen management](watch_ui/Screens.md) separates logical selection from LVGL completion, integrates both navigation paths, and enables screen-owned timer/event routing only when eligible; it stays inside the same WatchUI task. The [living specification](WATCH_UI_STAGE8.md) records the current acceptance/publication status and later planned interfaces. Earlier forward-looking statements in legacy documents may have been superseded.
+[Architecture before documentation rewrite](history/Architecture-stage7.md) retains the development-era details. Current reference includes the accepted and published Stage 8.6 application boundary (`4344224`) and Stage 8.7 documentation/cleanup. [Screen management](watch_ui/Screens.md) separates logical selection from LVGL completion, integrates both navigation paths, and enables screen-owned timer/event routing only when eligible; it stays inside the same WatchUI task. The [living specification](WATCH_UI_STAGE8.md) records the current acceptance/publication status and later planned interfaces. Earlier forward-looking statements in legacy documents may have been superseded.
 
 ### Stage 8.5 input arbitration
 
@@ -111,3 +111,7 @@ Identity and device preferences live in NVS, authoritative node dataset on SD, m
 ### Stage 8.6 application boundary
 
 The three application hooks live in `WatchApplication.h`; optional `input::Activity` and `display::TransitionHandler` observers replace the transitional default-policy callbacks. No hardwired framework policy or mandatory tick. User-owned `application/include/WatchSettings.h` exposes legacy source-compatible settings; actual defaults, validation and deferred application remain in `DisplayPolicy.cpp`. Main/Charging/Pairing registrations and generated content are unchanged. Stage 9 will measure CPU wakes and current without changing the working BHI260AP configuration prematurely.
+
+### Stage 8.7 framework closeout
+
+No runtime architecture changes. All normal UI behavior belongs in the user application. The optional observers preserve reliable state reconciliation without an additional task, mandatory tick or polling. The [framework closeout](watch_ui/Regression.md) records the current baseline, mock integration and safe removal. Stage 8.8 will exercise the API through user-specified UI behavior; Stage 9 will measure CPU wakes and power without compromising the accepted wrist/touch/communication behavior.

@@ -5,7 +5,7 @@
 #include <limits>
 
 // Private, single-owner scheduler. Owner instances have static lifetime;
-// screen registration/visibility will be wired into this in Stage 8.4.
+// ScreenManager supplies the current visibility and shutdown context.
 namespace watch_ui::timer_detail {
     constexpr int64_t never = std::numeric_limits<int64_t>::max();
     struct Owner {

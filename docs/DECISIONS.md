@@ -1,4 +1,4 @@
-> **Current status:** Stage 7 accepted; corrected display sleep confirmed by user and published at `5d0255e`. Stage 8.1 native build/startup verified, user-published `fc94648`; Stage 8.2 implemented and host-tested, native acceptance/publication pending. See [Stage 8 living specification](WATCH_UI_STAGE8.md). Earlier decisions and their historical context are retained.
+> **Current status:** Stage 8.1–8.6 published; Stage 8.6 native startup and ordinary functionality accepted. Stage 8.7 documentation, internal regression and cleanup delivered; Stage 8.8 reference application, then Stage 9 power optimization. See [Stage 8 living specification](WATCH_UI_STAGE8.md). Earlier decisions and their historical context are retained.
 
 # Architecture decision log — current consolidated decisions
 
@@ -152,3 +152,7 @@ Supersedes the Stage 6.4 non-wake FIFO masking decision and the Stage 8.5 startu
 ### Stage 8.6 — application migration (4 December 2026)
 
 Within approved 19B/21B scope, make loss-resistant input and applied display transition observers optional public mechanisms, rather than required default-policy hooks. Preserve callback ordering, existing deferred commands and safety interlocks. Default application registers observers and owns the 5 s policy and settings; no extra polling/deadline. Keep settings schema in user-owned header, retain compatibility names and historical struct initializer defaults, keep actual 5 s startup setting. Provide versioned NVS example only, no production storage change. Preserve EEZ contents and existing screen classes. User requested Stage 9 CPU wake frequency/power measurement after Stage 8; measurement before optimization, preserve working wake/communication. See living specification for evidence and pending native acceptance.
+
+### Stage 8.7 — framework closeout; Stage 8.8 — user-directed example (4 December 2026)
+
+User clarified that final documentation, internal regression and safe cleanup remain Stage 8.7, before the reference watch application in 8.8. Retain unused-but-public framework mechanisms for the example application, remove only the uncompiled comment-only `WatchApplication.cpp`, and keep actual user settings unchanged (published initializer is zero, default policy remains 5 s). No new application behavior, storage schema, power optimization or release. The user defines Stage 8.8 behavior; implement within application files with explanatory examples, discuss missing mechanisms first. Stage 9 follows Stage 8.8. See [Regression and cleanup](watch_ui/Regression.md).

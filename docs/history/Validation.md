@@ -103,3 +103,11 @@ Baseline `c0c1ae1`, user approved I-B/W-B/T-B. Strict C++17 syntax compilation o
 User reported failure of immediate startup FIFO service and success with non-wake FIFO interrupts enabled, identity matrix and earlier startup workaround still present. Cleanup restores published normal ready-loop behavior while retaining the two successful configuration changes. Native cleanup build, fresh-boot wrist wake without prime, step counting, other axis accuracy and power measurements pending. Earlier prime-specific host results remain historical, not regression evidence for this cleanup.
 
 Exact normalized comparison against published driver blob `3c118b4c049f745b56c5c8dd81b5b5eecb45d123` passed: only interrupt mask/comment, orientation/comment and ready log differ. Extracted actual `ready_pass()` compiled with GCC C++17 strict warnings and UBSan using mocked helper interfaces; 12 scenarios passed, including 1,000 idle iterations, IRQ/level service, rearm, asserted-pin handling, explicit refresh and timeout, steps-only, power-down, raw pending and helper failures. This is a focused host control-flow test, not a full driver or ESP-IDF build or physical IRQ test.
+
+### Stage 8.6 native acceptance and publication
+
+User log: 2026-12-04 18:03:53, ESP-IDF 6.1.1, `d7adbf3-dirty`, ELF `1d94d8af8`; display awake 2675 ms, MeshCore ready 4035 ms, BHI ready 8325 ms with both FIFO IRQs and IDs 67/52. 288 contacts/2 channels. After BLE internal free 194887 B, largest 122880 B, PSRAM 7676232 B. User confirmed ordinary functionality; published `4344224`. Earlier physical wrist wake confirmation remains valid evidence for tested hardware, not a proof of all IMU features.
+
+### Stage 8.7 framework closeout
+
+See [regression and cleanup](../watch_ui/Regression.md) and [living specification](../WATCH_UI_STAGE8.md). Actual owner and model host regression after local candidate removal of the comment-only source: 8,207 model assertions; 274 default-owner assertions/31 wait checkpoints; 150 independent-owner assertions/13 checkpoints; strict C++17/UBSan passed. Mocked hardware/RTOS/LVGL, no native ESP-IDF toolchain here. No new runtime behavior, release or GitHub publication by assistant. Native cleanup rebuild and user publication pending; Stage 8.8 reference application follows, then Stage 9 measurement.

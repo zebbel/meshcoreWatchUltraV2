@@ -2,7 +2,7 @@
 
 [Project README](../README.md) · [Architecture](ARCHITECTURE.md) · [Task reference](TASKS.md)
 
-This is the current-behavior reference including Stage 8.5 implementation against published baseline `c0c1ae1879ff8995c8f9166d8b2aca3740eef36c`. Target acceptance and publication are tracked separately in [the living specification](WATCH_UI_STAGE8.md). Public API pages refer to the real source headers. Read the owner and calling-context rules before using a function. When a call is asynchronous, its acceptance result is not completion. The previous flat documents are preserved as historical and detailed design records; prefer these organized references for current behavior.
+This is the current-behavior reference for Stage 8.7 against user-published Stage 8.6 baseline `4344224b1d76176d501568650ba50fbcbdb2ebf3`. Target acceptance and publication are tracked separately in [the living specification](WATCH_UI_STAGE8.md). Public API pages refer to the real source headers. Read the owner and calling-context rules before using a function. When a call is asynchronous, its acceptance result is not completion. The previous flat documents are preserved as historical and detailed design records; prefer these organized references for current behavior.
 
 ## Start here
 
@@ -20,6 +20,7 @@ This is the current-behavior reference including Stage 8.5 implementation agains
 | Source controls, raw input, gesture arbitration | [Input](watch_ui/Input.md) |
 | Screen classes, navigation, lifecycle | [Screens](watch_ui/Screens.md) |
 | Stage 8 requirements and progress | [Living specification](WATCH_UI_STAGE8.md) |
+| Framework closeout and safe removal | [Regression and cleanup](watch_ui/Regression.md) |
 | Writing the actual application | [Application guide](watch_ui/ApplicationDevelopment.md) |
 | EEZ exports and LVGL | [EEZ](watch_ui/EEZ.md), [LvglPort](watch_ui/LvglPort.md) |
 | Build and maintenance | [Development](DEVELOPMENT.md) |

@@ -26,7 +26,7 @@
 #include <limits>
 
 #if !LV_FONT_MONTSERRAT_20 || !LV_FONT_MONTSERRAT_28 || !LV_FONT_MONTSERRAT_30
-#error "Enable Montserrat 20, 28 and 30 in sdkconfig; see docs/WatchUI.md."
+#error "Enable Montserrat 20, 28 and 30 in sdkconfig; see docs/watch_ui/WatchUI.md."
 #endif
 
 namespace watch_ui {

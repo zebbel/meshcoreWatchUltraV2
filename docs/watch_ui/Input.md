@@ -89,7 +89,7 @@ The existing Main scheduler receives only an outstanding BOOT hold deadline; the
 
 ## Investigate wrist wake without changing the sensor
 
-The existing driver requests Bosch virtual sensor 67 (wrist tilt) and 52 (step counter); the supplied target startup logs show both enabled, but the user reports wrist wake has never worked. The pinned Bosch header also lists a separate wake gesture ID 57; that is **not** evidence that it is a compatible substitute. The existing wake policy uses the cached wrist detection sequence, independently of optional queue delivery. Startup enablement alone does not establish that the sensor generates reports or that the IRQ wakes Main.
+The driver requests Bosch virtual sensor 67 (wrist tilt) and 52 (step counter). The original pre-8.5 wrist wake failure was resolved by identity remapping and enabling both FIFO interrupt channels; the user confirmed normal battery wrist wake after removing the temporary startup FIFO workaround. Stage 8.6 preserved this configuration and the user confirmed ordinary operation. The pinned Bosch header also lists a separate wake gesture ID 57; that is **not** evidence that it is a compatible substitute. The existing wake policy uses the cached wrist detection sequence, independently of optional queue delivery. A startup enablement log alone does not establish physical detection or IRQ wake, but the separate user-confirmed battery test does establish functional wake in the tested configuration. CPU wake frequency and other IMU axes remain unmeasured.
 
 For optional diagnosis, add this one line in the existing application init, after `policy::init()`:
 
