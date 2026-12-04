@@ -5,9 +5,6 @@
 
 // User-owned normal display behavior. No hardware I/O or LVGL calls here.
 namespace watch_ui {
-// Existing internal owner notification, used only by the transitional settings
-// adapter to apply a change submitted late in an owner callback.
-void notify_owner();
 namespace {
     // Preserve the actual user-published 5 s default, not the historical 10 s.
     Settings desired{5000, 40, true, true};
@@ -65,15 +62,15 @@ Settings get_settings() { return desired; } // owner only, as in the original AP
 esp_err_t set_settings(const Settings &settings) {
     if (!is_owner_task()) return ESP_ERR_INVALID_STATE;
     if (settings.brightness_percent > 100 || settings.inactivity_ms == 0) return ESP_ERR_INVALID_ARG;
+    const auto err = input::request_activity_update(); // one existing owner notification, no polling
+    if (err != ESP_OK) return err;
     desired = settings;
     settings_pending = true;
-    notify_owner(); // retained signal; no private application deadline/poll
     return ESP_OK;
 }
 
 namespace application {
-    void policy::init() { apply_settings(); }
-
+namespace {
     void display_changed(const display::Status &status) {
         if (status.state == display::State::awake) {
             activity_at = esp_timer_get_time(); // timeout starts after successful show
@@ -84,7 +81,7 @@ namespace application {
         }
     }
 
-    void update_policy(const PolicyInput &in) {
+    void update_policy(const input::Activity &in) {
         const bool interval_changed = apply_settings();
         const bool was_charger = charger, was_held = pointer_held;
         if (in.charger_valid) charger = in.charger_connected; // retain last valid indication
@@ -100,6 +97,17 @@ namespace application {
         // rearm on unrelated event/LVGL passes: only meaningful policy changes.
         if (activity || interval_changed || was_charger != charger || was_held != pointer_held)
             arm_inactivity();
+    }
+
+} // private default policy callbacks
+
+    void policy::init() {
+        const auto activity_err = input::set_activity_handler(update_policy);
+        const auto transition_err = display::set_transition_handler(display_changed);
+        if (activity_err != ESP_OK || transition_err != ESP_OK)
+            ESP_LOGE("WatchPolicy", "Observer registration failed: %s / %s",
+                     esp_err_to_name(activity_err), esp_err_to_name(transition_err));
+        apply_settings();
     }
 
     bool policy::on_timer(TimerId id) {

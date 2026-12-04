@@ -153,3 +153,6 @@ GPS starts on first named request and stops on last successful release; CPU1 aff
 | CPU / power locks | All tasks and SDK | Priorities, no arbitrary core pinning, bounded budgets, PM locks; light sleep only when permitted |
 
 SD lock order: SD mutex → PM guard → Board gate → SDK bus. Release in reverse. No cross-task wait while holding shared-resource or snapshot locks. Higher-priority work can preempt other work; no hard real-time latency guarantees. The current scheduler relies on monotonic deadlines rather than wall clock. For actual power residency use diagnostics; no automatic continuous profiler.
+
+
+Stage 8.6: the owner delivers the optional reconciled activity callback on the same existing passes (before timer dispatch), and optional applied display-transition observer outside locks, including forced transition status. Registration adds no task, queue or periodic deadline. App settings changes request one existing owner notification; no direct private notifier call from the application. No normal callbacks during held shutdown except the applied-transition observer, which cannot defeat the interlock. Stage 9 will investigate measured CPU wake frequency/residency.

@@ -10,6 +10,27 @@ namespace watch_ui::input {
         uint32_t long_press_ms = 600, double_tap_ms = 300;
         uint16_t swipe_distance_px = 60, tap_tolerance_px = 15;
     };
+    // Reconciled input observations, independent of optional event queues.
+    // Changes may coalesce; these flags are not physical edge counts.
+    struct Activity {
+        bool key = false;            // BOOT press / POWER short / confirmation hint
+        bool wrist = false;
+        bool touch_press = false;    // observed touch press sequence changed
+        bool charger_valid = false;
+        bool charger_connected = false;
+        bool touch_activity = false; // accepted native or captured awake contact change
+        bool pointer_held = false;   // accepted/captured awake contact, not a suppressed wake contact
+    };
+    using ActivityHandler = void (*)(const Activity &);
+    // Optional single owner callback. nullptr removes it. Register during
+    // application::init() for initial charger sample and subsequent normal
+    // owner passes, after input/event processing and before timers. No new
+    // polling/deadline; not a periodic tick. Suspended on shutdown/fault.
+    esp_err_t set_activity_handler(ActivityHandler handler);
+    // Explicitly request one owner pass (e.g. deferred application settings).
+    // Does not read hardware, wake the panel, or generate input observations.
+    esp_err_t request_activity_update();
+
     // Owner-only requests. Touch controls scanning in both display states;
     // wrist controls only the wrist sensor. Boot/Power gate ordinary UI hints,
     // never physical CPU wake, PMU cutoff or mandatory shutdown confirmation.

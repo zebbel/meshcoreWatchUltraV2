@@ -1,6 +1,6 @@
 #include "TimerManager.h"
 #include "ScreenManager.h"
-#include "Application.h"
+#include "WatchApplication.h"
 #include "watch_ui.h"
 #include "PowerService.h"
 #include "esp_timer.h"

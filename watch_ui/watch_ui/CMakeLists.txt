@@ -5,7 +5,7 @@ idf_component_register(
          "../generated/ui.c" "../generated/screens.c"
          "../generated/images.c" "../generated/styles.c"
          "../generated/ui_font_clock96.c"
-    INCLUDE_DIRS "include"
+    INCLUDE_DIRS "include" "../application/include"
     PRIV_INCLUDE_DIRS "../generated" "../application"
     REQUIRES EventBus LvglPort
     PRIV_REQUIRES

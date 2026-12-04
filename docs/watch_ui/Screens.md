@@ -9,7 +9,7 @@
 3. Register the instance from `application::init()` after generated objects have been created. Use the exact enum and object pointer from generated `screens.h`.
 4. Override only the callbacks you need. Use component getters, screen-owned timers and subscriptions rather than adding another task.
 
-The initial Main, Charging and Pairing classes are intentionally empty. The designer's widgets, generated bindings and the existing display policy are unchanged. Stage 8.6 will finish the application migration. The following snippet illustrates replacing the current MainScreen class (not an additional class of the same name):
+The initial Main, Charging and Pairing classes are intentionally empty. The designer's widgets, generated bindings and the existing display policy are unchanged. Stage 8.6 completes the application boundary without inventing new screen contents or automatic navigation. Add behavior in the user-owned classes. The following snippet illustrates replacing the current MainScreen class (not an additional class of the same name):
 
 ```cpp
 #include "Screen.h"

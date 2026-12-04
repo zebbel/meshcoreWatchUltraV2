@@ -19,15 +19,8 @@ namespace watch_ui {
         esp_err_t request_refresh();
     }
 
-    // Compatibility adapter implemented by the initial USER application,
-    // not display-controller policy. Replace with user settings as Stage 8
-    // progresses. Owner task only, volatile, no persistence.
-    struct Settings {
-        uint32_t inactivity_ms = 10000;
-        uint8_t brightness_percent = 40;
-        bool touch_wake = true;
-        bool wrist_wake = true;
-    };
-    Settings get_settings();
-    esp_err_t set_settings(const Settings &settings);
 }
+
+// Compatibility for existing application callers. Framework mechanisms do
+// not use this application-owned schema.
+#include "WatchSettings.h"

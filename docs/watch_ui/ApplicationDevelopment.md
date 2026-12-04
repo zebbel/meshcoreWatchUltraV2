@@ -2,7 +2,7 @@
 
 [WatchUI](WatchUI.md) · [EEZ](EEZ.md) · [MeshCore API](../meshcore/ApplicationAPI.md) · [Services](../services/README.md)
 
-Stage 8.1 separates user-owned code into [`watch_ui/application/`](../../watch_ui/application/). The full framework redesign is in progress; see the [living specification](../WATCH_UI_STAGE8.md). Work in `Application.cpp` and `DisplayPolicy.cpp`, not the old `WatchApplication.cpp`, generated screens or low-level owner loops. Stage 8.2 provides [global event subscriptions and on_event](Events.md). Stage 8.3 supplies the [32-slot timer API](Timers.md). Stage 8.4 provides [individual screen classes, lifecycle, screen-owned timers and subscriptions](Screens.md). Stage 8.5 adds [input, configurable gestures and source controls](Input.md). Use C++ bounded callbacks. All examples below are snippets for the existing UI owner, not a new task/entry point. Include the appropriate public header; check component dependencies when adding includes (e.g. direct pairing status from `Bluetooth.h` requires the Bluetooth component dependency if not already available). Avoid holding borrowed LVGL object pointers in other tasks.
+Stage 8.1 separates user-owned code into [`watch_ui/application/`](../../watch_ui/application/). Stage 8.6 completes the initial application migration; 8.7 integrated regression remains; see the [living specification](../WATCH_UI_STAGE8.md). Work in `Application.cpp` and `DisplayPolicy.cpp`, not the old `WatchApplication.cpp`, generated screens or low-level owner loops. Stage 8.2 provides [global event subscriptions and on_event](Events.md). Stage 8.3 supplies the [32-slot timer API](Timers.md). Stage 8.4 provides [individual screen classes, lifecycle, screen-owned timers and subscriptions](Screens.md). Stage 8.5 adds [input, configurable gestures and source controls](Input.md). Use C++ bounded callbacks. All examples below are snippets for the existing UI owner, not a new task/entry point. Include the appropriate public header; check component dependencies when adding includes (e.g. direct pairing status from `Bluetooth.h` requires the Bluetooth component dependency if not already available). Avoid holding borrowed LVGL object pointers in other tasks.
 
 ## Which API to use
 
@@ -14,7 +14,7 @@ Stage 8.1 separates user-owned code into [`watch_ui/application/`](../../watch_u
 | Position | `services::gps_service::get_status`, `request_position`, temporary override | Starting competing UART owner |
 | Pairing screen | `hardware::bluetooth::get_status().active_pairing_pin` when a current passkey exists | Logging the passkey or treating an old PIN as current |
 | Display power / brightness | `watch_ui::display::wake/sleep/set_brightness/get_status` | Direct CO5300 power/gate |
-| Normal timeout and wake policy | `application/DisplayPolicy.cpp`; old `watch_ui::get_settings/set_settings` compatibility adapter | Hardcoded framework policy |
+| Normal timeout and wake policy | `application/DisplayPolicy.cpp`; application-owned `WatchSettings.h` and `watch_ui::get_settings/set_settings` compatibility API | Hardcoded framework policy |
 | Touch | [Input.h](../../watch_ui/watch_ui/include/Input.h), raw/gesture subscriptions, native LVGL events | Competing CST9217 mode control |
 | Contacts, node state | `meshcore::get_application_status`, revision getters | Reading internal runtime pointers |
 | Messaging | `send_private_message` / `send_channel_message` + result ledger | Direct radio or BLE packet send |
@@ -26,13 +26,14 @@ Stage 8.1 separates user-owned code into [`watch_ui/application/`](../../watch_u
 |---|---|
 | `application/Application.cpp` | Your startup and content hooks. Explicitly decides whether to wake at startup. |
 | `application/DisplayPolicy.cpp` | Your ordinary wake, sleep, timeout, brightness and source policy. Initial behavior migrated from Stage 7. |
-| `application/Application.h` | Global event/timer callbacks and temporary default-policy input hooks. |
+| `application/Application.h` | Private default policy declarations; required framework hooks are in `WatchApplication.h`. |
+| `application/include/WatchSettings.h` | Application settings type and compatible volatile get/set API; startup defaults in DisplayPolicy.cpp. |
 | `application/sources.cmake` | Explicit user application source list, included by existing WatchUI component. |
 | `application/screens/` | Your Main, Charging, Pairing and future individual screen classes. |
 | `watch_ui/watch_ui/include/Screen.h`, `Navigation.h` | Static registration, lifecycle, selection, screen timer/subscription interfaces. |
 | `watch_ui/watch_ui/include/Display.h` | Framework display commands and cached status; no normal display policy. |
 
-The old `WatchApplication.cpp` is an uncompiled compatibility path; its empty hooks have moved. `WatchApplication.h` remains a compatibility declaration. The application is still part of the existing WatchUI component; do not create a second UI task or independent ESP-IDF component with circular dependencies.
+The old `WatchApplication.cpp` is an uncompiled, comment-only migration notice. `WatchApplication.h` declares the three required framework hooks. The application is still part of the existing WatchUI component; do not create a second UI task or independent ESP-IDF component with circular dependencies.
 
 Example `Application.cpp` hook (adapt the existing functions, do not add duplicate definitions):
 
@@ -46,7 +47,8 @@ Example `Application.cpp` hook (adapt the existing functions, do not add duplica
 
 namespace watch_ui::application {
     void init() {
-        policy::init();           // apply user-owned defaults
+        // Retain the three navigation::register_screen calls from the delivered init.
+        policy::init();           // register observers and apply user-owned defaults
         timer::start(1, 1000, true, TimerMode::DisplayAwake); // example: handle result
         display::wake();         // explicitly choose startup visibility
     }
@@ -67,7 +69,56 @@ namespace watch_ui::application {
 
 `display::wake()` and `sleep()` are deferred, owner-only commands. For example, an EEZ action can request sleep by calling `watch_ui::display::sleep()`; the controller safely suspends rendering after the callback returns. `get_status()` distinguishes requested target from actual applied state. The supplied `DisplayPolicy.cpp` still implements USB stay-awake and other original defaults: change that application policy if you want to sleep while charging, ignore keys or change the inactivity behavior. The controller does not override your normal policy. `input::set_touch_wake_enabled()` changes off-screen scan mode only, not the decision to illuminate the display. Use `input::set_source_enabled` for independent touch/wrist/ordinary button gates; wrist leaves steps unchanged. Return true from a raw press handler to capture the contact before widgets. See [Input](Input.md).
 
-To boot dark, remove the explicit startup wake request and adjust application wake policy (e.g. the initial USB rule). Select a different existing EEZ screen using `navigation::show(id)` or native EEZ `loadScreen()` on the owner. Both use the same deferred lifecycle gateway. Select while asleep without waking, or explicitly call `display::wake()` as policy. Retain the three static registrations when editing the delivered `application::init()`; see [Screens](Screens.md) for a screen class example. The temporary `PolicyInput` and applied-state hooks are documented in [WatchUI](WatchUI.md); use the new typed event API for optional notifications; the loss-resistant default policy/accepted-pointer bridge stays until its later migration. Cache previous values, update widgets only on meaningful changes, and keep memory bounded. There is no compulsory application tick. Explicit timers control recurring work; eligible Always timers can run asleep. Refresh from current snapshots on wake. No standalone background animation/task. Subscribed events can execute while asleep; do not assume event receipt wakes the display. See [Events](Events.md) for examples and all available event types.
+To boot dark, remove the explicit startup wake request and adjust application wake policy (e.g. the initial USB rule). Select a different existing EEZ screen using `navigation::show(id)` or native EEZ `loadScreen()` on the owner. Both use the same deferred lifecycle gateway. Select while asleep without waking, or explicitly call `display::wake()` as policy. Retain the three static registrations when editing the delivered `application::init()`; see [Screens](Screens.md) for a screen class example. The supplied policy registers optional `input::set_activity_handler` and `display::set_transition_handler` observers in `policy::init()`. These are public mechanisms, not mandatory policy hooks. To replace the default behavior, remove the policy init/timer calls and register your own observers if needed. The input observer provides loss-resistant snapshot activity before timers independently of optional events; typed events remain the preferred interface for individual notifications. See [WatchUI](WatchUI.md). Cache previous values, update widgets only on meaningful changes, and keep memory bounded. There is no compulsory application tick. Explicit timers control recurring work; eligible Always timers can run asleep. Refresh from current snapshots on wake. No standalone background animation/task. Subscribed events can execute while asleep; do not assume event receipt wakes the display. See [Events](Events.md) for examples and all available event types.
+
+## Application settings and optional persistence
+
+The supplied app uses volatile `watch_ui::Settings` declared in `application/include/WatchSettings.h`; the legacy umbrella/API remain source-compatible. Actual startup settings are selected in `DisplayPolicy.cpp`: `{5000, 40, true, true}`. The historical default construction of `Settings{}` remains 10000 ms for old callers; use `get_settings()` to edit the current desired values. Call `set_settings` from the owner after initialization; it validates and signals one deferred apply pass. No NVS changes and no automatic save. ID 0 is reserved by the default application, not the framework.
+
+The following **documentation-only** example shows a possible versioned NVS layout, not an approved production schema. Choose a separate owned namespace/key (example `watch_app` / `prefs`) after approval. Encode fields explicitly to avoid padding or ABI-dependent blobs. On missing key/namespace choose defaults; on other errors report them and do not overwrite automatically. Unknown versions are rejected for explicit future migration. Perform storage I/O in a suitable bounded task-context workflow, not an ISR, render callback or latency-sensitive owner callback; send loaded settings to WatchUI for `set_settings`. If implementing the example, declare the existing NVS component dependency, no new storage owner required. See [NVS API](../hardware/NVS.md).
+
+```cpp
+#include "WatchSettings.h"
+#include "NVS.h"
+
+// Example format: version, uint32 timeout LE, brightness, two enable flags.
+// This code is NOT compiled or invoked by Stage 8.6.
+esp_err_t load_example(watch_ui::Settings &out) {
+    namespace store = hardware::nvs;
+    store::Handle h{};
+    auto err = store::open("watch_app", store::Access::read_only, h);
+    if (err != ESP_OK) return err;
+    uint8_t bytes[7]{};
+    size_t size = sizeof(bytes);
+    err = store::read_blob(h, "prefs", bytes, &size);
+    store::close(h);
+    if (err != ESP_OK) return err;
+    if (size != sizeof(bytes) || bytes[0] != 1 || bytes[5] > 100 ||
+        (bytes[6] & ~uint8_t{3})) return ESP_ERR_INVALID_RESPONSE;
+    const uint32_t ms = uint32_t(bytes[1]) | (uint32_t(bytes[2]) << 8) |
+        (uint32_t(bytes[3]) << 16) | (uint32_t(bytes[4]) << 24);
+    if (!ms) return ESP_ERR_INVALID_RESPONSE;
+    out = {ms, bytes[5], bool(bytes[6] & 1), bool(bytes[6] & 2)};
+    return ESP_OK;
+}
+esp_err_t save_example(const watch_ui::Settings &s) {
+    namespace store = hardware::nvs;
+    if (!s.inactivity_ms || s.brightness_percent > 100) return ESP_ERR_INVALID_ARG;
+    const uint32_t ms = s.inactivity_ms;
+    const uint8_t bytes[]{1, uint8_t(ms), uint8_t(ms >> 8), uint8_t(ms >> 16),
+        uint8_t(ms >> 24), s.brightness_percent,
+        uint8_t((s.touch_wake ? 1 : 0) | (s.wrist_wake ? 2 : 0))};
+    store::Handle h{};
+    auto err = store::open("watch_app", store::Access::read_write, h);
+    if (err != ESP_OK) return err;
+    err = store::write_blob(h, "prefs", bytes, sizeof(bytes));
+    if (err == ESP_OK) err = store::commit(h);
+    store::close(h);
+    return err; // caller reports failure; no unrelated erase
+}
+```
+
+Call `hardware::nvs::is_not_found(err)` to distinguish absence from read failure; do not silently replace unknown-version or corrupted data. Neither example runs by default. The application is free to use a different approved format.
 
 ## Send a message
 

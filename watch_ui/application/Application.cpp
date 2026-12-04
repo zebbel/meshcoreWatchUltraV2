@@ -6,9 +6,6 @@
 #include "screens/ChargingScreen.h"
 #include "screens/PairingScreen.h"
 #include "esp_log.h"
-#include "Input.h"
-#include "BHI260AP.h"
-#include "Timer.h"
 
 // User-owned application. The framework never automatically wakes the display.
 namespace watch_ui::application {
@@ -28,8 +25,8 @@ namespace watch_ui::application {
     }
     bool on_event(const UIEvent &event) {
         // Subscribe to any EventType in init() to receive it here. The default
-        // display policy still reconciles mandatory input snapshots, so it
-        // does not need duplicate raw-edge subscriptions or extra wake-ups.
+        // display policy registers its own optional reconciled-activity and
+        // transition observers; no duplicate subscriptions or extra wake-ups.
         (void)event;
         return false;
     }

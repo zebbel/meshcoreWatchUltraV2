@@ -1,5 +1,5 @@
 #include "watch_ui.h"
-#include "Application.h"
+#include "WatchApplication.h"
 #include "EventBridge.h"
 #include "GestureRecognizer.h"
 #include "TouchTracker.h"
@@ -145,6 +145,8 @@ TickType_t ticks_until(int64_t deadline) {
 portMUX_TYPE display_lock = portMUX_INITIALIZER_UNLOCKED;
 display::Status display_status{}, published_display{};
 bool application_initialized = false;
+input::ActivityHandler activity_handler = nullptr;
+display::TransitionHandler transition_handler = nullptr;
 bool display_pending = false, brightness_pending = false;
 // Mode selection is a mechanism; the application supplies the off-screen mode.
 bool touch_wake_enabled = false, touch_policy_pending = true;
@@ -157,7 +159,7 @@ bool captured=false, began_asleep=false, forward_wake=false;
 navigation::ScreenId contact_screen=navigation::none;
 int64_t visible_since=0;
 size_t input_callbacks=0; // reset once per owner pass
-uint32_t policy_touch_seq=0;
+uint32_t activity_touch_seq=0;
 uint32_t last_touch_drops=0;
 int64_t last_touch_at=0;
 lv_indev_t *pointer = nullptr;
@@ -186,11 +188,10 @@ void set_display_state(display::State state) {
     screen_manager::set_context(state == display::State::awake, shutdown_hold);
     publish_display();
     event_bridge::post(event::DisplayTransition{display_status});
-    // This temporary hook runs only on the owner, outside all locks. Any
-    // display requests from callbacks are deferred until a safe boundary.
-    if (application_initialized) {
+    // Optional observer, outside locks. Commands remain deferred/interlocked.
+    if (transition_handler) {
         const auto snapshot = display_status;
-        application::display_changed(snapshot);
+        transition_handler(snapshot);
     }
 }
 void set_requested_awake(bool value) {
@@ -507,7 +508,7 @@ void task(void *) {
     auto b = take_batch(true);
     seen = b.latest;
     tracker.seed(seen.finger.pressed,seen.finger.press_sequence);
-    policy_touch_seq=seen.finger.press_sequence;
+    activity_touch_seq=seen.finger.press_sequence;
     last_touch_drops=seen.finger.dropped_events;
     const auto err = lvgl_port::init();
     if (err != ESP_OK) { fail(err); }
@@ -537,10 +538,12 @@ void task(void *) {
                     screen_manager::finish_registration();
                     // Seed the last-valid normal charger indication before the first
                     // frame, just as the old owner retained its initial sample.
-                    application::PolicyInput initial_input{};
-                    initial_input.charger_valid = seen.vbus_valid;
-                    initial_input.charger_connected = seen.vbus;
-                    application::update_policy(initial_input);
+                    if (activity_handler) {
+                        input::Activity initial_input{};
+                        initial_input.charger_valid = seen.vbus_valid;
+                        initial_input.charger_connected = seen.vbus;
+                        activity_handler(initial_input);
+                    }
                     apply_requests();
                 }
             }
@@ -571,7 +574,7 @@ void task(void *) {
         if (shutdown_hold) {
             b=take_batch(true); b.count=0; b.more=false;
             tracker.seed(b.latest.finger.pressed,b.latest.finger.press_sequence);
-            policy_touch_seq=b.latest.finger.press_sequence;
+            activity_touch_seq=b.latest.finger.press_sequence;
             last_touch_drops=b.latest.finger.dropped_events;
             event_bridge::suspend(false);
             resume_after_shutdown();
@@ -627,17 +630,17 @@ void task(void *) {
             ulTaskNotifyTake(pdTRUE,1);
             continue;
         }
-        application::PolicyInput input{};
-        input.key = key && !recovering_now;
-        input.wrist = wrist && !recovering_now;
+        input::Activity activity{};
+        activity.key = key && !recovering_now;
+        activity.wrist = wrist && !recovering_now;
         const auto processed_seq=b.more && b.count ? b.reports[b.count-1].press_sequence : b.latest.finger.press_sequence;
-        input.touch_press=source_on(input::Source::Touch) && processed_seq!=policy_touch_seq;
-        policy_touch_seq=processed_seq;
-        input.charger_valid = b.latest.vbus_valid;
-        input.charger_connected = b.latest.vbus;
-        input.touch_activity = touch_activity;
-        input.pointer_held = awake && (pointer_pressed || (tracker.active() && captured && !began_asleep));
-        application::update_policy(input);
+        activity.touch_press=source_on(input::Source::Touch) && processed_seq!=activity_touch_seq;
+        activity_touch_seq=processed_seq;
+        activity.charger_valid = b.latest.vbus_valid;
+        activity.charger_connected = b.latest.vbus;
+        activity.touch_activity = touch_activity;
+        activity.pointer_held = awake && (pointer_pressed || (tracker.active() && captured && !began_asleep));
+        if (activity_handler) activity_handler(activity);
         if (input_changed || touch_activity) refresh_pending = true;
         apply_requests();
         if (faulted) continue;
@@ -760,6 +763,11 @@ bool is_owner_task() {
 }
 
 namespace display {
+    esp_err_t set_transition_handler(TransitionHandler handler) {
+        if (!is_owner_task() || !application_initialized) return ESP_ERR_INVALID_STATE;
+        transition_handler = handler;
+        return ESP_OK;
+    }
     esp_err_t wake() {
         if (!commands_allowed()) return ESP_ERR_INVALID_STATE;
         set_requested_awake(true);
@@ -798,6 +806,16 @@ namespace eez {
     }
 }
 namespace input {
+    esp_err_t set_activity_handler(ActivityHandler handler) {
+        if (!is_owner_task() || !application_initialized) return ESP_ERR_INVALID_STATE;
+        activity_handler = handler;
+        return ESP_OK;
+    }
+    esp_err_t request_activity_update() {
+        if (!is_owner_task() || !application_initialized) return ESP_ERR_INVALID_STATE;
+        notify_owner();
+        return ESP_OK;
+    }
     esp_err_t set_source_enabled(Source source, bool enabled) {
         if (!commands_allowed()) return ESP_ERR_INVALID_STATE;
         const auto i=static_cast<unsigned>(source);

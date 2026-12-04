@@ -17,6 +17,13 @@ namespace watch_ui::display {
         uint32_t revision = 0;               // Changes on published request/status changes.
     };
 
+    using TransitionHandler = void (*)(const Status &);
+    // Optional single owner callback for applied state transitions, outside
+    // locks. nullptr removes it; no immediate replay. Also observes forced
+    // shutdown/fault transitions; ordinary commands remain interlocked.
+    // Bounded/nonblocking; do not perform panel I/O. Register in app init.
+    esp_err_t set_transition_handler(TransitionHandler handler);
+
     // Owner task only, after UI initialization. Deferred, latest-wins requests;
     // ESP_OK means accepted, not applied. Never re-enter LVGL from a callback.
     // Rejected during shutdown hold/pending suspension or after a display fault.

@@ -2,7 +2,7 @@
 #include "ScreenManager.h"
 #include "EventQueue.h"
 #include "EventBus.h"
-#include "Application.h"
+#include "WatchApplication.h"
 #include "watch_ui.h"
 #include "freertos/FreeRTOS.h"
 #include "esp_timer.h"
