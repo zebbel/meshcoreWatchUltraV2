@@ -101,4 +101,4 @@ Identity and device preferences live in NVS, authoritative node dataset on SD, m
 
 ## Source of truth
 
-[Architecture before documentation rewrite](history/Architecture-stage7.md) retains the development-era details. Current reference includes Stage 8.3 against published `c972ea3`. The [living specification](WATCH_UI_STAGE8.md) records the current acceptance/publication status and later planned interfaces. Earlier forward-looking statements in legacy documents may have been superseded.
+[Architecture before documentation rewrite](history/Architecture-stage7.md) retains the development-era details. Current reference includes Stage 8.4 against published `4adefb4`. [Screen management](watch_ui/Screens.md) separates logical selection from LVGL completion, integrates both navigation paths, and enables screen-owned timer/event routing only when eligible; it stays inside the same WatchUI task. The [living specification](WATCH_UI_STAGE8.md) records the current acceptance/publication status and later planned interfaces. Earlier forward-looking statements in legacy documents may have been superseded.

@@ -12,7 +12,7 @@ namespace watch_ui {
         constexpr size_t capacity = 32;
         // Global application owner. IDs are local to an owner. Calls are
         // WatchUI-task-only after application initialization begins.
-        // ScreenVisible is reserved for screen owners (Stage 8.4).
+        // ScreenVisible is available through Screen member methods.
         // Starting an existing ID replaces its configuration and interval.
         esp_err_t start(TimerId id, uint32_t interval_ms, bool repeat = false,
                         TimerMode mode = TimerMode::DisplayAwake);

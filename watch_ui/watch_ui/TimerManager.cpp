@@ -1,4 +1,5 @@
 #include "TimerManager.h"
+#include "ScreenManager.h"
 #include "Application.h"
 #include "watch_ui.h"
 #include "PowerService.h"
@@ -50,4 +51,21 @@ namespace timer {
     }
     bool is_running(TimerId id) { return allowed() && pool.is_running(global_owner, id); }
 }
+esp_err_t Screen::start_timer(TimerId id, uint32_t ms, bool repeat, TimerMode mode) {
+    const auto *o = screen_manager::timer_owner(*this);
+    return allowed() && o ? pool.start(*o, id, ms, repeat, mode, esp_timer_get_time()) : ESP_ERR_INVALID_STATE;
+}
+esp_err_t Screen::stop_timer(TimerId id) {
+    const auto *o = screen_manager::timer_owner(*this);
+    return allowed() && o ? pool.stop(*o, id) : ESP_ERR_INVALID_STATE;
+}
+esp_err_t Screen::restart_timer(TimerId id) {
+    const auto *o = screen_manager::timer_owner(*this);
+    return allowed() && o ? pool.restart(*o, id, esp_timer_get_time()) : ESP_ERR_INVALID_STATE;
+}
+bool Screen::is_timer_running(TimerId id) const {
+    const auto *o = screen_manager::timer_owner(*this);
+    return allowed() && o && pool.is_running(*o, id);
+}
+
 }

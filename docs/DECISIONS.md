@@ -131,3 +131,7 @@ User selected Q-B + E-B (64 FIFO records, 16 callbacks per owner pass, hybrid co
 ### Stage 8.3 — approved timer identity and generated refresh (4 December 2026)
 
 User selected T-B + G-B (owner-scoped numeric timer IDs, 32 static slots, default DisplayAwake, replacement/free/restart semantics, full interval after eligibility, no catch-up; work-triggered generated refresh and optional explicit refresh rather than 100 ms cadence). Private screen-owner eligibility is ready for integration in 8.4; global ScreenVisible rejected. Preserve the user-published 5,000 ms initial application timeout. See [Timers](watch_ui/Timers.md) and [living specification](WATCH_UI_STAGE8.md).
+
+### Stage 8.4 — approved unified navigation and separate visibility (4 December 2026)
+
+User selected N-B + S-B. Source-local generated loader rename and C gateway retain the EEZ index and unmodified export. Static registry sized by generated ID range, explicit object/instance registration during application init, once-only lifecycle, serialized fades with completion observation and 2 s stall guard. Screen-owned timers share the 32 slots. Per-record recipient flags and removal of departed screen routes preserve global events and enforce the combined 16-callback budget. Visible routing is disabled during sleep, transition, fault and shutdown. Host checks passed; target acceptance pending. See [Screens](watch_ui/Screens.md) and [living specification](WATCH_UI_STAGE8.md).

@@ -104,3 +104,7 @@ Subscribe to `EventType::ShutdownConfirmation` for the observed confirmation seq
 ### Stage 8.3 timer integration
 
 All normal timer callbacks, including Always, suspend during the forced UI hold. Registered timers rearm at full intervals when eligible again after recovery; the default application cancels/recreates its inactivity timer on applied display transitions. Pending safety requests are checked between callbacks. No PowerService implementation or deadline changes. See [Timers](../watch_ui/Timers.md).
+
+### Stage 8.4 screen integration
+
+UI hold also cancels pending navigation, disables screen recipient delivery and suspends the same 32-slot timer pool regardless of owner/mode. Selected screen receives `on_sleep` on forced suspension of an awake display. Recovery preserves logical selection and prior applied power, completes any outstanding generated transition while blank and reports the exact transaction. A newly observed suspend request during blank wake aborts show and returns the panel to sleep before the normal hold processing. No service or PMU source changes. See [Screens](../watch_ui/Screens.md).

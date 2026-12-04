@@ -96,7 +96,8 @@ namespace watch_ui {
         };
         // Global application subscriptions, owner task only (not ISR-safe).
         // Initially empty. Idempotent; no automatic replay of old events.
-        // Unsubscribe discards pending records of that type. Internal pointer,
+        // Unsubscribe discards pending global delivery of that type; screen delivery
+        // is independently subscribed. Internal pointer,
         // policy reconciliation and shutdown processing are independent.
         esp_err_t subscribe(EventType type);
         esp_err_t unsubscribe(EventType type);

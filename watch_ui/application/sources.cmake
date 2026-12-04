@@ -4,4 +4,7 @@
 set(WATCH_UI_APPLICATION_SOURCES
     "${CMAKE_CURRENT_LIST_DIR}/Application.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/DisplayPolicy.cpp"
+    "${CMAKE_CURRENT_LIST_DIR}/screens/MainScreen.cpp"
+    "${CMAKE_CURRENT_LIST_DIR}/screens/ChargingScreen.cpp"
+    "${CMAKE_CURRENT_LIST_DIR}/screens/PairingScreen.cpp"
 )

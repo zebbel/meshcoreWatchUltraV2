@@ -1,0 +1,115 @@
+# Screen management and navigation — Stage 8.4
+
+[Application guide](ApplicationDevelopment.md) · [WatchUI](WatchUI.md) · [Events](Events.md) · [Timers](Timers.md) · [EEZ](EEZ.md) · [Screen.h](../../watch_ui/watch_ui/include/Screen.h) · [Navigation.h](../../watch_ui/watch_ui/include/Navigation.h) · [Living specification](../WATCH_UI_STAGE8.md)
+
+## Add a screen
+
+1. Design and export the screen in EEZ Studio. Keep all generated sources unchanged.
+2. Add a C++ class deriving from `watch_ui::Screen` under `watch_ui/application/screens/`. Instantiate it with static lifetime, and list its `.cpp` in `application/sources.cmake`.
+3. Register the instance from `application::init()` after generated objects have been created. Use the exact enum and object pointer from generated `screens.h`.
+4. Override only the callbacks you need. Use component getters, screen-owned timers and subscriptions rather than adding another task.
+
+The initial Main, Charging and Pairing classes are intentionally empty. The designer's widgets, generated bindings and the existing display policy are unchanged. Stage 8.6 will finish the application migration. The following snippet illustrates replacing the current MainScreen class (not an additional class of the same name):
+
+```cpp
+#include "Screen.h"
+#include "AXP2101.h"
+#include "screens.h"
+
+namespace watch_ui::application {
+class MainScreen : public Screen {
+public:
+    void init() override {
+        // Check these return codes in real application code.
+        subscribe(EventType::BatteryStatusChanged);
+        start_timer(1, 1000, true, TimerMode::ScreenVisible);
+    }
+    void on_wake() override { update_battery(); }
+    void on_enter() override { update_battery(); }
+    void on_timer(TimerId id) override {
+        if (id == 1) update_battery();
+    }
+    bool on_event(const UIEvent &e) override {
+        if (e.type() == EventType::BatteryStatusChanged) {
+            update_battery();
+            return true;
+        }
+        return false;
+    }
+private:
+    void update_battery() {
+        const auto battery = hardware::axp2101::get_battery_state();
+        if (battery.percentage_valid)
+            lv_bar_set_value(objects.battery_bar, battery.percentage, LV_ANIM_OFF);
+    }
+};
+}
+```
+
+In the existing `Application.cpp`, the static `main_screen` instance is registered with `navigation::register_screen(SCREEN_ID_MAIN, objects.main, main_screen)`. The equivalent registrations for Charging and Pairing are included. Keep `policy::init()`, global event/timer hooks, and the explicit startup wake unless intentionally changing your application behavior.
+
+## Navigation API
+
+Namespace `watch_ui::navigation`, header `Navigation.h`. Calls and queries are owner-only, not ISR-safe. `ScreenId = int32_t`, `none = 0`. Generated IDs come from `screens.h`.
+
+| Signature | Contract |
+|---|---|
+| `esp_err_t register_screen(ScreenId id, lv_obj_t *object, Screen &screen)` | During `application::init()` only, after generated objects exist. Reject wrong ID/object, duplicate instance or ID, and wrong task/closed registration. Static instance must remain alive; no unregister. |
+| `esp_err_t show(ScreenId id)` | Accept a deferred latest-wins selection request. Does not wake the display. `ESP_OK` means accepted, not loaded. Invalid ID -> `ESP_ERR_INVALID_ARG`; unavailable/wrong owner/fault/shutdown -> `ESP_ERR_INVALID_STATE`. Same selected ID is a no-op when applied. |
+| `ScreenId selected()` | Logical selection, including while asleep; `none` before initialization or off owner. |
+| `ScreenId visible()` | Selected ID only when its generated transition completed and the panel is successfully awake; otherwise `none`. Visibility is software state, not optical measurement. |
+| `bool is_transitioning()` | Selected generated target is not yet ready (including a load deferred until wake); false off owner. Use display status to distinguish sleep/fault. |
+
+A registered class is optional for a valid generated ID; if omitted the screen is still loadable through native EEZ actions, but has no user lifecycle/timer/event callbacks. Registry capacity follows the generated ID range, not a second fixed screen limit. The export contract is contiguous screen IDs starting at 1 and corresponding pointers in the first fields of `objects`, as used by generated `ui.c`. The framework discovers the initial generated loading/active screen through LVGL 9.5 getters after `ui_init()`; it does not force Main as an application policy. Check this contract after regenerating EEZ source.
+
+```cpp
+navigation::show(SCREEN_ID_CHARGING); // may select while asleep
+// Wake only if application policy wants to show it now:
+display::wake();
+```
+
+Both these requests are deferred, executed outside application/LVGL callbacks. Navigation is applied before ordinary display requests in an owner pass. Callbacks that request another selection queue the next request; no nested lifecycle invocation. Logical selection changes once per applied target. An in-progress generated fade is allowed to finish before invoking another generated load; the latest logical selection is the eventual load target. During intermediate fades no screen handler or visible timer is enabled. Repeated same-ID requests do not create a new animation. A shutdown hold cancels unexecuted navigation requests and prevents new requests. Recovery restores the prior applied display power and retained logical selection, not an arbitrary screen.
+
+## Lifecycle
+
+All callbacks run in the existing WatchUI task and must be bounded and nonblocking. Registration closes after `application::init()`; then each registered `init()` runs once in generated ID order, followed by the initial selected screen's `on_enter()`. Use generated object references only on this task.
+
+| Callback | Contract |
+|---|---|
+| `init()` | After EEZ creates the objects, once for each registered class. |
+| `on_exit()` | Old logical selection before ID changes. Its visible routing is already disabled. |
+| `on_enter()` | New logical selection, including asleep; not a claim that fade has completed. |
+| `on_wake()` | Selected screen on actual display wake, before blank transition service and full-frame show. Not called solely for awake navigation. |
+| `on_sleep()` | Selected screen before ordinary sleep or forced shutdown suspension; no duplicate for a panel already asleep. Not called just for navigation. |
+| `on_event(const UIEvent&)` | Unconsumed eligible subscribed event, only for the selected, loaded, awake screen. Return consumption; LVGL pointer arbitration is Stage 8.5. |
+| `on_timer(TimerId)` | Eligible expiration of this instance's timer. Inactive screens can receive Always/DisplayAwake timers as requested. |
+
+```mermaid
+sequenceDiagram
+    participant A as Application
+    participant M as ScreenManager
+    participant S as Old screen
+    participant N as New screen
+    participant E as Generated EEZ / LVGL
+    A->>M: show(new) (deferred)
+    M->>S: disable visible routing, on_exit()
+    M->>N: selected ID changes, on_enter()
+    M->>E: original generated loadScreen(new)
+    E-->>M: SCREEN_LOADED
+    Note over M,E: reconcile after LVGL service, enable routing if panel awake
+    M->>N: subscribed events / eligible timers
+```
+
+Selecting while asleep calls exit/enter without waking the panel or running LVGL. Its generated physical load and `ui_tick()` are deferred until wake, so EEZ's private current-screen index may still describe the previously loaded/queued screen during sleep. On wake, settle any prior in-flight fade while blank, load the selected target, invoke lifecycle wake before rendering, refresh generated bindings and complete a full frame before showing. LVGL completion is observed using `LV_EVENT_SCREEN_LOADED`; startup discovery uses `lv_display_get_screen_loading`. No fixed 250 ms assumed success. A bounded 2 s completion guard per generated transition faults headless on timeout; failed render/load does not create visibility. Fault cleanup disables visible routing and cancels pending selection without fabricating a normal sleep callback. A pending shutdown during blank wake prevents show when observed. Normal awake transition retains the generated 200 ms fade. LVGL pointer interaction is cancelled/disabled during transition; on completion it resumes only after a held contact is safely released. This is transition safety, not the general gesture consumption policy.
+
+## Screen-owned timers and events
+
+`Screen::start_timer(id, interval_ms, repeat=false, mode=TimerMode::ScreenVisible)`, `stop_timer(id)`, `restart_timer(id)`, `is_timer_running(id) const`. Same shared 32-slot pool as global `timer::*`, but IDs scoped to the instance. Screen defaults to ScreenVisible; global defaults to DisplayAwake. The instance must be registered; methods are owner-only. Invalid-state/argument, missing-ID and full-pool errors follow [Timers](Timers.md). A suspended registered timer still counts against capacity, resumes with a full interval and never catches up missed callbacks. Always can run while inactive/asleep (including headless after successful initialization); DisplayAwake can run for inactive screens while panel awake. ScreenVisible only after completed transition and successful show. All suspend for PowerService hold.
+
+`Screen::subscribe(EventType)`, `unsubscribe(EventType)`, `is_subscribed(EventType) const` are per-instance and owner-only. Initially empty, remain configured across selection/sleep; the producer union includes only the actually visible screen. The global handler runs first if subscribed; true consumes the event. Otherwise the captured visible screen recipient may run if still eligible/subscribed. A pending request to change selection prevents further screen routing before that selection is applied. Stale screen recipient bits are removed from the bounded UI queue when visibility changes or a subscription is removed; global deliveries remain intact. Global unsubscribe does not discard independent screen delivery. Events queued in the upstream core EventBus can still reach the bridge later; the no-stale-routing guarantee starts at UI bridge enqueue, not at a physical hardware edge. Reconcile from authoritative snapshots in enter/wake/overflow callbacks. Combined callback count is at most 16 per owner pass; a record can invoke up to two handlers. No screen callback from Main, NimBLE or ISR.
+
+## EEZ export integration
+
+The existing component builds only `generated/ui.c` with `loadScreen=watch_ui_generated_loadScreen`. The framework exposes the original C-linkage `loadScreen(enum ScreensEnum)` symbol as a deferred gateway for EEZ actions in other translation units. The generated private `currentScreen` and fade are still updated by the renamed original function at physical-load time. Generated `ui_init()` uses its same-translation-unit original loader; the framework synchronizes its actual initial target after init. Check future generated `ui.c` for new direct same-TU calls, and update the component source list when export adds files. Direct raw `lv_screen_load*()` or direct use of the renamed implementation bypasses generated bookkeeping and is unsupported (detectable unexpected active/loading state faults rather than reports stale visibility). No generated source edits. Work-triggered binding refresh remains; no mandatory periodic application tick.
+
+Host fixture and CMake stub checks are recorded in [validation](../history/Validation.md). Native ESP-IDF build, physical fades, input and power/resource behavior remain target checks.

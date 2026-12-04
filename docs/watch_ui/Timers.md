@@ -1,4 +1,4 @@
-# WatchUI application timers — Stage 8.3
+# WatchUI application and screen timers — Stages 8.3–8.4
 
 [Public header](../../watch_ui/watch_ui/include/Timer.h) · [WatchUI](WatchUI.md) · [Application guide](ApplicationDevelopment.md) · [Living specification](../WATCH_UI_STAGE8.md)
 
@@ -6,7 +6,7 @@ The existing WatchUI task owns a fixed shared pool of 32 records. There is no ti
 
 ## Global application API
 
-Namespace `watch_ui`; include `Timer.h` (also included by `Application.h` and `watch_ui.h`). `TimerId = uint16_t`, scoped to its owner. The supplied default display policy uses global ID **0** for its inactivity timer; select other IDs for your own global timers or change that policy's ID consistently. Screen owners will get their own ID namespace in 8.4; the private scheduler supports static owner identities and visibility eligibility now, but no public screen registration/API exists yet.
+Namespace `watch_ui`; include `Timer.h` (also included by `Application.h` and `watch_ui.h`). `TimerId = uint16_t`, scoped to its owner. The supplied default display policy uses global ID **0** for its inactivity timer; select other IDs for your own global timers or change that policy's ID consistently. Registered screen instances now have independent local IDs through `Screen::start_timer`, `stop_timer`, `restart_timer`, `is_timer_running` (see [Screens](Screens.md)). The same fixed pool is shared; screen default mode is ScreenVisible.
 
 | Operation | Contract |
 | --- | --- |
@@ -24,7 +24,7 @@ Only call these APIs from the WatchUI task after application initialization begi
 | --- | --- |
 | `Always` | Eligible while the display sleeps or is awake; can run headless if application initialization completed. It does not itself wake the panel. |
 | `DisplayAwake` (default) | Eligible only after successful full-frame show (applied `display::State::awake`). Suspended during sleep, waking, sleep transition and faults. |
-| `ScreenVisible` | Eligible only while its screen owner is visible and the display is awake. Private pool support in 8.3; actual screen ownership/visibility is 8.4. Rejected for global owner. |
+| `ScreenVisible` | Eligible only while its screen owner is visible and the display is awake. Public owner-bound screen methods in 8.4; the screen must be selected, loaded and visible. Rejected for global owner. |
 
 All modes suspend for a forced PowerService UI hold. Registered timers remain registered unless the application removes them. When eligible again, start a full normal interval, not the remaining interval or missed callbacks. No deadline is reported for suspended timers. Before each callback the owner checks the current shutdown request; an already executing callback cannot be preempted. Normal timer callbacks do not run during a held shutdown. On recovery, Always timers rearm when the hold is lifted and display-eligible timers rearm on successful show. The synchronous transitional display-policy hook is still called at applied transitions and may cancel/rearm its own timer; this is not a timer callback.
 
@@ -56,11 +56,11 @@ namespace watch_ui::application {
 }
 ```
 
-Handle errors from timer creation in production code. For immediate value update on wake use the current `display_changed()` hook; screen lifecycle callbacks replace that pattern in 8.4. A repeating awake timer restarts its interval after show; it does not run before the first visible frame. Use `Always` only for work that really needs to execute with the panel off.
+Handle errors from timer creation in production code. For immediate screen content update use `Screen::on_wake()` and `on_enter()`; the legacy application `display_changed()` hook still supports the default display policy. A repeating awake timer restarts its interval after show; it does not run before the first visible frame. Use `Always` only for work that really needs to execute with the panel off.
 
 ## EEZ refresh
 
-Generated `ui_tick()` is called on blank wake and before rendering following delivered events, timer callbacks, observed mandatory input changes/accepted pointer activity and held-pointer reads. Ordinary LVGL deadlines do not by themselves request another generated tick. `watch_ui::eez::request_refresh()` (in `watch_ui.h`) explicitly queues a coalesced owner-only refresh; a request made asleep is retained until wake, without waking the panel or imposing a deadline. Calls during generated refresh are coalesced into that refresh to avoid self-triggered loops. Requests rejected in uninitialized/fault/shutdown states or from another task (`ESP_ERR_INVALID_STATE`). For generated code requiring periodic evaluation, start an eligible application timer; generated refresh follows the callback even if its body does nothing. Native LVGL animation/render scheduling remains independent. Current three generated screen ticks are empty; no export changed. Native and programmatic navigation lifecycle integration comes in 8.4.
+Generated `ui_tick()` is called on blank wake and before rendering following delivered events, timer callbacks, observed mandatory input changes/accepted pointer activity and held-pointer reads. Ordinary LVGL deadlines do not by themselves request another generated tick. `watch_ui::eez::request_refresh()` (in `watch_ui.h`) explicitly queues a coalesced owner-only refresh; a request made asleep is retained until wake, without waking the panel or imposing a deadline. Calls during generated refresh are coalesced into that refresh to avoid self-triggered loops. Requests rejected in uninitialized/fault/shutdown states or from another task (`ESP_ERR_INVALID_STATE`). For generated code requiring periodic evaluation, start an eligible application timer; generated refresh follows the callback even if its body does nothing. Native LVGL animation/render scheduling remains independent. Current three generated screen ticks are empty; no export changed. Native and programmatic navigation lifecycle integration is in 8.4; selection and completed transitions also request generated refresh.
 
 ## Default inactivity policy
 

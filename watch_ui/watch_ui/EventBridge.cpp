@@ -1,4 +1,5 @@
 #include "EventBridge.h"
+#include "ScreenManager.h"
 #include "EventQueue.h"
 #include "EventBus.h"
 #include "Application.h"
@@ -13,6 +14,10 @@ void notify_owner();
 namespace {
 portMUX_TYPE lock = portMUX_INITIALIZER_UNLOCKED;
 event_bridge::Queue queue{};
+// Owner-only in-flight route, protected by the same queue lock. A global
+// callback may remove/re-add the current screen subscription before routing.
+bool screen_delivery_pending = false;
+EventType dispatch_type = EventType::Count;
 
 void observe_core(const ::events::Event &event) {
     std::visit([](const auto &payload) { event_bridge::post(payload); }, event);
@@ -97,34 +102,53 @@ bool has_work() {
     portEXIT_CRITICAL(&lock);
     return result;
 }
+void set_screen_subscriptions(uint64_t mask, bool new_recipient) {
+    portENTER_CRITICAL(&lock);
+    if (screen_delivery_pending && (new_recipient || !(mask & (uint64_t{1} << static_cast<unsigned>(dispatch_type)))))
+        screen_delivery_pending = false;
+    queue.set_screen_subscriptions(mask, new_recipient);
+    portEXIT_CRITICAL(&lock);
+}
 bool dispatch() {
-    bool delivered = false;
-    // The owner handles suspension before reaching this function. Recheck
-    // the current PowerService request between callbacks; no cross-task wait.
-    bool overflow_delivered = false;
-    for (size_t n = 0; n < events::dispatch_budget; ++n) {
-        if (services::power_service::get_status().ui_suspend_requested) return delivered;
+    bool delivered = false, overflow_delivered = false;
+    size_t callbacks = 0;
+    // Reserve room for two handlers before popping a record. Bounded even
+    // if global and screen both subscribe, or callbacks change subscriptions.
+    for (size_t n = 0; n < events::dispatch_budget && callbacks + 2 <= events::dispatch_budget; ++n) {
+        if (services::power_service::get_status().ui_suspend_requested) break;
         const int64_t now = esp_timer_get_time();
         UIEvent item{};
+        uint8_t recipients = 0;
         portENTER_CRITICAL(&lock);
-        const bool got = queue.pop(item, now, !overflow_delivered);
+        const bool got = queue.pop(item, now, !overflow_delivered, &recipients);
+        const bool global = got && (recipients & 1) && queue.subscribed(item.type());
+        screen_delivery_pending = got && (recipients & 2) && queue.screen_subscribed(item.type());
+        dispatch_type = got ? item.type() : EventType::Count;
         portEXIT_CRITICAL(&lock);
-        if (!got) return delivered;
+        if (!got) break;
         if (services::power_service::get_status().ui_suspend_requested) {
             portENTER_CRITICAL(&lock);
             queue.discard_for_shutdown();
+            screen_delivery_pending = false;
             portEXIT_CRITICAL(&lock);
-            return delivered;
+            break;
         }
         if (item.type() == EventType::Overflow) overflow_delivered = true;
-        const bool consumed = application::on_event(item);
-        delivered = true;
-        // Screen registration/propagation arrives in 8.4. No LVGL input
-        // cancellation based on this return value until the 8.5 arbitration.
-        (void)consumed;
+        bool consumed = false, ran = false;
+        if (global) { consumed = application::on_event(item); ++callbacks; ran = true; }
         portENTER_CRITICAL(&lock);
-        queue.delivered();
+        const bool to_screen = screen_delivery_pending;
+        screen_delivery_pending = false;
         portEXIT_CRITICAL(&lock);
+        if (!consumed && to_screen && !services::power_service::get_status().ui_suspend_requested && screen_manager::dispatch(item)) {
+            ++callbacks; ran = true;
+        }
+        if (ran) {
+            delivered = true;
+            portENTER_CRITICAL(&lock);
+            queue.delivered(); // counts delivered records, not individual callbacks
+            portEXIT_CRITICAL(&lock);
+        }
     }
     return delivered;
 }

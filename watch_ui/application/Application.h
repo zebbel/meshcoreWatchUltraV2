@@ -7,7 +7,7 @@
 
 namespace watch_ui::application {
     // Subscribed notifications, on the WatchUI task even while the panel sleeps.
-    // Return true to consume; screen propagation is added in 8.4. This does
+    // Return true to consume; unconsumed events reach the subscribed visible screen. This does
     // not cancel an LVGL pointer interaction (8.5 gesture arbitration).
     bool on_event(const UIEvent &event);
 
