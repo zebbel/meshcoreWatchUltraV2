@@ -15,8 +15,8 @@ namespace watch_ui::application {
         (void)event;
         return false;
     }
-    void tick() {
-        // User screen content belongs here until the screen/timer increments.
-        // Preserve the existing EEZ designer values; no invented UI content.
+    void on_timer(TimerId id) {
+        if (policy::on_timer(id)) return;
+        // Add other application-owned timer handlers here.
     }
 }

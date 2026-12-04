@@ -101,11 +101,12 @@ B --> C[Consume cached reports and requests]
 C --> D{Shutdown hold?}
 D -->|Yes| E[Force suspend / acknowledge]
 D -->|No| F[Reconcile touch if awake]
-F --> G[Application policy decides target and deadline]
+F --> G[Application policy decides target and timers]
 G --> H[Apply deferred display commands]
-H --> I{Awake?}
-I -->|Yes| J[LVGL service / due EEZ and application tick]
-I -->|No| K[No LVGL or periodic tick]
+H --> X[Dispatch eligible timers / apply requests]
+X --> I{Awake?}
+I -->|Yes| J[Work-triggered EEZ refresh / LVGL service]
+I -->|No| K[No LVGL / Always timers may run]
 J --> L[Apply callback requests / compute earliest deadline]
 K --> L
 L --> M[Wait for deadline or notification]
@@ -114,7 +115,7 @@ E --> N[Wait for recovery notification]
 N --> C
 ```
 
-Owner-only EEZ/LVGL/panel, with user-owned application code under `watch_ui/application/`. Stage 8.1 supplies explicit display requests and status; normal startup/wake/sleep/USB/inactivity decisions are in the application policy. The existing 100 ms awake tick, 33 ms held-pointer reads and LVGL deadline are retained temporarily; the application supplies its own inactivity deadline. No periodic tick while asleep. Touch FIFO 16 reports, overflow cancels/resynchronizes gesture. The default application handles BOOT/POWER/wrist/touch/charger wake and POWER confirmation hint without choosing new screens. System shutdown still overrides normal policy. Stage 8.2 installs a single Main-owned EventBus observer, a separate 64-record UI FIFO, nine latest-value slots and a 16-callback per-pass budget. Subscribed global callbacks run on WatchUI even while asleep; optional unsubscriptions do not disable mandatory pointer/safety processing. Timer pool, screen lifecycle and screen-specific routing arrive later. [WatchUI](watch_ui/WatchUI.md), [Stage 8 specification](WATCH_UI_STAGE8.md).
+Owner-only EEZ/LVGL/panel, with user-owned application code under `watch_ui/application/`. Stage 8.1 supplies explicit display requests and status; normal startup/wake/sleep/USB/inactivity decisions are in the application policy. Stage 8.3 removes the mandatory 100 ms awake tick and old policy deadline. A 32-slot application-owned timer pool shares the scheduler with LVGL deadlines and 33 ms held-pointer reads. No separate task; generated refresh follows work. The initial application owns a 5 s one-shot inactivity timer. Always timers may run asleep. Touch FIFO 16 reports, overflow cancels/resynchronizes gesture. The default application handles BOOT/POWER/wrist/touch/charger wake and POWER confirmation hint without choosing new screens. System shutdown still overrides normal policy. Stage 8.2 installs a single Main-owned EventBus observer, a separate 64-record UI FIFO, nine latest-value slots and a 16-callback per-pass budget. Subscribed global callbacks run on WatchUI even while asleep; optional unsubscriptions do not disable mandatory pointer/safety processing. Screen lifecycle and screen-specific routing arrive later. [Timers](watch_ui/Timers.md). [WatchUI](watch_ui/WatchUI.md), [Stage 8 specification](WATCH_UI_STAGE8.md).
 
 ## GPS and Bluetooth workers
 

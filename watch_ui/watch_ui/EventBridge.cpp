@@ -97,26 +97,28 @@ bool has_work() {
     portEXIT_CRITICAL(&lock);
     return result;
 }
-void dispatch() {
+bool dispatch() {
+    bool delivered = false;
     // The owner handles suspension before reaching this function. Recheck
     // the current PowerService request between callbacks; no cross-task wait.
     bool overflow_delivered = false;
     for (size_t n = 0; n < events::dispatch_budget; ++n) {
-        if (services::power_service::get_status().ui_suspend_requested) return;
+        if (services::power_service::get_status().ui_suspend_requested) return delivered;
         const int64_t now = esp_timer_get_time();
         UIEvent item{};
         portENTER_CRITICAL(&lock);
         const bool got = queue.pop(item, now, !overflow_delivered);
         portEXIT_CRITICAL(&lock);
-        if (!got) return;
+        if (!got) return delivered;
         if (services::power_service::get_status().ui_suspend_requested) {
             portENTER_CRITICAL(&lock);
             queue.discard_for_shutdown();
             portEXIT_CRITICAL(&lock);
-            return;
+            return delivered;
         }
         if (item.type() == EventType::Overflow) overflow_delivered = true;
         const bool consumed = application::on_event(item);
+        delivered = true;
         // Screen registration/propagation arrives in 8.4. No LVGL input
         // cancellation based on this return value until the 8.5 arbitration.
         (void)consumed;
@@ -124,6 +126,7 @@ void dispatch() {
         queue.delivered();
         portEXIT_CRITICAL(&lock);
     }
+    return delivered;
 }
 }
 namespace events {

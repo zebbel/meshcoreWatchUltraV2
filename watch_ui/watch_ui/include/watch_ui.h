@@ -2,6 +2,7 @@
 
 #include "esp_err.h"
 #include "Display.h"
+#include "Timer.h"
 #include <stdint.h>
 
 namespace watch_ui {
@@ -10,6 +11,12 @@ namespace watch_ui {
     void init();
     void loop();
     bool is_owner_task(); // Task context; false until the owner handle exists.
+
+    namespace eez {
+        // Owner-only deferred binding refresh, coalesced until awake.
+        // No periodic ui_tick; LVGL scheduling remains independent.
+        esp_err_t request_refresh();
+    }
 
     namespace input {
         // Stage 8.1 transitional mechanism: choose normal touch scanning

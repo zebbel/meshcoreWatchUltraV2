@@ -11,11 +11,11 @@ namespace watch_ui::application {
     // not cancel an LVGL pointer interaction (8.5 gesture arbitration).
     bool on_event(const UIEvent &event);
 
-    // Temporary loss-resistant default policy/deadline shim, independent of
+    // Temporary loss-resistant input reconciliation, independent of
     // optional raw-event delivery. The snapshot bridge reconciles wake input
     // and accepted LVGL pointer activity even if either event queue drops.
-    // All hooks run on the owner and are bounded/nonblocking. Timer migration
-    // and later lifecycle/input integration replace this shim incrementally.
+    // All hooks run on the owner and are bounded/nonblocking. Later
+    // lifecycle/input integration replaces this shim incrementally.
     struct PolicyInput {
         bool key = false;            // BOOT press / POWER short / confirmation hint
         bool wrist = false;
@@ -26,10 +26,10 @@ namespace watch_ui::application {
         bool pointer_held = false;   // accepted pointer, not a suppressed wake contact
     };
     void update_policy(const PolicyInput &input);
-    int64_t next_policy_deadline_us(); // absolute monotonic time, -1 means no deadline
     void display_changed(const display::Status &status); // applied state transition
 
     namespace policy {
         void init(); // apply user defaults; does not decide startup visibility
+        bool on_timer(TimerId id); // true if handled by default display policy
     }
 }

@@ -1,6 +1,7 @@
 #include "watch_ui.h"
 #include "Application.h"
 #include "EventBridge.h"
+#include "TimerManager.h"
 #include "LvglPort.h"
 #include "CO5300.h"
 #include "CST9217.h"
@@ -31,7 +32,6 @@ namespace power = services::power_service;
 constexpr char tag[] = "WatchUI";
 constexpr uint32_t stack_bytes = 16384;
 constexpr UBaseType_t priority = 4;
-constexpr int64_t app_interval = 100000;
 constexpr int64_t pointer_interval = 33000;
 constexpr int64_t initial_transition = 250000;
 constexpr int64_t never = std::numeric_limits<int64_t>::max();
@@ -108,7 +108,8 @@ bool pointer_pressed = false, suppress_touch = true;
 lv_point_t position{};
 uint32_t pointer_sequence = 0;
 bool awake = false, faulted = false, first_frame = true;
-int64_t next_app = never, next_lvgl = never, next_pointer = never;
+int64_t next_lvgl = never, next_pointer = never;
+bool refresh_pending = false, refreshing = false;
 Inputs seen{};
 bool shutdown_hold = false, shutdown_was_awake = false, shutdown_was_faulted = false;
 uint32_t shutdown_transaction = 0, recovery_reported = 0;
@@ -125,6 +126,7 @@ void publish_display() {
 void set_display_state(display::State state) {
     if (display_status.state == state) return;
     display_status.state = state;
+    timer_manager::set_context(state == display::State::awake, shutdown_hold);
     publish_display();
     event_bridge::post(event::DisplayTransition{display_status});
     // This temporary hook runs only on the owner, outside all locks. Any
@@ -199,13 +201,16 @@ void fail(esp_err_t err) {
     const auto sleep_err = panel::sleep();
     if (sleep_err != ESP_OK) ESP_LOGW(tag, "Display cleanup: %s", esp_err_to_name(sleep_err));
     touch::request_mode(offscreen_touch_mode());
-    next_app = next_lvgl = next_pointer = never;
+    next_lvgl = next_pointer = never;
     set_display_state(display::State::fault);
 }
-void app_tick() {
+void refresh_generated() {
+    // This is a work-triggered refresh, not an LVGL timer or periodic tick.
+    // Coalesce requests; don't feed requests made by ui_tick back into itself.
+    refresh_pending = false;
+    refreshing = true;
     ui_tick();
-    application::tick();
-    next_app = now() + app_interval; // no catch-up burst after suspension
+    refreshing = false;
 }
 void service_lvgl() {
     uint32_t delay = LV_NO_TIMER_READY;
@@ -220,7 +225,7 @@ void sleep_display() {
     lvgl_port::suspend();
     const auto err = panel::sleep();
     awake = false;
-    next_app = next_lvgl = next_pointer = never;
+    next_lvgl = next_pointer = never;
     touch::request_mode(offscreen_touch_mode());
     touch_policy_pending = false;
     if (err != ESP_OK) { fail(err); return; }
@@ -239,7 +244,7 @@ void wake_display() {
     // run while blank. No Main/mesh task is blocked. Subsequent wakes preserve
     // the application's selected screen and do not replay ui_init.
     awake = true;
-    app_tick();
+    refresh_generated();
     if (first_frame) {
         const auto until = now() + initial_transition;
         do {
@@ -261,7 +266,6 @@ void wake_display() {
     suppress_touch = finger.state != touch::State::ready ||
                      finger.mode != touch::Mode::active || finger.pressed;
     const auto shown_at = now();
-    next_app = shown_at + app_interval;
     next_lvgl = shown_at;
     set_display_state(display::State::awake);
     ESP_LOGI(tag, "Display awake");
@@ -294,6 +298,7 @@ void apply_requests() {
 }
 void suspend_for_shutdown(uint32_t transaction) {
     shutdown_hold = true;
+    timer_manager::set_context(false, true);
     shutdown_transaction = transaction;
     shutdown_was_awake = awake;
     shutdown_was_faulted = faulted;
@@ -309,7 +314,7 @@ void suspend_for_shutdown(uint32_t transaction) {
     lvgl_port::suspend();
     const auto err = panel::get_status().state == panel::State::sleeping ? ESP_OK : panel::sleep();
     awake = false;
-    next_app = next_lvgl = next_pointer = never;
+    next_lvgl = next_pointer = never;
     const auto touch_err = touch::request_mode(touch::Mode::sleeping);
     if (err != ESP_OK) {
         if (!faulted) display_status.last_error = err;
@@ -320,6 +325,7 @@ void suspend_for_shutdown(uint32_t transaction) {
 }
 void resume_after_shutdown() {
     shutdown_hold = false;
+    timer_manager::set_context(false, false);
     display_status.shutdown_held = false;
     display_status.requested_awake = shutdown_was_awake && !faulted;
     publish_display();
@@ -354,6 +360,7 @@ void task(void *) {
                 fail(initial.last_error != ESP_OK ? initial.last_error : ESP_ERR_INVALID_STATE);
             } else {
                 set_display_state(display::State::sleeping);
+                timer_manager::init();
                 application_initialized = true;
                 application::init(); // startup visibility is an application decision
                 // Seed the last-valid normal charger indication before the first
@@ -372,6 +379,10 @@ void task(void *) {
             b.latest.shutdown.confirmation_sequence != seen.shutdown.confirmation_sequence;
         const bool wrist = b.latest.wrist != seen.wrist;
         const bool touch_press = b.latest.finger.press_sequence != seen.finger.press_sequence;
+        const bool input_changed = key || wrist || touch_press ||
+            finger_changed(b.latest.finger, seen.finger) || b.count || b.overflow ||
+            b.latest.vbus_valid != seen.vbus_valid || b.latest.vbus != seen.vbus ||
+            b.latest.shutdown.revision != seen.shutdown.revision;
         seen = b.latest;
         if (seen.shutdown.ui_suspend_requested) {
             event_bridge::suspend(true);
@@ -390,7 +401,7 @@ void task(void *) {
         }
         // Optional event callbacks run even with a sleeping display. The
         // mandatory input/safety bridge remains independent of subscriptions.
-        if (application_initialized) event_bridge::dispatch();
+        if (application_initialized && event_bridge::dispatch()) refresh_pending = true;
         if (power::get_status().ui_suspend_requested) {
             // Main may not have forwarded the new suspension snapshot yet.
             // Yield instead of continuing application work or starving Main.
@@ -398,7 +409,12 @@ void task(void *) {
             continue;
         }
         if (faulted) {
-            ulTaskNotifyTake(pdTRUE, event_bridge::has_work() ? 1 : portMAX_DELAY);
+            // A previously initialized application may still use Always timers
+            // and subscribed events headless. No display/LVGL work on fault.
+            if (application_initialized) timer_manager::dispatch();
+            auto deadline = timer_manager::next_deadline();
+            if (event_bridge::has_work()) deadline = std::min(deadline, now());
+            ulTaskNotifyTake(pdTRUE, ticks_until(deadline));
             continue;
         }
         // Bridge only supplies observed changes; it makes no wake/sleep or
@@ -419,26 +435,37 @@ void task(void *) {
         input.touch_activity = touch_activity;
         input.pointer_held = pointer_pressed;
         application::update_policy(input);
+        if (input_changed || touch_activity) refresh_pending = true;
         apply_requests();
         if (faulted) continue;
+        // Process current input first so a timer cannot sleep the display on
+        // an already-observed activity/charger change. Recheck shutdown at
+        // timer dispatch and apply deferred commands after callbacks return.
+        if (timer_manager::dispatch()) refresh_pending = true;
+        apply_requests();
+        if (faulted) continue;
+        if (power::get_status().ui_suspend_requested) {
+            ulTaskNotifyTake(pdTRUE, 1);
+            continue;
+        }
         if (awake) {
             const auto t = now();
             if (pointer_pressed && t >= next_pointer) {
                 lv_indev_read(pointer);
                 next_pointer = now() + pointer_interval;
+                refresh_pending = true;
             }
-            if (t >= next_app) app_tick();
-            // Deferred commands from generated ticks or LVGL actions are
+            if (refresh_pending) refresh_generated();
+            // Deferred commands from generated refresh or LVGL actions are
             // applied only outside their callbacks, not recursively.
             if (!faulted) service_lvgl();
             apply_requests();
         }
         if (faulted) continue;
-        int64_t deadline = never;
-        if (awake) deadline = std::min({next_app, next_lvgl, next_pointer});
-        const auto application_deadline = application::next_policy_deadline_us();
-        if (application_deadline >= 0) deadline = std::min(deadline, application_deadline);
-        if (display_pending || brightness_pending || touch_policy_pending || event_bridge::has_work())
+        int64_t deadline = timer_manager::next_deadline();
+        if (awake) deadline = std::min({deadline, next_lvgl, next_pointer});
+        if (display_pending || brightness_pending || touch_policy_pending || event_bridge::has_work() ||
+            (awake && refresh_pending))
             deadline = std::min(deadline, now());
         ulTaskNotifyTake(pdTRUE, ticks_until(deadline));
     }
@@ -542,6 +569,13 @@ namespace display {
         return result;
     }
     bool is_awake() { return get_status().state == State::awake; }
+}
+namespace eez {
+    esp_err_t request_refresh() {
+        if (!commands_allowed()) return ESP_ERR_INVALID_STATE;
+        if (!refreshing) refresh_pending = true;
+        return ESP_OK;
+    }
 }
 namespace input {
     esp_err_t set_touch_wake_enabled(bool enabled) {

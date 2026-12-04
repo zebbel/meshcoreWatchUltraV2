@@ -1,7 +1,7 @@
 include("${CMAKE_CURRENT_LIST_DIR}/../application/sources.cmake")
 
 idf_component_register(
-    SRCS "watch_ui.cpp" "EventBridge.cpp" ${WATCH_UI_APPLICATION_SOURCES}
+    SRCS "watch_ui.cpp" "EventBridge.cpp" "TimerManager.cpp" ${WATCH_UI_APPLICATION_SOURCES}
          "../generated/ui.c" "../generated/screens.c"
          "../generated/images.c" "../generated/styles.c"
          "../generated/ui_font_clock96.c"

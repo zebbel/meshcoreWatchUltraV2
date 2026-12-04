@@ -81,7 +81,7 @@ Wait up to 30 s for MeshCore safe preparation. Native reception can continue dur
 
 ## Application use
 
-Compare `confirmation_sequence` against the last handled sequence during awake application ticks and select your confirmation screen. A declined prompt does not submit anything. The user must confirm before calling:
+Compare `confirmation_sequence` against the last handled sequence during subscribed confirmation events and startup/overflow reconciliation and select your confirmation screen. A declined prompt does not submit anything. The user must confirm before calling:
 
 ```cpp
 // In affirmative callback only:
@@ -100,3 +100,7 @@ The controller still forces UI, panel and touch suspension for an exact shutdown
 ### Stage 8.2 UI notifications
 
 Subscribe to `EventType::ShutdownConfirmation` for the observed confirmation sequence and `EventType::PowerStatusChanged` for current PowerService revision hints. They do not submit shutdown. The existing default snapshot policy remains loss-resistant. Optional UI event delivery is suspended/discarded during the exact-transaction forced UI hold, with reconciliation after recovery; the existing synchronous display-policy hook and transaction acknowledgements remain independent. See [WatchUI events](../watch_ui/Events.md).
+
+### Stage 8.3 timer integration
+
+All normal timer callbacks, including Always, suspend during the forced UI hold. Registered timers rearm at full intervals when eligible again after recovery; the default application cancels/recreates its inactivity timer on applied display transitions. Pending safety requests are checked between callbacks. No PowerService implementation or deadline changes. See [Timers](../watch_ui/Timers.md).

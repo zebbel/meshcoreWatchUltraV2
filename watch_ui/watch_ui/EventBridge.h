@@ -16,6 +16,6 @@ namespace watch_ui::event_bridge {
     void post(EventPayload payload);
     // Owner-only. No application callback while a shutdown suspension is pending/held.
     void suspend(bool value);
-    void dispatch();
+    bool dispatch(); // true if at least one application callback ran
     bool has_work();
 }

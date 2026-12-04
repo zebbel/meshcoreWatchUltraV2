@@ -44,6 +44,7 @@ Do not erase NVS or format SD for routine builds.
 | [MeshCore reference](docs/meshcore/README.md) | Protocol engine, storage, companion and public application API |
 | [Services](docs/services/README.md) | Time, GPS and coordinated power management |
 | [WatchUI](docs/watch_ui/WatchUI.md) | Explicit display control, owner scheduling and application policy |
+| [Application timers](docs/watch_ui/Timers.md) | Shared timer pool and work-triggered EEZ refresh |
 | [Stage 8 living specification](docs/WATCH_UI_STAGE8.md) | Approved WatchUI redesign, progress and recovery handover |
 | [Application developer guide](docs/watch_ui/ApplicationDevelopment.md) | Safe APIs and practical Stage 8 examples |
 | [EEZ integration](docs/watch_ui/EEZ.md) | Designer/export ownership and generated UI integration |
@@ -52,4 +53,4 @@ Do not erase NVS or format SD for routine builds.
 
 ## Project status
 
-Stages 1–7 are accepted for development and published at `ac206a8` (3 December 2026). Native compilation/startup, display output at Stage 6 and Stage 7 PMU configuration readback were observed. Extended physical testing was explicitly deferred; see [validation status](docs/history/Validation.md). The user confirmed the Stage 7 display-sleep correction and published it at `5d0255e`. Stage 8.1 framework foundation is native-build/startup verified and user-published at `fc94648`, with the pre-existing wrist-wake issue recorded. Stage 8.2 event system is implemented and host-tested against `fc94648`; native acceptance/publication remain pending. See the [living specification](docs/WATCH_UI_STAGE8.md). No claim is made that every physical behavior or protocol interaction has been validated.
+Stages 1–7 are accepted for development and published at `ac206a8` (3 December 2026). Native compilation/startup, display output at Stage 6 and Stage 7 PMU configuration readback were observed. Extended physical testing was explicitly deferred; see [validation status](docs/history/Validation.md). The user confirmed the Stage 7 display-sleep correction and published it at `5d0255e`. Stage 8.1 framework foundation is native-build/startup verified and user-published at `fc94648`, with the pre-existing wrist-wake issue recorded. Stage 8.2 event system is native-build/startup verified and user-published at `c972ea3`. Stage 8.3 implements application timers and work-triggered EEZ refresh; host checks passed, native acceptance/publication pending. See the [living specification](docs/WATCH_UI_STAGE8.md). No claim is made that every physical behavior or protocol interaction has been validated.
