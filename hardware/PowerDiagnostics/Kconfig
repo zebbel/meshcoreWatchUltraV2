@@ -1,0 +1,10 @@
+# Repository-owned measurement build policy. No prompt or machine-local cache
+# choice: change the default to n in this file to compile the collector out.
+config MESHCORE_POWER_DIAGNOSTICS
+    bool
+    depends on PM_ENABLE && FREERTOS_USE_TICKLESS_IDLE
+    default y
+    select PM_LIGHT_SLEEP_CALLBACKS
+    help
+        Stage 9 battery-session diagnostics. No new timers or tasks; use the
+        ESP-IDF automatic light-sleep exit callback and existing owner passes.

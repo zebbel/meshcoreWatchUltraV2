@@ -10,6 +10,7 @@
 #include "esp_log.h"
 #include "esp_rom_sys.h"
 #include "esp_sleep.h"
+#include "sdkconfig.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include <algorithm>
@@ -61,6 +62,12 @@ namespace hardware::bhi260ap {
         Status cached{}; Mailbox mailbox{};
         // Main only below, except irq_pending under lock and the ISR.
         Status live{};
+#if defined(CONFIG_MESHCORE_POWER_DIAGNOSTICS) && CONFIG_MESHCORE_POWER_DIAGNOSTICS
+        // Only irq_callbacks is ISR-written (existing lock). All other fields
+        // and the per-drain flags are Main-only. No additional FIFO reads.
+        FifoDiagnostics fifo_diagnostics{};
+        uint8_t drain_channels = 0;
+#endif
         bool dirty = false, irq_pending = false, handler_installed = false, wake_armed = false;
         bool wrist_hint = false, sensor_fault = false, significant_rearm = false;
         unsigned stuck_passes = 0;
@@ -121,6 +128,9 @@ namespace hardware::bhi260ap {
             gpio_intr_disable(pin);
             portENTER_CRITICAL_ISR(&lock);
             irq_pending = true;
+#if defined(CONFIG_MESHCORE_POWER_DIAGNOSTICS) && CONFIG_MESHCORE_POWER_DIAGNOSTICS
+            ++fifo_diagnostics.irq_callbacks;
+#endif
             portEXIT_CRITICAL_ISR(&lock);
             scheduler::wake_from_isr();
         }
@@ -291,6 +301,17 @@ namespace hardware::bhi260ap {
         uint32_t le32(const uint8_t *p){ return uint32_t(le16(p)) | (uint32_t(le16(p + 2)) << 16); }
         void fifo_callback(const bhy2_fifo_parse_data_info *info, void *){
             if(!info) return;
+#if defined(CONFIG_MESHCORE_POWER_DIAGNOSTICS) && CONFIG_MESHCORE_POWER_DIAGNOSTICS
+            switch(info->fifo_type){
+                case BHY2_FIFO_TYPE_WAKEUP:
+                    ++fifo_diagnostics.wake_callbacks; drain_channels |= 1U; break;
+                case BHY2_FIFO_TYPE_NON_WAKEUP:
+                    ++fifo_diagnostics.nonwake_callbacks; drain_channels |= 2U; break;
+                case BHY2_FIFO_TYPE_STATUS:
+                    ++fifo_diagnostics.status_callbacks; break;
+                default: ++fifo_diagnostics.other_callbacks; break;
+            }
+#endif
             const auto id = info->sensor_id;
             const auto *p = info->data_ptr;
             if(id == BHY2_SYS_ID_META_EVENT || id == BHY2_SYS_ID_META_EVENT_WU){
@@ -314,6 +335,10 @@ namespace hardware::bhi260ap {
             }
             ++frames;
             if(!(live.active & bit(d->feature))) return;
+#if defined(CONFIG_MESHCORE_POWER_DIAGNOSTICS) && CONFIG_MESHCORE_POWER_DIAGNOSTICS
+            if(d->feature == Feature::wrist) ++fifo_diagnostics.wrist_reports;
+            if(d->feature == Feature::step_counter) ++fifo_diagnostics.step_reports;
+#endif
             const auto now = scheduler::now_us();
             switch(d->feature){
                 case Feature::wrist:
@@ -360,7 +385,24 @@ namespace hardware::bhi260ap {
             if(e != ESP_OK) return error("mask GPIO8", e);
             take_irq();
             const uint32_t previous = frames;
-            if(!api("FIFO processing", [&]{ return bhy2_get_and_process_fifo(fifo, fifo_size, dev); })) return false;
+#if defined(CONFIG_MESHCORE_POWER_DIAGNOSTICS) && CONFIG_MESHCORE_POWER_DIAGNOSTICS
+            ++fifo_diagnostics.drain_calls;
+            drain_channels = 0;
+#endif
+            if(!api("FIFO processing", [&]{ return bhy2_get_and_process_fifo(fifo, fifo_size, dev); })){
+#if defined(CONFIG_MESHCORE_POWER_DIAGNOSTICS) && CONFIG_MESHCORE_POWER_DIAGNOSTICS
+                ++fifo_diagnostics.drain_failures;
+#endif
+                return false;
+            }
+#if defined(CONFIG_MESHCORE_POWER_DIAGNOSTICS) && CONFIG_MESHCORE_POWER_DIAGNOSTICS
+            switch(drain_channels){
+                case 1: ++fifo_diagnostics.wake_only_drains; break;
+                case 2: ++fifo_diagnostics.nonwake_only_drains; break;
+                case 3: ++fifo_diagnostics.mixed_drains; break;
+                default: ++fifo_diagnostics.other_or_empty_drains; break;
+            }
+#endif
             if(sensor_fault) return error("sensor fault meta event", ESP_ERR_INVALID_RESPONSE);
             if(!interrupt_status(remaining)) return false;
             // A valid burst is never a stuck-line fault. Only repeated high/no
@@ -662,5 +704,16 @@ namespace hardware::bhi260ap {
     }
     Status get_status(){
         portENTER_CRITICAL(&lock); const auto result = cached; portEXIT_CRITICAL(&lock); return result;
+    }
+    FifoDiagnostics get_fifo_diagnostics(){
+#if defined(CONFIG_MESHCORE_POWER_DIAGNOSTICS) && CONFIG_MESHCORE_POWER_DIAGNOSTICS
+        // Snapshot under the existing lock so the ISR field cannot race.
+        portENTER_CRITICAL(&lock);
+        const auto result = fifo_diagnostics;
+        portEXIT_CRITICAL(&lock);
+        return result;
+#else
+        return {};
+#endif
     }
 }

@@ -42,8 +42,8 @@ No public custom structures or constants. Parameters are booleans: `valid` indic
 
 Requires SDK PM, tickless idle and USB Serial/JTAG connection protection. An invalid sample retains/acquires protection, not evidence that USB is unplugged. The lock is independent of other SDK/driver locks; releasing it does not guarantee sleep. Display sleep does not imply system light sleep. An ambiguous PMU input can keep this guard held without keeping the display awake. Active GPS and SD work may prevent light sleep. No deep-sleep substitution or power-off API here; use [PowerService](../services/PowerService.md).
 
-The global maximum changed from 160 to 240 MHz during Stage 8.10; the minimum remains 80 MHz. [LvglPort](../watch_ui/LvglPort.md) uses a scoped maximum-frequency lock for render and DMA drain. The ceiling applies to all tasks, not just UI. Stage 8.16 does not change frequency, sleep policy or lock ownership. CPU residency, actual wake frequency and idle current are Stage 9 measurement objectives, not verified savings.
+The global maximum changed from 160 to 240 MHz during Stage 8.10; the minimum remains 80 MHz. [LvglPort](../watch_ui/LvglPort.md) uses a scoped maximum-frequency lock for render and DMA drain. The ceiling applies to all tasks, not just UI. Stage 8.16 does not change frequency, sleep policy or lock ownership. Stage 9.1 adds [PowerDiagnostics](PowerDiagnostics.md) without changing this policy. SDK-reported wake causes and light-sleep call durations are recorded during valid non-charging diagnostic windows; guard-held and confirmed battery-only time are reported separately without changing the existing safety policy. These are diagnostic proxies, not exact hardware residency or verified savings.
 
 ## Usage
 
-Foundation calls this automatically. Use PowerService diagnostics rather than changing PM locks from WatchApplication.
+Foundation calls this automatically. Use PowerService diagnostics and the [battery-session measurement procedure](PowerDiagnostics.md) rather than changing PM locks from WatchApplication.

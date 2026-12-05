@@ -5,6 +5,7 @@
 #include "freertos/task.h"
 #include "esp_log.h"
 #include "esp_timer.h"
+#include "sdkconfig.h"
 #include <atomic>
 #include <cstdlib>
 #include <limits>
@@ -17,6 +18,20 @@ namespace scheduler {
         std::atomic<SemaphoreHandle_t> signal{nullptr};
         TaskHandle_t owner = nullptr;
         int64_t next_deadline = no_deadline;
+#if defined(CONFIG_MESHCORE_POWER_DIAGNOSTICS) && CONFIG_MESHCORE_POWER_DIAGNOSTICS
+        WakeDiagnostics main_stats{};
+        // Only wake request counters are shared. Never call RTOS/PM APIs
+        // while holding this diagnostic lock; use the existing ISR primitive.
+        portMUX_TYPE stats_lock = portMUX_INITIALIZER_UNLOCKED;
+        void take_signal(SemaphoreHandle_t handle, TickType_t ticks){
+            if(xSemaphoreTake(handle, ticks) == pdTRUE) ++main_stats.signaled;
+            else ++main_stats.timed_out;
+        }
+#else
+        void take_signal(SemaphoreHandle_t handle, TickType_t ticks){
+            xSemaphoreTake(handle, ticks);
+        }
+#endif
 
         SemaphoreHandle_t owner_signal(){
             const auto handle = signal.load(std::memory_order_acquire);
@@ -53,6 +68,9 @@ namespace scheduler {
     void request_deadline(int64_t deadline_us){
         owner_signal();
         if(deadline_us < 0 || deadline_us == no_deadline) std::abort();
+#if defined(CONFIG_MESHCORE_POWER_DIAGNOSTICS) && CONFIG_MESHCORE_POWER_DIAGNOSTICS
+        ++main_stats.deadline_requests;
+#endif
         if(deadline_us < next_deadline) next_deadline = deadline_us;
     }
 
@@ -60,15 +78,43 @@ namespace scheduler {
         const auto handle = signal.load(std::memory_order_acquire);
         if(handle == nullptr) std::abort();
         // A full binary semaphore already holds a pending wake request.
+#if defined(CONFIG_MESHCORE_POWER_DIAGNOSTICS) && CONFIG_MESHCORE_POWER_DIAGNOSTICS
+        const auto result = xSemaphoreGive(handle);
+        portENTER_CRITICAL(&stats_lock);
+        ++main_stats.task_wakes;
+        if(result != pdTRUE) ++main_stats.task_coalesced;
+        portEXIT_CRITICAL(&stats_lock);
+#else
         xSemaphoreGive(handle);
+#endif
     }
 
     void wake_from_isr(){
         const auto handle = signal.load(std::memory_order_acquire);
         if(handle == nullptr) return;
         BaseType_t higher_priority_task_woken = pdFALSE;
+#if defined(CONFIG_MESHCORE_POWER_DIAGNOSTICS) && CONFIG_MESHCORE_POWER_DIAGNOSTICS
+        const auto result = xSemaphoreGiveFromISR(handle, &higher_priority_task_woken);
+        portENTER_CRITICAL_ISR(&stats_lock);
+        ++main_stats.isr_wakes;
+        if(result != pdTRUE) ++main_stats.isr_coalesced;
+        portEXIT_CRITICAL_ISR(&stats_lock);
+#else
         xSemaphoreGiveFromISR(handle, &higher_priority_task_woken);
+#endif
         if(higher_priority_task_woken == pdTRUE) portYIELD_FROM_ISR();
+    }
+
+    WakeDiagnostics get_diagnostics(){
+        owner_signal();
+#if defined(CONFIG_MESHCORE_POWER_DIAGNOSTICS) && CONFIG_MESHCORE_POWER_DIAGNOSTICS
+        portENTER_CRITICAL(&stats_lock);
+        const auto result = main_stats;
+        portEXIT_CRITICAL(&stats_lock);
+        return result;
+#else
+        return {};
+#endif
     }
 
     void wait(bool work_pending){
@@ -76,18 +122,36 @@ namespace scheduler {
         const int64_t deadline = next_deadline;
         // Each layer reports its current deadline again on the next pass.
         next_deadline = no_deadline;
+#if defined(CONFIG_MESHCORE_POWER_DIAGNOSTICS) && CONFIG_MESHCORE_POWER_DIAGNOSTICS
+        ++main_stats.passes;
+#endif
         if(work_pending || (deadline != no_deadline && deadline <= now_us())){
             // Preserve CPU fairness during sustained immediately due work.
+#if defined(CONFIG_MESHCORE_POWER_DIAGNOSTICS) && CONFIG_MESHCORE_POWER_DIAGNOSTICS
+            if(work_pending) ++main_stats.pending_work;
+            else ++main_stats.due_deadline;
+#endif
             vTaskDelay(1);
             return;
         }
         if(deadline == no_deadline){
-            xSemaphoreTake(handle, portMAX_DELAY);
+#if defined(CONFIG_MESHCORE_POWER_DIAGNOSTICS) && CONFIG_MESHCORE_POWER_DIAGNOSTICS
+            ++main_stats.indefinite_waits;
+#endif
+            take_signal(handle, portMAX_DELAY);
             return;
         }
         const int64_t remaining_us = deadline - now_us();
-        if(remaining_us <= 0) return;
+        if(remaining_us <= 0){
+#if defined(CONFIG_MESHCORE_POWER_DIAGNOSTICS) && CONFIG_MESHCORE_POWER_DIAGNOSTICS
+            ++main_stats.late_deadline;
+#endif
+            return;
+        }
         // The retained token also covers a wake arriving before this wait.
-        xSemaphoreTake(handle, deadline_ticks(static_cast<uint64_t>(remaining_us)));
+#if defined(CONFIG_MESHCORE_POWER_DIAGNOSTICS) && CONFIG_MESHCORE_POWER_DIAGNOSTICS
+        ++main_stats.timed_waits;
+#endif
+        take_signal(handle, deadline_ticks(static_cast<uint64_t>(remaining_us)));
     }
 }

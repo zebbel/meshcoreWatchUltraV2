@@ -9,15 +9,17 @@
 #include "Buttons.h"
 #include "BHI260AP.h"
 #include "Startup.h"
+#include "PowerDiagnostics.h"
 
 #include "esp_log.h"
 
 namespace hardware {
     namespace {
-        void update_usb_sleep_policy(){
+        void update_usb_sleep_policy(bool observe = false){
             const auto power = axp2101::get_battery_state();
             // Safety guard is deliberately independent of the display charger policy.
             system::update_usb_power(power.valid, power.external_power_possible);
+            if(observe) power_diagnostics::observe_power(power.valid, power.charger_connected, power.external_power_possible);
         }
     }
 
@@ -38,6 +40,7 @@ namespace hardware {
         if(button_error != ESP_OK) ESP_LOGW("hardware", "BOOT unavailable: %s; continuing", esp_err_to_name(button_error));
         const auto motion_error = bhi260ap::init();
         if(motion_error != ESP_OK) ESP_LOGW("hardware", "Motion sensor unavailable: %s; continuing", esp_err_to_name(motion_error));
+        power_diagnostics::init();
         ESP_LOGI("hardware", "Foundation initialized");
     }
 
@@ -47,6 +50,6 @@ namespace hardware {
         buttons::loop();
         cst9217::loop();
         bhi260ap::loop();
-        update_usb_sleep_policy();
+        update_usb_sleep_policy(true);
     }
 }

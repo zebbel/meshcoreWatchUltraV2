@@ -2,7 +2,7 @@
 
 [Project README](../README.md) · [Architecture](ARCHITECTURE.md) · [Task reference](TASKS.md) · [Roadmap](ROADMAP.md)
 
-This is the current-behavior reference following Stage 8.15 (user-published `8e51b1ba`) and the Stage 8.16 cleanup overlay. Native acceptance and publication of cleanup are pending. Public API pages refer to the real source headers. Read the owner and calling-context rules before using a function. When a call is asynchronous, its acceptance result is not completion. Historical records preserve earlier decisions and test evidence; prefer the organized current references when older instructions differ.
+This is the current-behavior reference following user-published Stage 8.16 (`9b4ebf5`) and the Stage 9.1 measurement overlay. The initial diagnostics passed native startup but did not produce the expected report. Revised diagnostics passed host checks; revised native build and physical measurements are pending. Public API pages refer to the real source headers. Read the owner and calling-context rules before using a function. When a call is asynchronous, its acceptance result is not completion. Historical records preserve earlier decisions and test evidence; prefer the organized current references when older instructions differ.
 
 ## Start here
 
@@ -16,6 +16,7 @@ This is the current-behavior reference following Stage 8.15 (user-published `8e5
 | Startup, scheduling and typed events | [Core index](core/README.md) |
 | Network, data, companion, node APIs | [MeshCore index](meshcore/README.md) |
 | UTC, position and power policy | [Services index](services/README.md) |
+| Battery-session wake and sleep diagnostics | [PowerDiagnostics](hardware/PowerDiagnostics.md) |
 | UI owner and explicit display control | [WatchUI](watch_ui/WatchUI.md) |
 | UI event subscriptions and recovery | [UI events](watch_ui/Events.md), [Bluetooth events](watch_ui/BluetoothEvents.md) |
 | Application timers / EEZ refresh | [Timers](watch_ui/Timers.md) |

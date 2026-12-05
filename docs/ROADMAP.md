@@ -1,4 +1,4 @@
-> **Current status (5 December 2026):** Stage 8.15 published by the user at `8e51b1ba030e5ccf293d4f4237e98439d7081b72`. Stage 8.16 cleanup is delivered for local native verification and publication. SD-backed image loading is deferred indefinitely until needed. Stage 9 is next. Earlier milestones and deferred physical checks remain historical evidence, not new acceptance claims.
+> **Current status (5 December 2026):** Stage 8.16 cleanup published by the user at `9b4ebf514e3aa41595f2ef12e0fa3940b492a750`. Stage 9.1 measurement instrumentation is delivered for local native build and battery measurements. No sleep policy changes or measured savings yet. SD-backed image loading remains deferred until needed. Earlier milestones and deferred physical checks remain historical evidence, not new acceptance claims.
 
 # Development roadmap
 
@@ -12,8 +12,9 @@
 | 8.1–8.7 | WatchUI framework, application boundary and framework cleanup — published |
 | 8.8 | Reference application and user refinements — published |
 | 8.9–8.15 | Display optimization, dirty regions, TE and 80 MHz QSPI — published |
-| 8.16 | Remove obsolete display experiments and temporary READMEs; consolidate docs — host-verified, native verification pending |
-| 9 | CPU wake frequency and power optimization — next, measurement-first |
+| 8.16 | Remove obsolete display experiments and temporary READMEs; consolidate docs — user-published |
+| 9.1 | Battery-session power and wake diagnostics — implemented, host-verified; native verification pending |
+| 9.2+ | Analyze measurements, agree and validate targeted optimizations — pending physical results |
 
 See [current documentation](README.md), [WatchUI specification](WATCH_UI_STAGE8.md), [display performance history](history/DisplayPerformance.md) and [validation](history/Validation.md). The following earlier milestone narratives retain historical decisions and evidence.
 
@@ -101,10 +102,18 @@ The published production configuration is LVGL 9.5.0 RGB565_SWAPPED, screen-size
 
 ## Stage 8.16 — cleanup and documentation closeout
 
-Baseline `8e51b1ba030e5ccf293d4f4237e98439d7081b72`. Remove failed direct-PSRAM DMA and its alignment/tail/byte-count experiment, legacy rendering/serial A/B switches, stage-specific log text and redundant refresh INFO output by default. Keep native-order public draw APIs, full/dirty rendering, automatic low-memory fallback, safe final DMA drain, TE timeout/setup recovery, 40 MHz source rollback, LVGL-only optimization, CPU lock and driver counters. Retain the user-owned Main logo and EEZ source unchanged. Remove the eight stage-specific root READMEs after extracting the overlay; previous versions remain in Git history. No test harnesses or scripts included. No persistent data or version changes. Host regression passed; native build, visual checks and local publication remain pending. See [cleanup history and deletion instructions](history/DisplayPerformance.md#stage-816--cleanup).
+Baseline `8e51b1ba030e5ccf293d4f4237e98439d7081b72`. Remove failed direct-PSRAM DMA and its alignment/tail/byte-count experiment, legacy rendering/serial A/B switches, stage-specific log text and redundant refresh INFO output by default. Keep native-order public draw APIs, full/dirty rendering, automatic low-memory fallback, safe final DMA drain, TE timeout/setup recovery, 40 MHz source rollback, LVGL-only optimization, CPU lock and driver counters. Retain the user-owned Main logo and EEZ source unchanged. Remove the eight stage-specific root READMEs after extracting the overlay; previous versions remain in Git history. No test harnesses or scripts included. No persistent data or version changes. Host regression passed; user publication confirmed at `9b4ebf5`. Separate native cleanup results and visual checks were not supplied. See [cleanup history and deletion instructions](history/DisplayPerformance.md#stage-816--cleanup).
 
 SD-card image loading is not a scheduled milestone. Implement only if a real application requirement is agreed; the Main logo is test content. No SD or image service implementation in this cleanup.
 
 ## Stage 9 — CPU wake frequency and power optimization
 
-After the cleanup is verified and uploaded, measure CPU wake count/rate and sources, automatic light-sleep residency and CPU active time, BHI260AP non-wake FIFO contribution (including steps), batching, task notifications and deadlines. Compare idle current and battery behavior under repeatable conditions. Diagnostics must be opt-in and measurement overhead controlled. Keep working wrist/touch wake, LoRa reception, BLE connectivity and all shutdown/USB safety behavior. Do not mask non-wake FIFO IRQs without evidence and an agreed alternative; the previous experiment broke wrist wake. No Stage 9 implementation or power measurement yet.
+The published cleanup is the measurement baseline. Keep working wrist/touch wake, LoRa reception, BLE connectivity and all shutdown/USB safety behavior. Do not mask non-wake FIFO IRQs without evidence and an agreed alternative; the previous experiment broke wrist wake.
+
+### 9.1 — instrumentation (revised delivery)
+
+[PowerDiagnostics](hardware/PowerDiagnostics.md) records valid non-charging diagnostic windows and separately accounts for conservative VBUS guard time and confirmed battery-only intervals, known SDK light-sleep wake causes, sleep-call elapsed-time proxies, duration distribution, candidate asserted GPIOs, Main scheduler wakes/coalescing/deadlines and BHI260AP callback/drain traffic by FIFO channel. No new diagnostic wake source, task or periodic log. Report after reconnect; repeatable BOOT replay or explicit no-report status. Source-controlled measurement configuration enabled in this increment. Existing PM and sensor policy unchanged. Initial native build/startup and reconnect passed, but the report was absent even after BOOT. The revised session boundary avoids losing a measurement when the conservative guard remains held. Revised host checks passed (71 enabled, 26 registration failure, 21 disabled); revised native build and actual measurements remain pending. The callback duration includes entry/exit overhead and cannot establish exact hardware sleep residency, CPU utilization or electrical current.
+
+### 9.2+ — evidence-driven optimization (pending)
+
+Compare equal-duration battery sessions at rest and during controlled activity, noting BLE connection and RF traffic. Measure battery-side current independently. Identify the largest avoidable wake contributors; determine whether finer owner-specific instrumentation or physical sleep timing is necessary. Agree targeted changes before implementation. Compare against 9.1 with the same settings, confirm wrist/touch wake and communication remain reliable, and repeat electrical current measurements. Compile out diagnostic collection for normal operation after measurements; restore the SDK callback option if no longer required. No optimization or release is claimed before these checks.

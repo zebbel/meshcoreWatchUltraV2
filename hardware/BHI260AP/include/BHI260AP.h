@@ -69,4 +69,24 @@ namespace hardware::bhi260ap {
     // Retry an optional hardware fault; does not change requested features.
     bool request_retry();
     Status get_status();
+
+    // Boot-local diagnostic counters, modulo 2^32. Main-only snapshot.
+    // FIFO callbacks count only registered vendor parse callbacks, not raw bytes.
+    // Drain classes describe observed wake/nonwake callbacks, not wake causes.
+    struct FifoDiagnostics {
+        uint32_t irq_callbacks = 0;
+        uint32_t drain_calls = 0;
+        uint32_t drain_failures = 0;
+        uint32_t wake_callbacks = 0;
+        uint32_t nonwake_callbacks = 0;
+        uint32_t status_callbacks = 0;
+        uint32_t other_callbacks = 0;
+        uint32_t wake_only_drains = 0;
+        uint32_t nonwake_only_drains = 0;
+        uint32_t mixed_drains = 0;
+        uint32_t other_or_empty_drains = 0;
+        uint32_t wrist_reports = 0;
+        uint32_t step_reports = 0;
+    };
+    FifoDiagnostics get_fifo_diagnostics();
 }

@@ -2,7 +2,7 @@
 
 Native ESP-IDF firmware for the **LilyGO T-Watch Ultra (ESP32-S3)**, turning the smartwatch into a MeshCore LoRa communication device with a local graphical interface. The project combines a native MeshCore companion node, smartphone Bluetooth connectivity, persistent node configuration, GNSS, motion sensing and coordinated power management. The watch interface is built with LVGL and EEZ Studio; the application and generated screen design are user-owned.
 
-Networking runs independently of the display and application task, so the radio can remain available while the display sleeps. This is a companion node, not a packet repeater. The firmware, application-controlled WatchUI framework and reference application are implemented. Display optimization through Stage 8.15 is user-published; Stage 8.16 consolidates the implementation and documentation before Stage 9 power measurements.
+Networking runs independently of the display and application task, so the radio can remain available while the display sleeps. This is a companion node, not a packet repeater. The firmware, application-controlled WatchUI framework and reference application are implemented. Display optimization and cleanup through Stage 8.16 are user-published. Stage 9.1 adds battery-session wake and power diagnostics before any further changes to sleep policy.
 
 ## Features
 
@@ -44,6 +44,7 @@ All default configuration is repository-owned; no custom command-line build para
 | [Core reference](docs/core/README.md) | Startup, Scheduler and EventBus |
 | [MeshCore reference](docs/meshcore/README.md) | Protocol engine, storage, companion and public application API |
 | [Services](docs/services/README.md) | Time, GPS and coordinated power management |
+| [Power diagnostics](docs/hardware/PowerDiagnostics.md) | Battery-session wake measurement and USB report procedure |
 | [WatchUI](docs/watch_ui/WatchUI.md) | Explicit display control, owner scheduling and application policy |
 | [CO5300 driver](docs/hardware/CO5300.md) and [LVGL port](docs/watch_ui/LvglPort.md) | Current display transport, rendering, memory and diagnostics |
 | [Input and gestures](docs/watch_ui/Input.md) | Source control, gesture arbitration, BOOT timing and wrist diagnostics |
@@ -59,6 +60,6 @@ All default configuration is repository-owned; no custom command-line build para
 
 ## Project status
 
-Stages 1–8.15 are user-published. Stage 7 display sleep was corrected; Stage 8.5 battery wrist wake was confirmed with both BHI260AP FIFO interrupts enabled. The native Stage 8.14 dirty-region and TE tests passed, and the Stage 8.15 native boot requested 80 MHz QSPI without reported transport faults in the supplied test log. Optical long-term stability, actual electrical clock, RF/sensor behavior where deferred and power measurements remain unverified. Consult [validation](docs/history/Validation.md), the [living specification](docs/WATCH_UI_STAGE8.md) and [display history](docs/history/DisplayPerformance.md) rather than interpreting publication as exhaustive hardware acceptance.
+Stages 1–8.16 are user-published. Stage 7 display sleep was corrected; Stage 8.5 battery wrist wake was confirmed with both BHI260AP FIFO interrupts enabled. The native Stage 8.14 dirty-region and TE tests passed, and the Stage 8.15 native boot requested 80 MHz QSPI without reported transport faults in the supplied test log. Optical long-term stability, actual electrical clock, RF/sensor behavior where deferred and power measurements remain unverified. Consult [validation](docs/history/Validation.md), the [living specification](docs/WATCH_UI_STAGE8.md) and [display history](docs/history/DisplayPerformance.md) rather than interpreting publication as exhaustive hardware acceptance.
 
-Stage 8.16 removes obsolete display experiment paths, defaults per-refresh timing logs to off and consolidates temporary stage READMEs. Native verification and user publication are pending. The Main logo is test content owned by the EEZ application; SD image loading is deferred until a real application needs it. Stage 9 is CPU wake frequency and power optimization, starting with measurement rather than changes to working wake/radio behavior.
+Stage 8.16 removes obsolete display experiment paths, defaults per-refresh timing logs to off and consolidates temporary stage READMEs. The user published cleanup at `9b4ebf514e3aa41595f2ef12e0fa3940b492a750`; separate native cleanup results have not been supplied. The Main logo is test content owned by the EEZ application; SD image loading is deferred until a real application needs it. Stage 9.1 implements [battery-session diagnostics](docs/hardware/PowerDiagnostics.md), starting with measurement rather than changes to working wake/radio behavior. Initial native build/startup passed but report capture failed. The revised Stage 9.1 collector separates the normal charger indication from the VBUS guard and supports repeatable BOOT replay; revised host checks passed. Revised native build, sleep measurements and power optimization remain pending.
