@@ -10,12 +10,19 @@ namespace hardware::co5300 {
     constexpr uint8_t default_brightness = 40;
     constexpr int transfer_rows = 50;
 
+    // Stage 8.15: experimental dedicated display QSPI clock. 40 MHz is the
+    // hardware-verified rollback. This setting also applies to panel commands.
+    // Requested rate; the LCD IO API does not expose actual SCLK readback.
+    constexpr unsigned qspi_clock_hz = 80000000;
+    static_assert(qspi_clock_hz > 0 && qspi_clock_hz <= 80000000,
+                  "Display QSPI clock must be within the ESP32-S3 master range");
+
     // A/B options: false restores Stage 8.11 byte order; direct DMA is
     // experimental and deliberately opt-in (requires ESP-IDF 6.1+).
     constexpr bool render_swapped_rgb565 = true;
     constexpr bool enable_direct_psram_dma = false;
-    // Stage 8.14 optional optical experiment. Enable in source only after
-    // checking dirty updates. TE is not an atomic frame swap.
+    // Stage 8.14: TE edges verified on hardware; keep enabled for the
+    // Stage 8.15 clock experiment. TE is not an atomic frame swap.
     constexpr bool enable_te_sync = true;
     constexpr size_t direct_dma_alignment = 64;
     enum class PixelOrder : uint8_t { native, wire };

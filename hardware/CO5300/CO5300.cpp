@@ -22,7 +22,7 @@ namespace hardware::co5300 {
     namespace {
         constexpr char tag[] = "CO5300";
         constexpr spi_host_device_t host = SPI3_HOST;
-        constexpr unsigned spi_hz = 40000000;
+        constexpr unsigned spi_hz = qspi_clock_hz;
         constexpr int x_gap = 22;
 #if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(6, 1, 0)
         constexpr bool direct_enabled = enable_direct_psram_dma;
@@ -309,7 +309,7 @@ namespace hardware::co5300 {
         status.state = State::awake;
         err = sleep();
         if(err == ESP_OK) {
-            ESP_LOGI(tag, "Initialized: %dx%d RGB565, SPI3 QSPI %u Hz, offset=(%d,0); sleeping, ALDO2 retained",
+            ESP_LOGI(tag, "Initialized: %dx%d RGB565, SPI3 QSPI requested %u Hz, offset=(%d,0); sleeping, ALDO2 retained",
                      width, height, spi_hz, x_gap);
             ESP_LOGI(tag, "Direct PSRAM DMA: %s (aligned full-frame regions only)",
                      direct_enabled ? "enabled/experimental" : "off");
