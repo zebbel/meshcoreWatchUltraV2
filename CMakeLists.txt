@@ -16,10 +16,10 @@ include($ENV{IDF_PATH}/tools/cmake/project.cmake)
 idf_build_set_property(MINIMAL_BUILD ON)
 project(meshcoreWatchUltraV2)
 
-# Stage 8.13: optimize only the pinned LVGL component. Keep the global
+# Optimize only the pinned LVGL component. Keep the global
 # sdkconfig optimization and assertion policy, and other components, intact.
 # Apply after project() so the managed component library already exists.
 # Unconditional repository-owned policy; no machine-local cache switch.
 idf_component_get_property(meshcore_lvgl_lib lvgl__lvgl COMPONENT_LIB)
 target_compile_options(${meshcore_lvgl_lib} PRIVATE -O2)
-message(STATUS "Stage 8.13: LVGL compiler optimization -O2 (${meshcore_lvgl_lib})")
+message(STATUS "LVGL compiler optimization -O2 (${meshcore_lvgl_lib})")

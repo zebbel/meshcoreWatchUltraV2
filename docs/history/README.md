@@ -1,25 +1,17 @@
 # Development history and evidence
 
-[Documentation home](../README.md) · [Validation](Validation.md)
+[Documentation home](../README.md) · [Roadmap](../ROADMAP.md) · [Validation](Validation.md)
 
-The current manual is organized by subsystem. Original flat documents remain in their original locations to preserve existing links and detailed engineering decisions; they are legacy design/validation records, not the primary current reference. Historical notes may describe implementation states or test plans that were later superseded. No historical test has been reclassified as passed. Source of truth for runtime is the published Stage 7 commit and its actual headers.
+The current manual is organized by subsystem. Historical notes preserve earlier implementation states, decisions and test plans. They are not current configuration instructions. The current published source and public headers are the runtime source of truth; [Stage 8 living specification](../WATCH_UI_STAGE8.md) tracks acceptance and publication separately. No deferred physical test has been reclassified as passed.
 
 ## Milestones and decisions
 
-- [Current milestone summary and validation](Validation.md)
-- [Original roadmap](../ROADMAP.md) and [decision log](../DECISIONS.md), with acceptance update at the top.
-- [Previous architecture](Architecture-stage7.md), archived locally.
-- [Previous README](https://github.com/zebbel/meshcoreWatchUltraV2/blob/ac206a8d4c77d1401f24616ac5170b930ec51e45/README.md) and [previous development guide](https://github.com/zebbel/meshcoreWatchUltraV2/blob/ac206a8d4c77d1401f24616ac5170b930ec51e45/docs/DEVELOPMENT.md), preserved by immutable baseline links.
-- [MeshCore production baseline / target evidence](../MeshCoreProductionBaseline.md).
+- [Current roadmap](../ROADMAP.md) and [historical decision log](../DECISIONS.md).
+- [Stage 8.7 framework regression and safe cleanup](../watch_ui/Regression.md).
+- [Stage 8.9–8.16 display performance and cleanup](DisplayPerformance.md), including target measurements, obsolete experiment decisions and exact local deletion instructions.
+- [Stage 7 architecture](Architecture-stage7.md) and [earlier validation](Validation.md), archived locally.
+- [Stage 7 published source and original flat documentation](https://github.com/zebbel/meshcoreWatchUltraV2/tree/ac206a8d4c77d1401f24616ac5170b930ec51e45/docs), including the hardware, services, MeshCore, dependency and production baseline records. These documents were reorganized; their original paths are no longer necessarily present in the current checkout.
+- [Stage 7 production baseline / target evidence](https://github.com/zebbel/meshcoreWatchUltraV2/blob/ac206a8d4c77d1401f24616ac5170b930ec51e45/docs/MeshCoreProductionBaseline.md).
+- [Stage 8.15 published source and original stage-specific READMEs](https://github.com/zebbel/meshcoreWatchUltraV2/tree/8e51b1ba030e5ccf293d4f4237e98439d7081b72), before Stage 8.16 removal. Their detailed experimental instructions remain available there; use current [CO5300](../hardware/CO5300.md) and [LvglPort](../watch_ui/LvglPort.md) references instead.
 
-## Historical technical records (original paths)
-
-| Area | Records |
-| --- | --- |
-| Core | [Startup](../STARTUP.md), [Scheduler](../SCHEDULER.md), [EventBus](../EVENTBUS.md) |
-| Hardware | [Board](../BOARD.md), [AXP2101](../AXP2101.md), [XL9555](../XL9555.md), [CO5300](../CO5300.md), [CST9217](../CST9217.md), [Buttons](../Buttons.md), [BHI260AP](../BHI260AP.md), [SX1262](../SX1262.md), [Bluetooth](../Bluetooth.md), [MIA-M10Q](../MIA_M10Q.md), [PCF85063A](../PCF85063A.md), [SD](../SD.md), [NVS](../NVS.md) |
-| MeshCore | [Task](../MeshCoreTask.md), [Port](../MeshCorePort.md), [RadioAdapter](../RadioAdapter.md), [Engine](../MeshCoreEngine.md), [Storage](../MeshCoreStorage.md), [Messaging](../MeshCoreMessaging.md), [Inbox](../MeshCoreInbox.md), [Sync](../MeshCoreSync.md), [Application API](../MeshCoreApplicationAPI.md), [Companion](../MeshCoreCompanion.md), [Protocol conformance](../MeshCoreProtocolConformance.md), [Advanced](../MeshCoreAdvanced.md), [Data plane](../MeshCoreDataPlane.md), [Remote CLI](../MeshCoreRemoteCLI.md), [Local services](../MeshCoreLocalServices.md), [Reset lifecycle](../MeshCoreResetLifecycle.md) |
-| Services and UI | [TimeService](../TimeService.md), [GPSService](../GPSService.md), [PowerService](../PowerService.md), [WatchUI](../WatchUI.md), [LvglPort](../LvglPort.md) |
-| Dependencies | [Submodule integration](../Submodules.md), [Bosch verification](../BHI260AP.md) |
-
-The current hardware/API pages link to corresponding historical records for more implementation detail. Current build guide supersedes old manual submodule setup for normal builds. Old test plans are not required development gates. No original files need deleting to install the new docs.
+Current build guide supersedes old manual submodule setup and experimental command-line settings. Old test plans are not required development gates. No historical firmware sources or user-owned generated assets need deleting during Stage 8.16; see the exact README deletion list in the display history.

@@ -15,7 +15,7 @@ namespace hardware::system {
         // or the PMU has not provided a valid power sample.
         esp_pm_lock_handle_t usb_sleep_lock = nullptr;
         bool usb_sleep_locked = false;
-        // Stage 8.10 A/B setting: global DFS ceiling, not a UI-only clock.
+        // Global DFS ceiling, not a UI-only clock.
         constexpr int max_cpu_mhz = 240;
     }
 

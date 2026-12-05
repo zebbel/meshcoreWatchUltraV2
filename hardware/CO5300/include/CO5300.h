@@ -10,21 +10,16 @@ namespace hardware::co5300 {
     constexpr uint8_t default_brightness = 40;
     constexpr int transfer_rows = 50;
 
-    // Stage 8.15: experimental dedicated display QSPI clock. 40 MHz is the
-    // hardware-verified rollback. This setting also applies to panel commands.
+    // Dedicated display QSPI clock. 40 MHz is the verified rollback.
+    // This setting applies to both panel commands and pixel transfers.
     // Requested rate; the LCD IO API does not expose actual SCLK readback.
     constexpr unsigned qspi_clock_hz = 80000000;
     static_assert(qspi_clock_hz > 0 && qspi_clock_hz <= 80000000,
                   "Display QSPI clock must be within the ESP32-S3 master range");
 
-    // A/B options: false restores Stage 8.11 byte order; direct DMA is
-    // experimental and deliberately opt-in (requires ESP-IDF 6.1+).
-    constexpr bool render_swapped_rgb565 = true;
-    constexpr bool enable_direct_psram_dma = false;
-    // Stage 8.14: TE edges verified on hardware; keep enabled for the
-    // Stage 8.15 clock experiment. TE is not an atomic frame swap.
+    // TE edges were verified on hardware. Disable only for fault diagnosis;
+    // synchronization is not an atomic frame swap.
     constexpr bool enable_te_sync = true;
-    constexpr size_t direct_dma_alignment = 64;
     enum class PixelOrder : uint8_t { native, wire };
 
     enum class State : uint8_t { uninitialized, sleeping, awake, fault };
@@ -43,7 +38,6 @@ namespace hardware::co5300 {
         uint64_t bytes = 0;
         uint64_t conversion_us = 0; // Byte swap only (8.12+).
         uint64_t copy_us = 0;
-        uint64_t direct_bytes = 0;
         uint64_t submit_us = 0;
         uint64_t wait_us = 0;
         uint64_t inflight_us = 0;
@@ -84,9 +78,7 @@ namespace hardware::co5300 {
     esp_err_t draw_rgb565(int x_start, int y_start, int x_end, int y_end,
                          const uint16_t *pixels, size_t pixel_count, PixelOrder order = PixelOrder::native);
 
-    // Full-frame wire-order source in long-lived PSRAM, owned by LvglPort.
-    // Aligned regions may be sent directly; remaining pixels use scratch.
-    // On an undrained fault the source MUST remain allocated and unchanged
-    // until explicit driver recovery drains DMA; no automatic retry.
+    // Convenience API for a tightly packed full frame already in wire order.
+    // Same internal scratch, ownership and error contract as draw_rgb565().
     esp_err_t draw_wire_frame(const uint16_t *pixels, size_t pixel_count);
 }

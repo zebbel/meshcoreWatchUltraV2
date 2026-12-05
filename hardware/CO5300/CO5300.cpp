@@ -8,8 +8,6 @@
 #include "esp_lcd_panel_io.h"
 #include "esp_lcd_panel_ops.h"
 #include "esp_heap_caps.h"
-#include "esp_memory_utils.h"
-#include "esp_idf_version.h"
 #include "esp_log.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
@@ -24,23 +22,11 @@ namespace hardware::co5300 {
         constexpr spi_host_device_t host = SPI3_HOST;
         constexpr unsigned spi_hz = qspi_clock_hz;
         constexpr int x_gap = 22;
-#if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(6, 1, 0)
-        constexpr bool direct_enabled = enable_direct_psram_dma;
-#else
-        constexpr bool direct_enabled = false;
-#endif
-        // 410*2 bytes per row; 16 rows is a multiple of 64 bytes.
-        // The last 6 rows of a 502-row frame cannot satisfy that alignment.
-        constexpr int direct_rows = 48;
-        constexpr int aligned_rows = 16;
-        static_assert(width * sizeof(uint16_t) * aligned_rows % direct_dma_alignment == 0);
-        static_assert(direct_rows <= transfer_rows && direct_rows % aligned_rows == 0);
         constexpr int scratch_rows = transfer_rows; // Transport scratch, not an LVGL buffer.
         constexpr size_t scratch_bytes = width * scratch_rows * sizeof(uint16_t);
         constexpr size_t max_pixels = scratch_bytes / sizeof(uint16_t);
-        // A/B switch: use two slots within the original allocation for large
-        // synchronous frames. Partial LVGL async draws retain the whole buffer.
-        constexpr bool pipeline_full_transfer = true;
+        // Large synchronous regions use two slots within the same allocation.
+        // Small asynchronous draws retain the whole scratch buffer.
         constexpr size_t slot_bytes = (scratch_bytes / 2) & ~size_t{3};
         constexpr size_t slot_pixels = slot_bytes / sizeof(uint16_t);
         static_assert(slot_bytes % 4 == 0 && 2 * slot_bytes <= scratch_bytes);
@@ -52,7 +38,6 @@ namespace hardware::co5300 {
         esp_lcd_panel_io_handle_t io = nullptr;
         esp_lcd_panel_handle_t panel = nullptr;
         uint8_t *scratch = nullptr;
-        size_t scratch_capacity = 0;
         bool draw_pending = false; // Scratch must remain owned until the SDK queue drains.
         int64_t submitted_at_us = 0;
         TransferStats transfer_stats{};
@@ -185,7 +170,6 @@ namespace hardware::co5300 {
             if(scratch) {
                 heap_caps_free(scratch);
                 scratch = nullptr;
-                scratch_capacity = 0;
             }
         }
 
@@ -242,9 +226,7 @@ namespace hardware::co5300 {
                 cfg.lcd_cmd_bits = 32;
                 cfg.lcd_param_bits = 8;
                 cfg.flags.quad_mode = true;
-#if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(6, 1, 0)
-                cfg.flags.psram_dma_direct = direct_enabled;
-#endif
+                // Zero-initialized IO flags leave direct PSRAM DMA disabled.
                 esp_lcd_panel_io_handle_t created = nullptr;
                 err = esp_lcd_new_panel_io_spi(static_cast<esp_lcd_spi_bus_handle_t>(host), &cfg, &created);
                 if(err != ESP_OK) return err;
@@ -311,11 +293,8 @@ namespace hardware::co5300 {
         if(err == ESP_OK) {
             ESP_LOGI(tag, "Initialized: %dx%d RGB565, SPI3 QSPI requested %u Hz, offset=(%d,0); sleeping, ALDO2 retained",
                      width, height, spi_hz, x_gap);
-            ESP_LOGI(tag, "Direct PSRAM DMA: %s (aligned full-frame regions only)",
-                     direct_enabled ? "enabled/experimental" : "off");
-            ESP_LOGI(tag, "TE synchronization: %s", te_ready ? "enabled/experimental (GPIO6)" : "off");
-            ESP_LOGI(tag, "Full-frame transport: %s, scratch=%u bytes, slot=%u bytes",
-                     pipeline_full_transfer ? "pipelined" : "sequential",
+            ESP_LOGI(tag, "TE synchronization: %s", te_ready ? "enabled (GPIO6)" : "off");
+            ESP_LOGI(tag, "Internal DMA transport: pipelined, scratch=%u bytes, slot=%u bytes",
                      static_cast<unsigned>(scratch_bytes), static_cast<unsigned>(slot_bytes));
         }
         return err;
@@ -396,15 +375,12 @@ namespace hardware::co5300 {
     }
 
     namespace {
-        esp_err_t ensure_scratch(size_t needed = scratch_bytes) {
-            if(scratch_capacity >= needed) return ESP_OK;
+        esp_err_t ensure_scratch() {
+            if(scratch) return ESP_OK;
             if(draw_pending) return ESP_ERR_INVALID_STATE;
-            release_scratch();
-            scratch = static_cast<uint8_t *>(heap_caps_malloc(needed,
+            scratch = static_cast<uint8_t *>(heap_caps_malloc(scratch_bytes,
                 MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA | MALLOC_CAP_8BIT));
-            if(!scratch) return ESP_ERR_NO_MEM;
-            scratch_capacity = needed;
-            return ESP_OK;
+            return scratch ? ESP_OK : ESP_ERR_NO_MEM;
         }
 
         void prepare_wire(uint8_t *dst, const uint16_t *pixels, size_t count, PixelOrder order) {
@@ -452,7 +428,7 @@ namespace hardware::co5300 {
         if(err != ESP_OK) return err;
         err = ensure_scratch();
         if(err != ESP_OK) return err;
-        const bool pipeline = pipeline_full_transfer && pixel_count > max_pixels;
+        const bool pipeline = pixel_count > max_pixels;
         const size_t capacity = pipeline ? slot_pixels : max_pixels;
         const int rows_per_transfer = static_cast<int>(capacity / static_cast<size_t>(x_end)) & ~1;
         unsigned slot = 0;
@@ -482,40 +458,6 @@ namespace hardware::co5300 {
     }
 
     esp_err_t draw_wire_frame(const uint16_t *pixels, size_t pixel_count) {
-        auto err = validate_draw(0, 0, width, height, pixels, pixel_count);
-        if(err != ESP_OK) return err;
-        // Only this full-frame API may borrow the caller's storage. Generic
-        // draw APIs always copy, even when direct DMA is enabled globally.
-        if(!direct_enabled || !esp_ptr_external_ram(pixels) ||
-           !esp_ptr_external_ram(reinterpret_cast<const uint8_t *>(pixels) + pixel_count * 2 - 1) ||
-           reinterpret_cast<uintptr_t>(pixels) % direct_dma_alignment != 0) {
-            return draw_rgb565(0, 0, width, height, pixels, pixel_count, PixelOrder::wire);
-        }
-        err = wait_draw();
-        if(err != ESP_OK) return err;
-        // Preallocate only the small unaligned tail before submitting anything.
-        // A failed allocation cannot leave a partly updated frame.
-        constexpr int tail_rows = height % aligned_rows;
-        static_assert(tail_rows == 6);
-        constexpr size_t tail_pixels = width * tail_rows;
-        // The tail uses a temporary driver-owned buffer, retained on drain failure.
-        err = ensure_scratch(tail_pixels * sizeof(uint16_t));
-        if(err != ESP_OK) return err;
-        constexpr int aligned_height = height - tail_rows;
-        sync_te();
-        for(int y = 0; y < aligned_height;) {
-            const int n = std::min(direct_rows, aligned_height - y);
-            const size_t count = static_cast<size_t>(width) * n;
-            const auto *source = reinterpret_cast<const uint8_t *>(pixels + static_cast<size_t>(y) * width);
-            err = submit_wire(0, y, width, y + n, source, count);
-            if(err != ESP_OK) return err;
-            err = wait_draw();
-            if(err != ESP_OK) return err;
-            transfer_stats.direct_bytes += count * sizeof(uint16_t);
-            y += n;
-        }
-        prepare_wire(scratch, pixels + static_cast<size_t>(aligned_height) * width, tail_pixels, PixelOrder::wire);
-        err = submit_wire(0, aligned_height, width, height, scratch, tail_pixels);
-        return err == ESP_OK ? wait_draw() : err;
+        return draw_rgb565(0, 0, width, height, pixels, pixel_count, PixelOrder::wire);
     }
 }

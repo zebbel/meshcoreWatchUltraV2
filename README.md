@@ -2,13 +2,14 @@
 
 Native ESP-IDF firmware for the **LilyGO T-Watch Ultra (ESP32-S3)**, turning the smartwatch into a MeshCore LoRa communication device with a local graphical interface. The project combines a native MeshCore companion node, smartphone Bluetooth connectivity, persistent node configuration, GNSS, motion sensing and coordinated power management. The watch interface is built with LVGL and EEZ Studio; the application and generated screen design are user-owned.
 
-Networking runs independently of the display and application task, so the radio can remain available while the display sleeps. This is a companion node, not a packet repeater. The firmware and application-controlled WatchUI framework are implemented. Stage 8.7 closes framework documentation and regression; Stage 8.8 will build a reference watch application from user-specified behavior.
+Networking runs independently of the display and application task, so the radio can remain available while the display sleeps. This is a companion node, not a packet repeater. The firmware, application-controlled WatchUI framework and reference application are implemented. Display optimization through Stage 8.15 is user-published; Stage 8.16 consolidates the implementation and documentation before Stage 9 power measurements.
 
 ## Features
 
 - Native MeshCore protocol engine, private/channel messaging and Bluetooth companion protocol v14.
 - Persistent identity in NVS and node settings, contacts and channels on SD; boot-local message history.
 - 410 × 502 AMOLED display, touch, buttons, wrist detection and step counting.
+- Dirty-region LVGL rendering in RGB565_SWAPPED, internal DMA pipeline, requested 80 MHz QSPI and bounded TE synchronization.
 - GNSS position service and RTC-backed UTC synchronization.
 - Automatic light sleep, display inactivity policy, USB protection and coordinated shutdown.
 - Separate WatchUI owner for user-designed EEZ screens and application code.
@@ -30,7 +31,7 @@ idf.py build
 idf.py flash monitor
 ```
 
-Do not erase NVS or format SD for routine builds.
+All default configuration is repository-owned; no custom command-line build parameters are necessary. Do not erase NVS or format SD for routine builds.
 
 ## Documentation
 
@@ -44,15 +45,20 @@ Do not erase NVS or format SD for routine builds.
 | [MeshCore reference](docs/meshcore/README.md) | Protocol engine, storage, companion and public application API |
 | [Services](docs/services/README.md) | Time, GPS and coordinated power management |
 | [WatchUI](docs/watch_ui/WatchUI.md) | Explicit display control, owner scheduling and application policy |
+| [CO5300 driver](docs/hardware/CO5300.md) and [LVGL port](docs/watch_ui/LvglPort.md) | Current display transport, rendering, memory and diagnostics |
 | [Input and gestures](docs/watch_ui/Input.md) | Source control, gesture arbitration, BOOT timing and wrist diagnostics |
 | [Application timers](docs/watch_ui/Timers.md) | Shared timer pool and work-triggered EEZ refresh |
-| [Stage 8 living specification](docs/WATCH_UI_STAGE8.md) | Approved WatchUI redesign, progress and recovery handover |
-| [Application developer guide](docs/watch_ui/ApplicationDevelopment.md) | Safe APIs and practical Stage 8 examples |
-| [Stage 8 regression and cleanup](docs/watch_ui/Regression.md) | Verified baseline, audit, regression scope, deletion and outstanding checks |
+| [Application developer guide](docs/watch_ui/ApplicationDevelopment.md) | Safe APIs and practical examples |
+| [Application flow](docs/watch_ui/ApplicationFlow.md) | Reference application behavior |
 | [EEZ integration](docs/watch_ui/EEZ.md) | Designer/export ownership and generated UI integration |
 | [Development and build](docs/DEVELOPMENT.md) | Dependencies, build, source delivery and conventions |
-| [Development history](docs/history/README.md) | Roadmap, decisions, prior design records and validation evidence |
+| [Roadmap](docs/ROADMAP.md) | Current milestones and next development step |
+| [Development history](docs/history/README.md) | Decisions, original design records and validation evidence |
+| [Stage 8 living specification](docs/WATCH_UI_STAGE8.md) | Approved WatchUI redesign, progress and recovery handover |
+| [Framework regression](docs/watch_ui/Regression.md) and [display performance / cleanup](docs/history/DisplayPerformance.md) | Historical and current regression records, exact Stage 8.16 local deletions |
 
 ## Project status
 
-Stages 1–7 are accepted for development and published at `ac206a8` (3 December 2026). Native compilation/startup, display output at Stage 6 and Stage 7 PMU configuration readback were observed. Extended physical testing was explicitly deferred; see [validation status](docs/history/Validation.md). The user confirmed the Stage 7 display-sleep correction and published it at `5d0255e`. Stage 8.1 framework foundation is native-build/startup verified and user-published at `fc94648`, with the pre-existing wrist-wake issue recorded. Stage 8.2 event system is native-build/startup verified and user-published at `c972ea3`. Stage 8.3 application timers and work-triggered EEZ refresh are native-build/startup verified and user-published at `4adefb4`. Stage 8.4 implements [screen classes, navigation, lifecycle, screen timers and subscriptions](docs/watch_ui/Screens.md); native build/startup verified and user-published at `c0c1ae1`. Stage 8.5 implements [input and gestures](docs/watch_ui/Input.md), per-contact capture and verified held-wake forwarding; host checks and native startup passed; the identity remap and both FIFO interrupts restore battery wrist wake, user-published `d7adbf3`. Stage 8.6 initial application migration passed native startup and user functional acceptance; published `4344224`. Stage 8.7 documentation/cleanup and host regression delivered, native cleanup build and publication pending. Stage 8.8 is the reference application; Stage 9 measures and optimizes CPU wakes and power. See the [living specification](docs/WATCH_UI_STAGE8.md). No claim is made that every physical behavior or protocol interaction has been validated.
+Stages 1–8.15 are user-published. Stage 7 display sleep was corrected; Stage 8.5 battery wrist wake was confirmed with both BHI260AP FIFO interrupts enabled. The native Stage 8.14 dirty-region and TE tests passed, and the Stage 8.15 native boot requested 80 MHz QSPI without reported transport faults in the supplied test log. Optical long-term stability, actual electrical clock, RF/sensor behavior where deferred and power measurements remain unverified. Consult [validation](docs/history/Validation.md), the [living specification](docs/WATCH_UI_STAGE8.md) and [display history](docs/history/DisplayPerformance.md) rather than interpreting publication as exhaustive hardware acceptance.
+
+Stage 8.16 removes obsolete display experiment paths, defaults per-refresh timing logs to off and consolidates temporary stage READMEs. Native verification and user publication are pending. The Main logo is test content owned by the EEZ application; SD image loading is deferred until a real application needs it. Stage 9 is CPU wake frequency and power optimization, starting with measurement rather than changes to working wake/radio behavior.

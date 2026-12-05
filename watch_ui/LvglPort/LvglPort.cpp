@@ -16,32 +16,24 @@
 #error "Use the Stage 6.5 LVGL allocator, single owner and RGB565 configuration."
 #endif
 #if LV_DRAW_BUF_STRIDE_ALIGN != 1 || LV_DRAW_SW_DRAW_UNIT_CNT != 1 || !LV_USE_DRAW_SW
-#error "Use packed RGB565 and one software draw unit. See docs/LvglPort.md."
+#error "Use packed RGB565 and one software draw unit. See docs/watch_ui/LvglPort.md."
 #endif
 
 namespace watch_ui::lvgl_port {
 namespace {
     namespace panel = hardware::co5300;
     constexpr char tag[] = "LvglPort";
-    // Set false to compare sequential and pipelined timing on the target.
-    constexpr bool use_double_buffer = true;
-    // Retain a screen-sized buffer: a page change fits in one LVGL flush,
-    // but ordinary widget invalidations need not redraw the entire screen.
-    // Disable dirty_regions to restore Stage 8.13 FULL rendering.
-    constexpr bool prefer_full_frame = true;
-    constexpr bool dirty_regions = true;
-    constexpr bool boost_render_cpu = true;
-    // Only reuse a complete frame transmitted since this resume,
-    // and only while the panel is still blank. Process any newer dirties first.
-    constexpr bool reuse_blank_frame = true;
-    constexpr bool log_refresh_timings = true;
+    // Screen-sized PARTIAL storage renders whole page changes in one pass;
+    // smaller invalidations are packed dirty bands. Allocation fallback stays.
+    // Detailed per-refresh logging is opt-in for performance investigations.
+    constexpr bool log_refresh_timings = false;
     constexpr size_t stride = panel::width * sizeof(uint16_t);
     constexpr size_t bytes = stride * buffer_rows;
     constexpr size_t frame_bytes = stride * panel::height;
-    constexpr size_t alignment = LV_DRAW_BUF_ALIGN > panel::direct_dma_alignment ? LV_DRAW_BUF_ALIGN : panel::direct_dma_alignment;
-    constexpr auto color_format = panel::render_swapped_rgb565 ? LV_COLOR_FORMAT_RGB565_SWAPPED : LV_COLOR_FORMAT_RGB565;
-    constexpr auto pixel_order = panel::render_swapped_rgb565 ? panel::PixelOrder::wire : panel::PixelOrder::native;
-    static_assert(!panel::render_swapped_rgb565 || LV_DRAW_SW_SUPPORT_RGB565_SWAPPED,
+    constexpr size_t alignment = LV_DRAW_BUF_ALIGN > 64 ? LV_DRAW_BUF_ALIGN : 64;
+    constexpr auto color_format = LV_COLOR_FORMAT_RGB565_SWAPPED;
+    constexpr auto pixel_order = panel::PixelOrder::wire;
+    static_assert(LV_DRAW_SW_SUPPORT_RGB565_SWAPPED,
                   "Enable LVGL RGB565_SWAPPED software renderer in sdkconfig");
     constexpr uint32_t caps = MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT;
     static_assert(panel::width % 2 == 0 && panel::height % 2 == 0 && buffer_rows % 2 == 0);
@@ -55,7 +47,7 @@ namespace {
     // render a whole invalidation in one pass as well as a packed dirty band.
     bool full_frame_mode = false;
     const char *render_mode_name() {
-        return full_frame_mode ? (dirty_regions ? "dirty" : "full") : "partial";
+        return full_frame_mode ? "dirty" : "partial";
     }
     lv_obj_t *last_full_screen = nullptr;
     esp_pm_lock_handle_t render_lock = nullptr;
@@ -141,7 +133,6 @@ namespace {
             a->x1 != 0 || a->x2 != panel::width - 1 || a->y1 < 0 ||
             a->y2 >= panel::height || a->y2 < a->y1 || (a->y1 & 1) ||
             !(a->y2 & 1) || a->y2 - a->y1 + 1 > (full_frame_mode ? panel::height : static_cast<int>(buffer_rows)) ||
-            (full_frame_mode && !dirty_regions && (a->y1 != 0 || a->y2 != panel::height - 1)) ||
             reinterpret_cast<uintptr_t>(pixels) % alignof(uint16_t) != 0 ||
             lv_display_get_color_format(disp) != color_format) {
             record_failure(ESP_ERR_INVALID_ARG);
@@ -152,18 +143,15 @@ namespace {
                 record_failure(ESP_ERR_INVALID_SIZE);
             } else {
                 const size_t count = static_cast<size_t>(panel::width) * (a->y2 - a->y1 + 1);
-                if (first_flush_us < 0) first_flush_us = esp_timer_get_time();
+                if (log_refresh_timings && first_flush_us < 0) first_flush_us = esp_timer_get_time();
                 if (full_frame_mode) {
                     // PARTIAL mode supplies a packed dirty band at buffer base;
                     // do not offset the source by y. A full invalidation still
                     // fits in this allocation and is rendered before any DMA.
                     const bool whole = a->y1 == 0 && a->y2 == panel::height - 1;
                     const auto *source = reinterpret_cast<const uint16_t *>(pixels);
-                    // Only a whole, long-lived wire frame qualifies for direct
-                    // DMA (disabled after the Stage 8.12 B hardware failure).
-                    const auto err = whole && pixel_order == panel::PixelOrder::wire
-                        ? panel::draw_wire_frame(source, count)
-                        : panel::draw_rgb565(0, a->y1, panel::width, a->y2 + 1, source, count, pixel_order);
+                    const auto err = panel::draw_rgb565(0, a->y1, panel::width, a->y2 + 1,
+                        source, count, pixel_order);
                     if (err != ESP_OK) record_failure(err);
                     else {
                         ++status.successful_flushes;
@@ -204,18 +192,17 @@ namespace {
         const uint64_t submit = after.submit_us - before.submit_us;
         const uint64_t wait = after.wait_us - before.wait_us;
         const uint64_t copy = after.copy_us - before.copy_us;
-        const uint64_t direct = after.direct_bytes - before.direct_bytes;
         const uint64_t te_wait = after.te_wait_us - before.te_wait_us;
         const uint64_t driver = copy + convert + submit + wait + te_wait;
         const uint64_t other = wall > driver ? wall - driver : 0;
         const uint64_t before_flush = first_flush_us >= started ? first_flush_us - started : 0;
         const uint64_t flush_phase = wall > before_flush ? wall - before_flush : 0;
         ESP_LOGI(tag, "%s: wall=%" PRIu64 " us, lvgl_other=%" PRIu64 " us, convert=%" PRIu64
-            " us, copy=%" PRIu64 " us, direct_bytes=%" PRIu64 ", submit=%" PRIu64 " us, wait=%" PRIu64 " us, inflight<=%" PRIu64
+            " us, copy=%" PRIu64 " us, submit=%" PRIu64 " us, wait=%" PRIu64 " us, inflight<=%" PRIu64
             " us, transfers=%" PRIu64 ", bytes=%" PRIu64
             ", te_wait=%" PRIu64 " us, te_edges=%" PRIu64 ", te_timeouts=%" PRIu64
             ", mode=%s, cpu=%d/%d MHz, boost=%d, before_flush=%" PRIu64 " us, flush_phase=%" PRIu64 " us, screen=%p",
-            kind, wall, other, convert, copy, direct, submit, wait, after.inflight_us - before.inflight_us,
+            kind, wall, other, convert, copy, submit, wait, after.inflight_us - before.inflight_us,
             transfers, after.bytes - before.bytes, te_wait, after.te_edges - before.te_edges,
             after.te_timeouts - before.te_timeouts, render_mode_name(),
             cpu_start, esp_clk_cpu_freq() / 1000000, static_cast<int>(boosted), before_flush,
@@ -242,16 +229,14 @@ esp_err_t init()
     if (lv_is_initialized()) return ESP_ERR_INVALID_STATE;
     // Allocate before LVGL initialization so a missing PSRAM draw buffer is
     // handled explicitly. Upstream LVGL's own assertions remain enabled.
-    if (prefer_full_frame) {
-        buffer = heap_caps_aligned_alloc(alignment, frame_bytes, caps);
-        full_frame_mode = buffer != nullptr;
-        if (!buffer) ESP_LOGW(tag, "Full PSRAM frame unavailable; using partial rendering");
-    }
+    buffer = heap_caps_aligned_alloc(alignment, frame_bytes, caps);
+    full_frame_mode = buffer != nullptr;
     if (!full_frame_mode) {
+        ESP_LOGW(tag, "Full PSRAM frame unavailable; using partial rendering");
         buffer = heap_caps_aligned_alloc(alignment, bytes, caps);
         if (!buffer) return status.last_error = ESP_ERR_NO_MEM;
-        if (use_double_buffer) buffer2 = heap_caps_aligned_alloc(alignment, bytes, caps);
-        if (use_double_buffer && !buffer2) ESP_LOGW(tag, "Second PSRAM draw buffer unavailable; using single buffer");
+        buffer2 = heap_caps_aligned_alloc(alignment, bytes, caps);
+        if (!buffer2) ESP_LOGW(tag, "Second PSRAM draw buffer unavailable; using single buffer");
     }
     lv_init();
     lv_tick_set_cb(tick_ms);
@@ -270,23 +255,20 @@ esp_err_t init()
     }
     lv_display_set_color_format(display, color_format);
     const size_t draw_bytes = full_frame_mode ? frame_bytes : bytes;
-    lv_display_set_buffers(display, buffer, buffer2, draw_bytes,
-        full_frame_mode && !dirty_regions ? LV_DISPLAY_RENDER_MODE_FULL : LV_DISPLAY_RENDER_MODE_PARTIAL);
+    lv_display_set_buffers(display, buffer, buffer2, draw_bytes, LV_DISPLAY_RENDER_MODE_PARTIAL);
     lv_display_add_event_cb(display, round_area, LV_EVENT_INVALIDATE_AREA, nullptr);
     lv_display_set_flush_cb(display, flush);
     lv_display_set_flush_wait_cb(display, wait_flush);
-    if (boost_render_cpu) {
-        const auto err = esp_pm_lock_create(ESP_PM_CPU_FREQ_MAX, 0, "lvgl_render", &render_lock);
-        if (err != ESP_OK) {
-            render_lock = nullptr;
-            ESP_LOGW(tag, "Render CPU lock unavailable: %s", esp_err_to_name(err));
-        }
+    const auto lock_err = esp_pm_lock_create(ESP_PM_CPU_FREQ_MAX, 0, "lvgl_render", &render_lock);
+    if (lock_err != ESP_OK) {
+        render_lock = nullptr;
+        ESP_LOGW(tag, "Render CPU lock unavailable: %s", esp_err_to_name(lock_err));
     }
     status.initialized = true;
     status.buffer_bytes = draw_bytes * (buffer2 ? 2 : 1);
     status.last_error = ESP_OK;
     ESP_LOGI(tag, "Ready: LVGL 9.5.0, %dx%d %s, %u PSRAM buffer(s), %u bytes total (%u rows each), mode=%s, CPU lock=%s, rendering suspended",
-        panel::width, panel::height, panel::render_swapped_rgb565 ? "RGB565_SWAPPED" : "RGB565", buffer2 ? 2u : 1u, static_cast<unsigned>(status.buffer_bytes),
+        panel::width, panel::height, "RGB565_SWAPPED", buffer2 ? 2u : 1u, static_cast<unsigned>(status.buffer_bytes),
         full_frame_mode ? static_cast<unsigned>(panel::height) : buffer_rows,
         render_mode_name(), render_lock ? "enabled" : "off");
     return ESP_OK;
@@ -322,13 +304,13 @@ esp_err_t refresh_full()
     if (!status.rendering || ensure_awake() != ESP_OK) return ESP_ERR_INVALID_STATE;
     if (status.last_error != ESP_OK) return finish_render();
     const RenderBoost boost;
-    const int cpu_start = esp_clk_cpu_freq() / 1000000;
-    const auto before = panel::get_transfer_stats();
-    const int64_t started = esp_timer_get_time();
+    const int cpu_start = log_refresh_timings ? esp_clk_cpu_freq() / 1000000 : 0;
+    const auto before = log_refresh_timings ? panel::get_transfer_stats() : panel::TransferStats{};
+    const int64_t started = log_refresh_timings ? esp_timer_get_time() : 0;
     first_flush_us = -1;
     full_refresh = true;
     full_rows = 0;
-    const bool may_reuse = reuse_blank_frame && full_frame_mode && !panel::get_status().visible &&
+    const bool may_reuse = full_frame_mode && !panel::get_status().visible &&
         last_full_screen && last_full_screen == lv_display_get_screen_active(display);
     if (!may_reuse) lv_obj_invalidate(lv_display_get_screen_active(display));
     lv_refr_now(display);
@@ -363,9 +345,9 @@ esp_err_t service(uint32_t &next_ms)
         return status.last_error = ESP_ERR_INVALID_STATE;
     }
     const RenderBoost boost;
-    const int cpu_start = esp_clk_cpu_freq() / 1000000;
-    const auto before = panel::get_transfer_stats();
-    const int64_t started = esp_timer_get_time();
+    const int cpu_start = log_refresh_timings ? esp_clk_cpu_freq() / 1000000 : 0;
+    const auto before = log_refresh_timings ? panel::get_transfer_stats() : panel::TransferStats{};
+    const int64_t started = log_refresh_timings ? esp_timer_get_time() : 0;
     first_flush_us = -1;
     next_ms = lv_timer_handler();
     // Leave no pending DMA across owner passes, sleep, or shutdown.

@@ -1,8 +1,8 @@
 # Firmware documentation
 
-[Project README](../README.md) · [Architecture](ARCHITECTURE.md) · [Task reference](TASKS.md)
+[Project README](../README.md) · [Architecture](ARCHITECTURE.md) · [Task reference](TASKS.md) · [Roadmap](ROADMAP.md)
 
-This is the current-behavior reference for Stage 8.7 against user-published Stage 8.6 baseline `4344224b1d76176d501568650ba50fbcbdb2ebf3`. Target acceptance and publication are tracked separately in [the living specification](WATCH_UI_STAGE8.md). Public API pages refer to the real source headers. Read the owner and calling-context rules before using a function. When a call is asynchronous, its acceptance result is not completion. The previous flat documents are preserved as historical and detailed design records; prefer these organized references for current behavior.
+This is the current-behavior reference following Stage 8.15 (user-published `8e51b1ba`) and the Stage 8.16 cleanup overlay. Native acceptance and publication of cleanup are pending. Public API pages refer to the real source headers. Read the owner and calling-context rules before using a function. When a call is asynchronous, its acceptance result is not completion. Historical records preserve earlier decisions and test evidence; prefer the organized current references when older instructions differ.
 
 ## Start here
 
@@ -11,6 +11,8 @@ This is the current-behavior reference for Stage 8.7 against user-published Stag
 | Overall firmware | [Architecture](ARCHITECTURE.md) |
 | Tasks, scheduling, shared resources | [Tasks](TASKS.md) |
 | Hardware and all public driver interfaces | [Hardware index](hardware/README.md) |
+| Display driver and render path | [CO5300](hardware/CO5300.md), [LvglPort](watch_ui/LvglPort.md) |
+| CPU and sleep policy | [System](hardware/System.md) |
 | Startup, scheduling and typed events | [Core index](core/README.md) |
 | Network, data, companion, node APIs | [MeshCore index](meshcore/README.md) |
 | UTC, position and power policy | [Services index](services/README.md) |
@@ -20,11 +22,11 @@ This is the current-behavior reference for Stage 8.7 against user-published Stag
 | Source controls, raw input, gesture arbitration | [Input](watch_ui/Input.md) |
 | Screen classes, navigation, lifecycle | [Screens](watch_ui/Screens.md) |
 | Stage 8 requirements and progress | [Living specification](WATCH_UI_STAGE8.md) |
-| Framework closeout and safe removal | [Regression and cleanup](watch_ui/Regression.md) |
-| Writing the actual application | [Application guide](watch_ui/ApplicationDevelopment.md) |
-| EEZ exports and LVGL | [EEZ](watch_ui/EEZ.md), [LvglPort](watch_ui/LvglPort.md) |
+| Framework and display closeout | [Framework regression (8.7)](watch_ui/Regression.md), [Display performance and cleanup (8.9–8.16)](history/DisplayPerformance.md) |
+| Writing the actual application | [Application guide](watch_ui/ApplicationDevelopment.md), [Application flow](watch_ui/ApplicationFlow.md) |
+| EEZ exports and LVGL | [EEZ](watch_ui/EEZ.md) |
 | Build and maintenance | [Development](DEVELOPMENT.md) |
-| Scope, decisions and tested vs deferred | [History](history/README.md) |
+| Scope, decisions and tested vs deferred | [History](history/README.md), [Roadmap](ROADMAP.md) |
 
 ## Documentation conventions
 
