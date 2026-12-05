@@ -14,6 +14,8 @@
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "freertos/semphr.h"
+#include "driver/gpio.h"
 #include <algorithm>
 
 namespace hardware::co5300 {
@@ -54,6 +56,75 @@ namespace hardware::co5300 {
         bool draw_pending = false; // Scratch must remain owned until the SDK queue drains.
         int64_t submitted_at_us = 0;
         TransferStats transfer_stats{};
+        // Board installs a shared non-IRAM GPIO ISR service before init().
+        // TE ISR only signals its dedicated static semaphore (no LVGL/SPI).
+        StaticSemaphore_t te_storage{};
+        SemaphoreHandle_t te_signal = nullptr;
+        bool te_ready = false;
+        bool te_suppressed = false;
+        constexpr unsigned te_timeout_ms = 25;
+
+        void te_isr(void *) {
+            BaseType_t woken = pdFALSE;
+            xSemaphoreGiveFromISR(te_signal, &woken);
+            if(woken == pdTRUE) portYIELD_FROM_ISR();
+        }
+
+        void setup_te() {
+            if(!enable_te_sync || te_ready) return;
+            te_signal = xSemaphoreCreateBinaryStatic(&te_storage);
+            if(!te_signal) {
+                ESP_LOGW(tag, "TE semaphore unavailable; unsynchronized updates");
+                return;
+            }
+            gpio_config_t cfg{};
+            cfg.pin_bit_mask = 1ULL << board::pins::display_te;
+            cfg.mode = GPIO_MODE_INPUT;
+            cfg.pull_up_en = GPIO_PULLUP_DISABLE;
+            cfg.pull_down_en = GPIO_PULLDOWN_ENABLE;
+            cfg.intr_type = GPIO_INTR_DISABLE;
+            auto err = gpio_config(&cfg);
+            if(err == ESP_OK) err = gpio_isr_handler_add(board::pins::display_te, te_isr, nullptr);
+            const bool installed = err == ESP_OK;
+            if(installed) err = gpio_intr_disable(board::pins::display_te);
+            if(err == ESP_OK) err = gpio_set_intr_type(board::pins::display_te, GPIO_INTR_POSEDGE);
+            if(err != ESP_OK) {
+                if(installed) gpio_isr_handler_remove(board::pins::display_te);
+                ESP_LOGW(tag, "TE setup failed: %s; unsynchronized updates", esp_err_to_name(err));
+                return;
+            }
+            te_ready = true;
+        }
+
+        // Only a complete visible frame is synchronized, once before its first
+        // color submission. No wait while blank, asleep, or for widget bands.
+        // On absent TE, fall back for the rest of this wake cycle. No polling,
+        // GPIO wake source, or continuously enabled interrupt.
+        void sync_te() {
+            if(!te_ready || te_suppressed || !status.visible || status.state != State::awake) return;
+            (void)xSemaphoreTake(te_signal, 0);
+            const int64_t started = esp_timer_get_time();
+            auto err = gpio_intr_enable(board::pins::display_te);
+            bool edge = false;
+            if(err == ESP_OK) {
+                // FreeRTOS tick conversion plus one tick; scheduling can extend
+                // the observed wall time beyond the nominal 25 ms timeout.
+                edge = xSemaphoreTake(te_signal, pdMS_TO_TICKS(te_timeout_ms) + 1) == pdTRUE;
+            }
+            const auto disable = gpio_intr_disable(board::pins::display_te);
+            transfer_stats.te_wait_us += esp_timer_get_time() - started;
+            if(err != ESP_OK || disable != ESP_OK) {
+                gpio_isr_handler_remove(board::pins::display_te);
+                te_ready = false;
+                ESP_LOGW(tag, "TE interrupt control failed; unsynchronized updates");
+            } else if(edge) {
+                ++transfer_stats.te_edges;
+            } else {
+                ++transfer_stats.te_timeouts;
+                te_suppressed = true;
+                ESP_LOGW(tag, "TE edge timeout; unsynchronized until next wake");
+            }
+        }
 
         // T-Watch Ultra 2.06-inch panel settings, based on the board vendor's
         // CO5300 register sequence. Blank before DISPON as well as after init.
@@ -234,6 +305,7 @@ namespace hardware::co5300 {
         panel_ready = true;
         err = esp_lcd_panel_set_gap(panel, x_gap, 0);
         if(err != ESP_OK) return fault(err);
+        setup_te();
         status.state = State::awake;
         err = sleep();
         if(err == ESP_OK) {
@@ -241,6 +313,7 @@ namespace hardware::co5300 {
                      width, height, spi_hz, x_gap);
             ESP_LOGI(tag, "Direct PSRAM DMA: %s (aligned full-frame regions only)",
                      direct_enabled ? "enabled/experimental" : "off");
+            ESP_LOGI(tag, "TE synchronization: %s", te_ready ? "enabled/experimental (GPIO6)" : "off");
             ESP_LOGI(tag, "Full-frame transport: %s, scratch=%u bytes, slot=%u bytes",
                      pipeline_full_transfer ? "pipelined" : "sequential",
                      static_cast<unsigned>(scratch_bytes), static_cast<unsigned>(slot_bytes));
@@ -258,6 +331,7 @@ namespace hardware::co5300 {
         if(err == ESP_OK) err = blank();
         if(err != ESP_OK) return fault(err);
         status.state = State::awake;
+        te_suppressed = false;
         status.last_error = ESP_OK;
         return ESP_OK;
     }
@@ -392,6 +466,7 @@ namespace hardware::co5300 {
             prepare_wire(wire, pixels, samples, order);
             err = wait_draw();
             if(err != ESP_OK) return err; // fault() may free scratch; do not touch wire.
+            if(y == 0 && x_end == width && y_start == 0 && y_end == height) sync_te();
             err = submit_wire(x_start, y, x_end, y + n, wire, samples);
             if(err != ESP_OK) return err;
             if(!pipeline) {
@@ -427,6 +502,7 @@ namespace hardware::co5300 {
         err = ensure_scratch(tail_pixels * sizeof(uint16_t));
         if(err != ESP_OK) return err;
         constexpr int aligned_height = height - tail_rows;
+        sync_te();
         for(int y = 0; y < aligned_height;) {
             const int n = std::min(direct_rows, aligned_height - y);
             const size_t count = static_cast<size_t>(width) * n;

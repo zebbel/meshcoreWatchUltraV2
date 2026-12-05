@@ -14,6 +14,9 @@ namespace hardware::co5300 {
     // experimental and deliberately opt-in (requires ESP-IDF 6.1+).
     constexpr bool render_swapped_rgb565 = true;
     constexpr bool enable_direct_psram_dma = false;
+    // Stage 8.14 optional optical experiment. Enable in source only after
+    // checking dirty updates. TE is not an atomic frame swap.
+    constexpr bool enable_te_sync = true;
     constexpr size_t direct_dma_alignment = 64;
     enum class PixelOrder : uint8_t { native, wire };
 
@@ -37,6 +40,9 @@ namespace hardware::co5300 {
         uint64_t submit_us = 0;
         uint64_t wait_us = 0;
         uint64_t inflight_us = 0;
+        uint64_t te_wait_us = 0; // Includes bounded wait before first submission.
+        uint64_t te_edges = 0;
+        uint64_t te_timeouts = 0;
     };
     TransferStats get_transfer_stats();
 

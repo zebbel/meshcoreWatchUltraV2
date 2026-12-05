@@ -25,11 +25,13 @@ namespace {
     constexpr char tag[] = "LvglPort";
     // Set false to compare sequential and pipelined timing on the target.
     constexpr bool use_double_buffer = true;
-    // A/B: true renders a complete frame before the first panel transfer.
-    // False preserves 8.9 partial double buffering and cheap dirty regions.
+    // Retain a screen-sized buffer: a page change fits in one LVGL flush,
+    // but ordinary widget invalidations need not redraw the entire screen.
+    // Disable dirty_regions to restore Stage 8.13 FULL rendering.
     constexpr bool prefer_full_frame = true;
+    constexpr bool dirty_regions = true;
     constexpr bool boost_render_cpu = true;
-    // Only reuse a complete full-mode frame transmitted since this resume,
+    // Only reuse a complete frame transmitted since this resume,
     // and only while the panel is still blank. Process any newer dirties first.
     constexpr bool reuse_blank_frame = true;
     constexpr bool log_refresh_timings = true;
@@ -49,7 +51,12 @@ namespace {
     void *buffer = nullptr;
     void *buffer2 = nullptr;
     bool flush_pending = false;
+    // Capacity, not LVGL render mode: a screen-sized PARTIAL buffer can
+    // render a whole invalidation in one pass as well as a packed dirty band.
     bool full_frame_mode = false;
+    const char *render_mode_name() {
+        return full_frame_mode ? (dirty_regions ? "dirty" : "full") : "partial";
+    }
     lv_obj_t *last_full_screen = nullptr;
     esp_pm_lock_handle_t render_lock = nullptr;
     int64_t first_flush_us = -1;
@@ -134,7 +141,7 @@ namespace {
             a->x1 != 0 || a->x2 != panel::width - 1 || a->y1 < 0 ||
             a->y2 >= panel::height || a->y2 < a->y1 || (a->y1 & 1) ||
             !(a->y2 & 1) || a->y2 - a->y1 + 1 > (full_frame_mode ? panel::height : static_cast<int>(buffer_rows)) ||
-            (full_frame_mode && (a->y1 != 0 || a->y2 != panel::height - 1)) ||
+            (full_frame_mode && !dirty_regions && (a->y1 != 0 || a->y2 != panel::height - 1)) ||
             reinterpret_cast<uintptr_t>(pixels) % alignof(uint16_t) != 0 ||
             lv_display_get_color_format(disp) != color_format) {
             record_failure(ESP_ERR_INVALID_ARG);
@@ -147,21 +154,23 @@ namespace {
                 const size_t count = static_cast<size_t>(panel::width) * (a->y2 - a->y1 + 1);
                 if (first_flush_us < 0) first_flush_us = esp_timer_get_time();
                 if (full_frame_mode) {
-                    // LVGL FULL mode has finished the entire screen. The panel
-                    // API pipelines conversion and DMA using two scratch slots.
-                    // No rendering is interleaved with these transfers.
+                    // PARTIAL mode supplies a packed dirty band at buffer base;
+                    // do not offset the source by y. A full invalidation still
+                    // fits in this allocation and is rendered before any DMA.
+                    const bool whole = a->y1 == 0 && a->y2 == panel::height - 1;
                     const auto *source = reinterpret_cast<const uint16_t *>(pixels);
-                    // Full-frame source is allocated once and never freed after
-                    // successful init. On a DMA fault the existing fail-closed
-                    // path suspends rendering; no new frame can overwrite it.
-                    const auto err = pixel_order == panel::PixelOrder::wire
+                    // Only a whole, long-lived wire frame qualifies for direct
+                    // DMA (disabled after the Stage 8.12 B hardware failure).
+                    const auto err = whole && pixel_order == panel::PixelOrder::wire
                         ? panel::draw_wire_frame(source, count)
-                        : panel::draw_rgb565(0, 0, panel::width, panel::height, source, count);
+                        : panel::draw_rgb565(0, a->y1, panel::width, a->y2 + 1, source, count, pixel_order);
                     if (err != ESP_OK) record_failure(err);
                     else {
                         ++status.successful_flushes;
-                        last_full_screen = lv_display_get_screen_active(disp);
-                        if (full_refresh) full_rows = panel::height;
+                        auto *active_screen = lv_display_get_screen_active(disp);
+                        if (whole) last_full_screen = active_screen;
+                        else if (last_full_screen != active_screen) last_full_screen = nullptr;
+                        if (full_refresh && a->y1 == full_rows) full_rows = a->y2 + 1;
                     }
                     lv_display_flush_ready(disp);
                     return;
@@ -196,16 +205,19 @@ namespace {
         const uint64_t wait = after.wait_us - before.wait_us;
         const uint64_t copy = after.copy_us - before.copy_us;
         const uint64_t direct = after.direct_bytes - before.direct_bytes;
-        const uint64_t driver = copy + convert + submit + wait;
+        const uint64_t te_wait = after.te_wait_us - before.te_wait_us;
+        const uint64_t driver = copy + convert + submit + wait + te_wait;
         const uint64_t other = wall > driver ? wall - driver : 0;
         const uint64_t before_flush = first_flush_us >= started ? first_flush_us - started : 0;
         const uint64_t flush_phase = wall > before_flush ? wall - before_flush : 0;
         ESP_LOGI(tag, "%s: wall=%" PRIu64 " us, lvgl_other=%" PRIu64 " us, convert=%" PRIu64
             " us, copy=%" PRIu64 " us, direct_bytes=%" PRIu64 ", submit=%" PRIu64 " us, wait=%" PRIu64 " us, inflight<=%" PRIu64
             " us, transfers=%" PRIu64 ", bytes=%" PRIu64
+            ", te_wait=%" PRIu64 " us, te_edges=%" PRIu64 ", te_timeouts=%" PRIu64
             ", mode=%s, cpu=%d/%d MHz, boost=%d, before_flush=%" PRIu64 " us, flush_phase=%" PRIu64 " us, screen=%p",
             kind, wall, other, convert, copy, direct, submit, wait, after.inflight_us - before.inflight_us,
-            transfers, after.bytes - before.bytes, full_frame_mode ? "full" : "partial",
+            transfers, after.bytes - before.bytes, te_wait, after.te_edges - before.te_edges,
+            after.te_timeouts - before.te_timeouts, render_mode_name(),
             cpu_start, esp_clk_cpu_freq() / 1000000, static_cast<int>(boosted), before_flush,
             flush_phase, static_cast<void *>(lv_display_get_screen_active(display)));
     }
@@ -259,7 +271,7 @@ esp_err_t init()
     lv_display_set_color_format(display, color_format);
     const size_t draw_bytes = full_frame_mode ? frame_bytes : bytes;
     lv_display_set_buffers(display, buffer, buffer2, draw_bytes,
-        full_frame_mode ? LV_DISPLAY_RENDER_MODE_FULL : LV_DISPLAY_RENDER_MODE_PARTIAL);
+        full_frame_mode && !dirty_regions ? LV_DISPLAY_RENDER_MODE_FULL : LV_DISPLAY_RENDER_MODE_PARTIAL);
     lv_display_add_event_cb(display, round_area, LV_EVENT_INVALIDATE_AREA, nullptr);
     lv_display_set_flush_cb(display, flush);
     lv_display_set_flush_wait_cb(display, wait_flush);
@@ -276,7 +288,7 @@ esp_err_t init()
     ESP_LOGI(tag, "Ready: LVGL 9.5.0, %dx%d %s, %u PSRAM buffer(s), %u bytes total (%u rows each), mode=%s, CPU lock=%s, rendering suspended",
         panel::width, panel::height, panel::render_swapped_rgb565 ? "RGB565_SWAPPED" : "RGB565", buffer2 ? 2u : 1u, static_cast<unsigned>(status.buffer_bytes),
         full_frame_mode ? static_cast<unsigned>(panel::height) : buffer_rows,
-        full_frame_mode ? "full" : "partial", render_lock ? "enabled" : "off");
+        render_mode_name(), render_lock ? "enabled" : "off");
     return ESP_OK;
 }
 
@@ -326,7 +338,7 @@ esp_err_t refresh_full()
     if (may_reuse && status.last_error == ESP_OK && full_rows != panel::height) {
         if (last_full_screen == lv_display_get_screen_active(display)) {
             full_rows = panel::height;
-            if (log_refresh_timings) ESP_LOGI(tag, "full: reused completed blank frame; no newer invalidation");
+            if (log_refresh_timings) ESP_LOGI(tag, "full: reused completed blank frame; newer dirty bands drained");
         } else {
             lv_obj_invalidate(lv_display_get_screen_active(display));
             lv_refr_now(display);

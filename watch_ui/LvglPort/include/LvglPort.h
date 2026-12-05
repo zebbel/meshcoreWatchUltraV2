@@ -24,8 +24,8 @@ namespace watch_ui::lvgl_port {
 
     // The owner wakes the CO5300 blank before resume(); after selecting its
     // screen it must refresh_full() successfully before calling panel show().
-    // In full-frame mode, a fully transmitted frame from this wake may be
-    // reused while blank after processing newer LVGL invalidations.
+    // With a screen-sized buffer, a fully transmitted frame from this wake
+    // may be reused while blank after newer LVGL dirty bands have drained.
     // suspend() is synchronous; call it before sleeping the panel.
     esp_err_t resume();
     void suspend();
