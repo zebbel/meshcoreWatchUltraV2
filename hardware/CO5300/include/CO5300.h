@@ -10,6 +10,13 @@ namespace hardware::co5300 {
     constexpr uint8_t default_brightness = 40;
     constexpr int transfer_rows = 50;
 
+    // A/B options: false restores Stage 8.11 byte order; direct DMA is
+    // experimental and deliberately opt-in (requires ESP-IDF 6.1+).
+    constexpr bool render_swapped_rgb565 = true;
+    constexpr bool enable_direct_psram_dma = false;
+    constexpr size_t direct_dma_alignment = 64;
+    enum class PixelOrder : uint8_t { native, wire };
+
     enum class State : uint8_t { uninitialized, sleeping, awake, fault };
     struct Status {
         State state = State::uninitialized;
@@ -24,7 +31,9 @@ namespace hardware::co5300 {
     struct TransferStats {
         uint64_t submitted = 0;
         uint64_t bytes = 0;
-        uint64_t conversion_us = 0;
+        uint64_t conversion_us = 0; // Byte swap only (8.12+).
+        uint64_t copy_us = 0;
+        uint64_t direct_bytes = 0;
         uint64_t submit_us = 0;
         uint64_t wait_us = 0;
         uint64_t inflight_us = 0;
@@ -50,7 +59,7 @@ namespace hardware::co5300 {
     // Only one pending transfer is permitted. Call wait_draw() before another
     // async draw. Sleep, show, and visible brightness changes also drain safely.
     esp_err_t draw_rgb565_async(int x_start, int y_start, int x_end, int y_end,
-                               const uint16_t *pixels, size_t pixel_count);
+                               const uint16_t *pixels, size_t pixel_count, PixelOrder order = PixelOrder::native);
     esp_err_t wait_draw();
 
     // Native RGB565 words (0xf800 red, 0x07e0 green, 0x001f blue), tightly packed.
@@ -60,5 +69,11 @@ namespace hardware::co5300 {
     // failure: DMA uses driver-owned scratch, not the caller's source.
     // Requires awake state; may draw while blank. No automatic display wake.
     esp_err_t draw_rgb565(int x_start, int y_start, int x_end, int y_end,
-                         const uint16_t *pixels, size_t pixel_count);
+                         const uint16_t *pixels, size_t pixel_count, PixelOrder order = PixelOrder::native);
+
+    // Full-frame wire-order source in long-lived PSRAM, owned by LvglPort.
+    // Aligned regions may be sent directly; remaining pixels use scratch.
+    // On an undrained fault the source MUST remain allocated and unchanged
+    // until explicit driver recovery drains DMA; no automatic retry.
+    esp_err_t draw_wire_frame(const uint16_t *pixels, size_t pixel_count);
 }
