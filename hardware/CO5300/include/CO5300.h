@@ -8,6 +8,7 @@ namespace hardware::co5300 {
     constexpr int width = 410;
     constexpr int height = 502;
     constexpr uint8_t default_brightness = 40;
+    constexpr int transfer_rows = 50;
 
     enum class State : uint8_t { uninitialized, sleeping, awake, fault };
     struct Status {
@@ -17,6 +18,18 @@ namespace hardware::co5300 {
         uint8_t brightness_percent = default_brightness;
         esp_err_t last_error = ESP_OK;
     };
+
+    // Monotonic owner-only counters. Inflight time includes overlap with rendering;
+    // wait_us is the actual time blocked in the SDK drain, not wire time.
+    struct TransferStats {
+        uint64_t submitted = 0;
+        uint64_t bytes = 0;
+        uint64_t conversion_us = 0;
+        uint64_t submit_us = 0;
+        uint64_t wait_us = 0;
+        uint64_t inflight_us = 0;
+    };
+    TransferStats get_transfer_stats();
 
     // Exclusive task-context owner. Main initializes before Startup; later the
     // WatchUI task owns all calls, including status. No ISR or concurrent calls.
@@ -31,6 +44,14 @@ namespace hardware::co5300 {
     esp_err_t sleep();
     // 0..100; while asleep/blank, only update the desired brightness.
     esp_err_t set_brightness(uint8_t percent);
+
+    // Submit one region of at most width*transfer_rows pixels. The caller's
+    // pixels are copied before return; private scratch remains owned by DMA.
+    // Only one pending transfer is permitted. Call wait_draw() before another
+    // async draw. Sleep, show, and visible brightness changes also drain safely.
+    esp_err_t draw_rgb565_async(int x_start, int y_start, int x_end, int y_end,
+                               const uint16_t *pixels, size_t pixel_count);
+    esp_err_t wait_draw();
 
     // Native RGB565 words (0xf800 red, 0x07e0 green, 0x001f blue), tightly packed.
     // Half-open coordinates; portrait panel quirk: x_start must be 0; x_end,

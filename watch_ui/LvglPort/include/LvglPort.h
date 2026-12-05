@@ -9,7 +9,7 @@ namespace watch_ui::lvgl_port {
     struct Status {
         bool initialized = false;
         bool rendering = false;
-        uint32_t buffer_bytes = 0;
+        uint32_t buffer_bytes = 0; // Total allocated PSRAM draw storage.
         uint32_t successful_flushes = 0;
         uint32_t failed_flushes = 0;
         esp_err_t last_error = ESP_OK;
@@ -24,6 +24,8 @@ namespace watch_ui::lvgl_port {
 
     // The owner wakes the CO5300 blank before resume(); after selecting its
     // screen it must refresh_full() successfully before calling panel show().
+    // In full-frame mode, a fully transmitted frame from this wake may be
+    // reused while blank after processing newer LVGL invalidations.
     // suspend() is synchronous; call it before sleeping the panel.
     esp_err_t resume();
     void suspend();

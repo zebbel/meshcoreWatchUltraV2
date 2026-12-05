@@ -1,4 +1,5 @@
 #include "CO5300.h"
+#include "Rgb565Wire.h"
 #include "Board.h"
 #include "AXP2101.h"
 #include "XL9555.h"
@@ -8,6 +9,7 @@
 #include "esp_lcd_panel_ops.h"
 #include "esp_heap_caps.h"
 #include "esp_log.h"
+#include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include <algorithm>
@@ -18,9 +20,16 @@ namespace hardware::co5300 {
         constexpr spi_host_device_t host = SPI3_HOST;
         constexpr unsigned spi_hz = 40000000;
         constexpr int x_gap = 22;
-        constexpr int scratch_rows = 8; // Transport scratch, not an LVGL buffer.
+        constexpr int scratch_rows = transfer_rows; // Transport scratch, not an LVGL buffer.
         constexpr size_t scratch_bytes = width * scratch_rows * sizeof(uint16_t);
         constexpr size_t max_pixels = scratch_bytes / sizeof(uint16_t);
+        // A/B switch: use two slots within the original allocation for large
+        // synchronous frames. Partial LVGL async draws retain the whole buffer.
+        constexpr bool pipeline_full_transfer = true;
+        constexpr size_t slot_bytes = (scratch_bytes / 2) & ~size_t{3};
+        constexpr size_t slot_pixels = slot_bytes / sizeof(uint16_t);
+        static_assert(slot_bytes % 4 == 0 && 2 * slot_bytes <= scratch_bytes);
+        static_assert(slot_pixels >= 2 * width);
         Status status{};
         bool bus_ready = false;
         bool panel_ready = false;
@@ -28,6 +37,9 @@ namespace hardware::co5300 {
         esp_lcd_panel_io_handle_t io = nullptr;
         esp_lcd_panel_handle_t panel = nullptr;
         uint8_t *scratch = nullptr;
+        bool draw_pending = false; // Scratch must remain owned until the SDK queue drains.
+        int64_t submitted_at_us = 0;
+        TransferStats transfer_stats{};
 
         // T-Watch Ultra 2.06-inch panel settings, based on the board vendor's
         // CO5300 register sequence. Blank before DISPON as well as after init.
@@ -71,7 +83,17 @@ namespace hardware::co5300 {
         esp_err_t drain() {
             // The documented parameter path drains queued color DMA. -1 sends
             // no command, and zero parameters generate no panel transaction.
-            return io ? esp_lcd_panel_io_tx_param(io, -1, nullptr, 0) : ESP_OK;
+            const int64_t started = draw_pending ? esp_timer_get_time() : 0;
+            const auto err = io ? esp_lcd_panel_io_tx_param(io, -1, nullptr, 0) : ESP_OK;
+            if(draw_pending) {
+                const int64_t ended = esp_timer_get_time();
+                transfer_stats.wait_us += ended - started;
+                if(err == ESP_OK) {
+                    transfer_stats.inflight_us += ended - submitted_at_us;
+                    draw_pending = false;
+                }
+            }
+            return err;
         }
 
         void release_scratch() {
@@ -169,9 +191,13 @@ namespace hardware::co5300 {
     }
 
     Status get_status() { return status; }
+    TransferStats get_transfer_stats() { return transfer_stats; }
 
     esp_err_t init() {
         if(status.state == State::sleeping || status.state == State::awake) return ESP_OK;
+        // Silence the managed driver's routine brightness INFO messages only.
+        // Warnings/errors and this wrapper's diagnostics remain enabled.
+        esp_log_level_set("co5300_spi", ESP_LOG_WARN);
         // Keep the gate disabled until supply settles. Do not cut the shared
         // display/touch supply during ordinary sleep or on display faults.
         auto err = set_gate(false);
@@ -195,6 +221,9 @@ namespace hardware::co5300 {
         if(err == ESP_OK) {
             ESP_LOGI(tag, "Initialized: %dx%d RGB565, SPI3 QSPI %u Hz, offset=(%d,0); sleeping, ALDO2 retained",
                      width, height, spi_hz, x_gap);
+            ESP_LOGI(tag, "Full-frame transport: %s, scratch=%u bytes, slot=%u bytes",
+                     pipeline_full_transfer ? "pipelined" : "sequential",
+                     static_cast<unsigned>(scratch_bytes), static_cast<unsigned>(slot_bytes));
         }
         return err;
     }
@@ -215,8 +244,10 @@ namespace hardware::co5300 {
 
     esp_err_t show() {
         if(status.state != State::awake) return ESP_ERR_INVALID_STATE;
+        auto err = wait_draw();
+        if(err != ESP_OK) return err;
         if(status.visible) return ESP_OK;
-        auto err = esp_lcd_panel_disp_on_off(panel, true);
+        err = esp_lcd_panel_disp_on_off(panel, true);
         if(err == ESP_OK) err = esp_lcd_panel_co5300_set_brightness(panel, status.brightness_percent);
         if(err != ESP_OK) return fault(err);
         status.visible = true;
@@ -243,46 +274,108 @@ namespace hardware::co5300 {
         if(status.state == State::fault) return ESP_ERR_INVALID_STATE;
         if(status.brightness_percent == percent) return ESP_OK;
         if(status.state == State::awake && status.visible) {
-            const auto err = esp_lcd_panel_co5300_set_brightness(panel, percent);
+            auto err = wait_draw();
+            if(err != ESP_OK) return err;
+            err = esp_lcd_panel_co5300_set_brightness(panel, percent);
             if(err != ESP_OK) return fault(err);
         }
         status.brightness_percent = percent;
         return ESP_OK;
     }
 
-    esp_err_t draw_rgb565(int x_start, int y_start, int x_end, int y_end,
-                         const uint16_t *pixels, size_t pixel_count) {
-        // LilyGO's LVGL rounder expands Ultra invalidations to start at x=0
-        // and even boundaries. Keep the hardware API conservatively aligned.
-        if(!pixels || x_start != 0 || x_end <= 0 || x_end > width ||
-           y_start < 0 || y_end > height || y_end <= y_start ||
-           (x_end & 1) || (y_start & 1) || (y_end & 1)) return ESP_ERR_INVALID_ARG;
-        const size_t count = static_cast<size_t>(x_end) * (y_end - y_start);
-        if(count != pixel_count) return ESP_ERR_INVALID_ARG;
-        if(status.state != State::awake) return ESP_ERR_INVALID_STATE;
-        if(!scratch) {
-            scratch = static_cast<uint8_t *>(heap_caps_malloc(scratch_bytes, MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA | MALLOC_CAP_8BIT));
-            if(!scratch) return ESP_ERR_NO_MEM;
+    namespace {
+        // Validate the entire region before any transfer is submitted.
+        esp_err_t validate_draw(int x_start, int y_start, int x_end, int y_end, const uint16_t *pixels, size_t pixel_count) {
+            if(!pixels || x_start != 0 || x_end <= 0 || x_end > width || y_start < 0 || y_end > height || y_end <= y_start ||
+               (x_end & 1) || (y_start & 1) || (y_end & 1)) return ESP_ERR_INVALID_ARG;
+            if(static_cast<size_t>(x_end) * (y_end - y_start) != pixel_count) return ESP_ERR_INVALID_ARG;
+            if(status.state != State::awake) return ESP_ERR_INVALID_STATE;
+            return ESP_OK;
         }
-        // DMA source is owned here, converted to MSB-first bytes. Limit each
-        // transfer to an even number of rows and wait before recycling it.
-        static_assert(max_pixels >= 2 * width, "scratch must hold two rows");
-        const int rows_per_transfer = static_cast<int>(max_pixels / static_cast<size_t>(x_end)) & ~1;
+    }
+
+    esp_err_t wait_draw() {
+        if(status.state == State::fault) return status.last_error;
+        if(!draw_pending) return ESP_OK;
+        const auto err = drain();
+        return err == ESP_OK ? ESP_OK : fault(err);
+    }
+
+    namespace {
+        esp_err_t ensure_scratch() {
+            if(!scratch) {
+                scratch = static_cast<uint8_t *>(heap_caps_malloc(scratch_bytes,
+                    MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA | MALLOC_CAP_8BIT));
+                if(!scratch) return ESP_ERR_NO_MEM;
+            }
+            return ESP_OK;
+        }
+
+        void prepare_wire(uint8_t *dst, const uint16_t *pixels, size_t count) {
+            const int64_t started = esp_timer_get_time();
+            detail::copy_rgb565_wire(dst, pixels, count);
+            transfer_stats.conversion_us += esp_timer_get_time() - started;
+        }
+
+        // Owner-only: prepared slot must not be modified until wait_draw().
+        // The SDK still has exactly one outstanding color transfer at a time.
+        esp_err_t submit_wire(int x_start, int y_start, int x_end, int y_end,
+                              uint8_t *wire, size_t count) {
+            if(draw_pending) return ESP_ERR_INVALID_STATE;
+            submitted_at_us = esp_timer_get_time();
+            draw_pending = true; // A failure can leave a partial SDK queue.
+            const auto err = esp_lcd_panel_draw_bitmap(panel, x_start, y_start, x_end, y_end, wire);
+            transfer_stats.submit_us += esp_timer_get_time() - submitted_at_us;
+            if(err != ESP_OK) return fault(err);
+            ++transfer_stats.submitted;
+            transfer_stats.bytes += count * sizeof(uint16_t);
+            return ESP_OK;
+        }
+    }
+
+    esp_err_t draw_rgb565_async(int x_start, int y_start, int x_end, int y_end, const uint16_t *pixels, size_t pixel_count) {
+        auto err = validate_draw(x_start, y_start, x_end, y_end, pixels, pixel_count);
+        if(err != ESP_OK) return err;
+        if(pixel_count > max_pixels) return ESP_ERR_INVALID_SIZE;
+        if(draw_pending) return ESP_ERR_INVALID_STATE;
+        err = ensure_scratch();
+        if(err != ESP_OK) return err;
+        prepare_wire(scratch, pixels, pixel_count);
+        return submit_wire(x_start, y_start, x_end, y_end, scratch, pixel_count);
+    }
+
+    esp_err_t draw_rgb565(int x_start, int y_start, int x_end, int y_end, const uint16_t *pixels, size_t pixel_count) {
+        auto err = validate_draw(x_start, y_start, x_end, y_end, pixels, pixel_count);
+        if(err != ESP_OK) return err;
+        err = wait_draw();
+        if(err != ESP_OK) return err;
+        err = ensure_scratch();
+        if(err != ESP_OK) return err;
+        const bool pipeline = pipeline_full_transfer && pixel_count > max_pixels;
+        const size_t capacity = pipeline ? slot_pixels : max_pixels;
+        const int rows_per_transfer = static_cast<int>(capacity / static_cast<size_t>(x_end)) & ~1;
+        unsigned slot = 0;
         for(int y = y_start; y < y_end;) {
             const int n = std::min(rows_per_transfer, y_end - y);
             const size_t samples = static_cast<size_t>(x_end) * n;
-            for(size_t i = 0; i < samples; ++i) {
-                const uint16_t value = pixels[i];
-                scratch[2 * i] = static_cast<uint8_t>(value >> 8);
-                scratch[2 * i + 1] = static_cast<uint8_t>(value);
+            uint8_t *wire = scratch + (pipeline ? slot * slot_bytes : 0);
+            // In pipeline mode this slot is disjoint from the previous DMA
+            // source, so convert while that transfer runs. In sequential mode
+            // the prior iteration has already drained before we get here.
+            prepare_wire(wire, pixels, samples);
+            err = wait_draw();
+            if(err != ESP_OK) return err; // fault() may free scratch; do not touch wire.
+            err = submit_wire(x_start, y, x_end, y + n, wire, samples);
+            if(err != ESP_OK) return err;
+            if(!pipeline) {
+                err = wait_draw();
+                if(err != ESP_OK) return err;
             }
-            auto err = esp_lcd_panel_draw_bitmap(panel, x_start, y, x_end, y + n, scratch);
-            // Drain even on a failed submission: a partial SDK queue may exist.
-            retain_first(err, drain());
-            if(err != ESP_OK) return fault(err);
             pixels += samples;
             y += n;
+            slot ^= 1u;
         }
-        return ESP_OK;
+        // Never allow caller reuse, sleep or brightness change with DMA pending.
+        return wait_draw();
     }
 }

@@ -15,6 +15,8 @@ namespace hardware::system {
         // or the PMU has not provided a valid power sample.
         esp_pm_lock_handle_t usb_sleep_lock = nullptr;
         bool usb_sleep_locked = false;
+        // Stage 8.10 A/B setting: global DFS ceiling, not a UI-only clock.
+        constexpr int max_cpu_mhz = 240;
     }
 
     void init(){
@@ -26,13 +28,13 @@ namespace hardware::system {
         // CPU frequency scaling and automatic light sleep
         // Suppress unnecessary ESP-IDF sleep information.
         esp_log_level_set("sleep", ESP_LOG_WARN);
-        
+
         esp_pm_config_t config{};
-        config.max_freq_mhz = 160;
+        config.max_freq_mhz = max_cpu_mhz;
         config.min_freq_mhz = 80;
         config.light_sleep_enable = true;
         ESP_ERROR_CHECK(esp_pm_configure(&config));
-        ESP_LOGI("System", "Power management configured: 80-160 MHz, automatic light sleep enabled, USB protection enabled; VBUS guard held pending PMU sample");
+        ESP_LOGI("System", "Power management configured: 80-%d MHz, automatic light sleep enabled, USB protection enabled; VBUS guard held pending PMU sample", max_cpu_mhz);
     }
 
     void update_usb_power(bool valid, bool connected){

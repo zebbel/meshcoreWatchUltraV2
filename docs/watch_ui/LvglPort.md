@@ -2,16 +2,19 @@
 
 [WatchUI](WatchUI.md) · [Header](../../watch_ui/LvglPort/include/LvglPort.h) · [Component](../../watch_ui/LvglPort/) · [CO5300](../hardware/CO5300.md)
 
-Namespace `watch_ui::lvgl_port`. Exact official managed LVGL 9.5.0. Owner task only after Startup, including status and all LVGL access. One aligned 410 × 50 RGB565 PSRAM partial buffer (41,000 bytes), `buffer_rows=50`. Project-owned PSRAM dynamic allocator without internal fallback; immutable font/image assets in flash. CO5300 separately allocates 6,560-byte internal DMA scratch as needed. No independent task or implicit wake.
+Namespace `watch_ui::lvgl_port`. Exact official managed LVGL 9.5.0. Owner task only after Startup, including status and all LVGL access. Stage 8.10 defaults to one aligned 410 × 502 RGB565 PSRAM full-frame buffer (411,640 bytes). If unavailable or disabled, use two aligned 410 × 50 PSRAM partial buffers (41,000 bytes each; 82,000 bytes total), `buffer_rows=50`, with single-buffer fallback. Project-owned PSRAM dynamic allocator without internal fallback; immutable font/image assets in flash. CO5300 separately allocates 41,000-byte internal DMA scratch as needed. No independent task or implicit wake.
+
+The following diagram describes the partial-buffer fallback (Stage 8.9 pipeline).
 
 ```mermaid
 flowchart TD
 U["WatchUI"] --> L["LVGL timer handler / invalidation"]
-L --> B["PSRAM 50-row partial buffer"]
-B --> F["Flush: full-width even rows / validate stride"]
-F --> C["CO5300 synchronous draw"]
-C --> D["Internal DMA scratch / SPI3"]
-F --> R["Always signal flush ready"]
+L --> A["Render into PSRAM buffer A or B"]
+A --> F["Wait for preceding DMA before next submission"]
+F --> C["CO5300 async copy / submit"]
+C --> D["Private internal DMA scratch / SPI3"]
+C --> A
+D --> R["Owner drains final transfer before return"]
 ```
 
 ## API
@@ -22,8 +25,44 @@ F --> R["Always signal flush ready"]
 | `Status get_status()` | Owner-only copy. |
 | `lv_display_t *get_display()` | Borrowed owner-only LVGL display pointer; never share with Main. |
 | `esp_err_t resume()` | Panel must already be awake blank; resume timers/invalidate. |
-| `void suspend()` | Synchronously stop LVGL timer processing before panel sleep. |
-| `esp_err_t refresh_full()` | Full successful redraw with coverage validation before show. |
-| `esp_err_t service(uint32_t &next_ms)` | Run handler, report next deadline (LV_NO_TIMER_READY allowed); owner schedules wait. |
+| `void suspend()` | Drain any outstanding flush and stop LVGL timer processing before panel sleep. |
+| `esp_err_t refresh_full()` | Ensure full successful frame with coverage validation after final DMA drain, before show. Force redraw unless eligible for blank-frame reuse in Stage 8.10. |
+| `esp_err_t service(uint32_t &next_ms)` | Run handler, drain final DMA, report next deadline (LV_NO_TIMER_READY allowed); owner schedules wait. |
 
-`Status`: initialized/rendering booleans, buffer_bytes/successful_flushes/failed_flushes uint32_t, last_error esp_err_t. Invalidation expands to full-width even Y strips. Flush verifies native packed stride (820 B), source and count; always calls flush_ready, latches errors, suspends after failed service. LVGL monotonic tick continues during suspend, so animations may finish on resume. No panel show after failed refresh. No separate rendering thread or framebuffer. For build fonts and LVGL/EEZ version see [EEZ](EEZ.md). Earlier design context is in [the Stage 7 architecture record](../history/Architecture-stage7.md).
+`Status`: initialized/rendering booleans, buffer_bytes (total allocated draw storage)/successful_flushes/failed_flushes uint32_t, last_error esp_err_t. Invalidation expands to full-width even Y strips. Flush verifies native packed stride (820 B), active buffer identity and count; completion is recorded only after the SDK queue drains. Latches errors, releases LVGL flush state, and suspends after failed service. LVGL monotonic tick continues during suspend, so animations may finish on resume. No panel show after failed refresh. No separate rendering thread. Full-frame storage is optional and is never the DMA source. For build fonts and LVGL/EEZ version see [EEZ](EEZ.md). Earlier design context is in [the Stage 7 architecture record](../history/Architecture-stage7.md).
+
+## Stage 8.9 — pipelined transfers and timing
+
+LVGL 9.5.0 partial double buffering renders the next strip before calling `lv_display_set_flush_wait_cb`'s callback for the previous strip. The callback drains the CO5300 queue in the existing UI owner context and calls `lv_display_flush_ready`. The next flush copies native RGB565 to the driver's private scratch and submits asynchronously. The final pending strip is explicitly drained before `service()` or `refresh_full()` returns. Thus neither display sleep, shutdown, brightness changes nor panel show can reuse or free in-flight DMA storage. Full-refresh coverage counts completed strips, including the last strip. Single-buffer fallback uses the same callback but waits before rendering the next strip. No extra task, ISR callback, polling timer, CPU clock change, or generated EEZ change.
+
+`use_double_buffer` in `LvglPort.cpp` defaults to true; set false to compare the equivalent serial pipeline with the same 50-row DMA buffer. `log_refresh_timings` defaults to true for this diagnostic delivery; set false to suppress timing reports after measuring. Logs occur only after a pass submits pixels, never on idle/asleep passes. Counter accumulation remains active. All times are microseconds:
+
+| Field | Meaning |
+| --- | --- |
+| `wall` | Elapsed handler or full-refresh time through final DMA completion, before logging. |
+| `lvgl_other` | Wall time minus conversion, submission and blocking drain; includes rendering, other LVGL work, scheduler/preemption and bookkeeping. Not isolated CPU rendering time. |
+| `convert` | RGB565 byte conversion/copy time. |
+| `submit` | SDK draw submission time (including commands and any SDK blocking). |
+| `wait` | Time blocked draining queued DMA after submission. |
+| `inflight<=` | Sum of submission-to-drain durations; upper bound on transfer completion latency, including overlap with rendering. Not measured wire time; do not add to wall or wait. |
+| `transfers`, `bytes` | Successful color submissions and payload bytes in that pass. A full-screen redraw normally submits 11 strips and 411,640 bytes. |
+
+Retain the user's zero-fade export and 50-row scratch. The panel still displays progressive writes; double buffering reduces elapsed drawing time but does not guarantee atomic page changes. Native timing, visual acceptance and battery impact pending. See [Stage 8.9 handover](../WATCH_UI_STAGE8.md#stage-89--display-performance-optimization).
+
+
+## Stage 8.10 — render first, then transfer
+
+The user's Stage 8.9 target boot confirmed 11 transfers and 411,640 bytes per full refresh. Six passes took 153–409 ms; blocking DMA wait was about 1–2 ms, conversion 29–59 ms and `lvgl_other` 100–354 ms. These are elapsed measurements, not isolated CPU timing.
+
+- Default `prefer_full_frame=true`: LVGL FULL mode renders the complete frame before calling the flush callback. CO5300 sends the completed image in the existing 50-row strips, draining each before reusing scratch. Panel updates remain sequential; no TE sync or atomic display swap is claimed. Small invalidations also redraw the entire screen in this experimental mode. Disable it for efficient dirty-region updates and the Stage 8.9 pipeline.
+- Default `boost_render_cpu=true`: owner-scoped `ESP_PM_CPU_FREQ_MAX` lock during `service()` / `refresh_full()` through final drain; released on all normal and display-error returns. A lock create/acquire failure logs a warning and renders without the boost; release failure is fatal, consistent with System PM lock handling. `hardware/System/System.cpp` sets the global DFS ceiling to 240 MHz (minimum remains 80 MHz). Other active tasks can also use 240 MHz. USB guard and automatic light sleep remain configured as before. No per-render global PM reconfiguration.
+- Default `reuse_blank_frame=true`: after an already-completed full-mode frame in the same resume cycle, `refresh_full()` can avoid a forced second invalidation while the panel is blank and the active screen matches. It still calls `lv_refr_now()` to process pending invalidations, forces a complete redraw when the active screen changes without a new full flush, and never accepts a failed transfer. Resume/suspend discard the cached screen identity. Partial-mode fallback and visible explicit refresh still force full coverage. Disable reuse to reproduce the original wake path.
+- The CO5300 copy uses aligned 32-bit paired byte swaps with a native-word fallback. Caller pixels and internal DMA scratch remain separate.
+
+New diagnostics: `mode`, `cpu` (start/end MHz snapshots while the render lock is held, using the IDF private clock query), `boost` (lock acquisition success), `before_flush` (elapsed from start until first validated flush callback; includes LVGL and scheduling), `flush_phase` (remaining wall time through final DMA completion, including conversion, scheduling and any partial-mode interleaved rendering), and `screen` (active LVGL screen pointer, a per-boot correlation token, not a screen name). A reused blank frame logs a separate message without transfer timings. Set `log_refresh_timings=false` after measuring. `inflight<=` and `lvgl_other` retain their previous definitions. Full-mode `successful_flushes` counts LVGL frame callbacks, while transport counters count physical strips.
+
+Host tests against SDK/LVGL/panel mocks passed; native ESP-IDF 6.1.1 build and watch visual/power regression are pending. See `README_STAGE8_10.md` for A/B settings and test procedure.
+
+## Stage 8.11 — flush-phase optimization
+
+Target Stage 8.10 logs show CPU boost at 240/240 MHz, nine full refreshes of 115–320 ms (mean 149.65 ms); eight ordinary samples are 115–136 ms. Conversion is ~49–51 ms and flush phase ~73–75 ms despite render-first mode. Stage 8.11 preserves FULL rendering, partial fallback, 240 MHz boost, wake reuse, and final drain. The CO5300 transport now overlaps conversion and DMA within its original scratch allocation, and bulk-copies from PSRAM before swapping in internal RAM. A complete default full frame now uses 21 transfers of 24 rows or less and 411,640 bytes. `inflight<=` includes conversion overlap and is not wire time; compare `flush_phase`, `convert`, `wall` and visible screen behavior with the prior build. An occasional slow `before_flush` remains a separate LVGL/scheduling issue. Target timing, power, and visual acceptance pending.

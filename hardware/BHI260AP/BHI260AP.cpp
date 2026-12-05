@@ -38,16 +38,16 @@ namespace hardware::bhi260ap {
         constexpr uint8_t interrupt_control =
             BHY2_ICTL_DISABLE_STATUS_FIFO | BHY2_ICTL_DISABLE_DEBUG;
         // HIRQ active high, level, push-pull; both FIFO channels and faults unmasked.
-        struct Definition { Feature feature; uint8_t id; uint8_t frame_size; float rate; };
+        struct Definition { Feature feature; uint8_t id; uint8_t frame_size; float rate; const char *name; };
         constexpr Definition definitions[] = {
-            {Feature::wrist, BHY2_SENSOR_ID_WRIST_TILT_GESTURE, 1, 1.0f},
-            {Feature::step_counter, BHY2_SENSOR_ID_STC, 5, 1.0f},
-            {Feature::activity, BHY2_SENSOR_ID_AR, 3, 1.0f},
-            {Feature::stationary, BHY2_SENSOR_ID_STATIONARY_DET, 1, 1.0f},
-            {Feature::significant_motion, BHY2_SENSOR_ID_SIG, 1, 1.0f},
-            {Feature::orientation, BHY2_SENSOR_ID_DEVICE_ORI, 2, 1.0f},
-            {Feature::accelerometer, BHY2_SENSOR_ID_ACC, 7, 25.0f},
-            {Feature::gyroscope, BHY2_SENSOR_ID_GYRO, 7, 25.0f},
+            {Feature::wrist, BHY2_SENSOR_ID_WRIST_TILT_GESTURE, 1, 1.0f, "Wrist tilt gesture"},
+            {Feature::step_counter, BHY2_SENSOR_ID_STC, 5, 1.0f, "Step counter"},
+            {Feature::activity, BHY2_SENSOR_ID_AR, 3, 1.0f, "Activity recognition"},
+            {Feature::stationary, BHY2_SENSOR_ID_STATIONARY_DET, 1, 1.0f, "Stationary detection"},
+            {Feature::significant_motion, BHY2_SENSOR_ID_SIG, 1, 1.0f, "Significant motion"},
+            {Feature::orientation, BHY2_SENSOR_ID_DEVICE_ORI, 2, 1.0f, "Device orientation"},
+            {Feature::accelerometer, BHY2_SENSOR_ID_ACC, 7, 25.0f, "Accelerometer"},
+            {Feature::gyroscope, BHY2_SENSOR_ID_GYRO, 7, 25.0f, "Gyroscope"},
         };
         static_assert(sizeof(definitions) / sizeof(*definitions) == 8);
         constexpr uint8_t pending_fifo_mask = BHY2_IST_MASK_FIFO | BHY2_IST_MASK_DEBUG;
@@ -383,8 +383,8 @@ namespace hardware::bhi260ap {
             if(!api("virtual sensor list", [&]{ return bhy2_update_virtual_sensor_list(dev); })) return false;
             for(const auto &d : definitions){
                 if(!bhy2_is_sensor_available(d.id, dev) || dev->event_size[d.id] != d.frame_size){
-                    ESP_LOGW(tag, "Virtual sensor %u unavailable or unexpected frame size %u; no substitution",
-                        d.id, dev->event_size[d.id]);
+                    ESP_LOGW(tag, "Virtual sensor %s (ID %u) unavailable or unexpected frame size %u; no substitution",
+                        d.name, d.id, dev->event_size[d.id]);
                     continue;
                 }
                 if(!api("register sensor callback", [&]{ return bhy2_register_fifo_parse_callback(d.id, fifo_callback, nullptr, dev); })) return false;
@@ -463,7 +463,7 @@ namespace hardware::bhi260ap {
             if(d.feature == Feature::orientation) live.orientation_valid = false;
             if(d.feature == Feature::significant_motion && !enabled) significant_rearm = false;
             if(d.feature != Feature::significant_motion || !enabled)
-                ESP_LOGI(tag, "Virtual sensor %u %s", d.id, enabled ? "enabled" : "disabled");
+                ESP_LOGI(tag, "Virtual sensor %s %s", d.name, enabled ? "enabled" : "disabled");
             return true;
         }
         void complete_raw(Feature f, uint32_t token){
