@@ -130,7 +130,7 @@ void init(){
     const auto b=pmu::get_battery_state();
     state.battery_only=battery_only(b);power_seen=b.valid;observed_any=true;previous_valid=b.valid;previous_usb=b.charger_connected;
     portENTER_CRITICAL(&lock);published=state;ready=true;portEXIT_CRITICAL(&lock);
-    ESP_LOGI(tag,"Ready: 30s mesh drain, battery-only confirmed shutdown; 80-160 MHz/automatic light sleep unchanged");
+    ESP_LOGI(tag,"Ready: 30s mesh drain, battery-only confirmed shutdown; system power management unchanged");
 }
 Status get_status(){portENTER_CRITICAL(&lock);auto copy=published;portEXIT_CRITICAL(&lock);return copy;}
 esp_err_t request_shutdown(){
