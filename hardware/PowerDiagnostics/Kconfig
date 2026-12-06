@@ -29,6 +29,6 @@ config MESHCORE_POWER_TEST_IDLE_TICKS
     range 2 3
     default 2
     help
-        Revision 5 Test B: two idle ticks (20 ms at 100 Hz).
+        Revision 7 (retains Test B): two idle ticks (20 ms at 100 Hz).
         Test A uses three ticks (30 ms). The saved SDK value must match
         sdkconfig.defaults; normal idf.py build enforces the match.

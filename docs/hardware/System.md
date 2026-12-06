@@ -64,6 +64,10 @@ ESP-IDF 6.1.1 already samples USB Serial/JTAG SOF activity on CPU0 and maintains
 System source and lock behavior are unchanged. The Main hardware coordinator records each successfully applied VBUS lock transition for PMU trace correlation. Test A keeps the 100 Hz RTOS tick and three-idle-tick (30 ms) minimum; Test B changes only the SDK idle threshold to two ticks (20 ms). Both retain native USB protection and the previous PMU/charger policies. The expected duration from the SDK callback is pre-overhead, not proof of actual sleep. Verify A before B and restore the saved `sdkconfig` value to three if reverting. Follow the [A/B measurement procedure](PowerDiagnostics.md).
 
 
-### Stage 9.2 revision 5 — corroborated VBUS removal
+### Historical Stage 9.2 revision 5 — corroborated VBUS removal
 
 The earlier ADC/VINDPM criteria above describe historical revisions. Main now seeds the PMU with the initial SDK host observation. The PMU state machine supplies the application guard decision from acknowledged removal/insert IRQs, host status and corroborating fresh PMU reads. System lock implementation and independent SDK USB protection are unchanged. Acknowledged insertion or new host presence prevents release while status settles. Stale VINDPM may be ignored **only** by the light-sleep decision after corroborated removal; the original strict shutdown veto is retained. Revision 5 Test A hardware verified the guard policy; Test B now changes only the SDK threshold from 30 to 20 ms (100 Hz tick retained). The SDK configuration must match the test expectation in PowerDiagnostics Kconfig. No System source or lock changes in Test B. See [AXP2101](AXP2101.md) and [PowerDiagnostics](PowerDiagnostics.md).
+
+### Stage 9.2 revision 6
+
+System source, DFS/PM locks, SDK host monitoring and 100 Hz / 20 ms configuration are unchanged from the successful Revision 5 Test B. The PMU driver can now corroborate a battery-only cold boot, and the shutdown interlock is independently evaluated with fresh status/ADC and IRQ/host checks. System continues to consume only the sleep-guard decision. See [AXP2101](AXP2101.md).

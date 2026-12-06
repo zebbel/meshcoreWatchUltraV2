@@ -6,6 +6,8 @@
 #include "UiBindings.h"
 #include "watch_ui.h"
 #include "esp_log.h"
+#include "PowerService.h"
+#include "screens/ShutdownScreen.h"
 #include <initializer_list>
 
 namespace watch_ui {
@@ -24,6 +26,14 @@ namespace watch_ui {
         bool pairing = false;
         bool held = false;
         uint32_t boot_sequence = 0;
+        namespace power_service = services::power_service;
+        uint32_t confirmation_sequence = 0;
+        navigation::ScreenId return_page = SCREEN_ID_INFO;
+        bool return_awake = false;
+        constexpr uint32_t shutdown_prompt_timeout_ms = 30000;
+        void close_shutdown_prompt(bool timed_out = false);
+        void arm_timeout();
+        bool update_watch_state(bool read_link);
 
         // Application settings from WatchSettings.h.
         Settings settings{};
@@ -46,7 +56,12 @@ namespace watch_ui {
         // Starts the inactivity timer if the current application state requires one.
         void arm_timeout(){
             cancel_timeout();
-            if(!interactive() || pairing || held || !display::is_awake() || !display::get_status().requested_awake) return;
+            if(held || !display::is_awake() || !display::get_status().requested_awake || application::shutdown_screen().in_progress()) return;
+            if(application::shutdown_screen().active()){
+                check(timer::start(inactivity_timer, shutdown_prompt_timeout_ms, false, TimerMode::DisplayAwake), "shutdown prompt timeout");
+                return;
+            }
+            if(!interactive() || pairing) return;
 
             const uint32_t ms = page == SCREEN_ID_MAIN ? settings.main_timeout_ms : settings.inactivity_ms;
             check(timer::start(inactivity_timer, ms, false, TimerMode::DisplayAwake), "start timeout");
@@ -81,6 +96,70 @@ namespace watch_ui {
 
             cancel_timeout();
             check(display::sleep(), "sleep display");
+        }
+
+        // A shutdown prompt is a normal registered EEZ screen. Cache the
+        // previous page/display target; ordinary navigation is suspended only
+        // while this screen owns the explicit confirmation interaction.
+        void close_shutdown_prompt(bool timed_out){
+            auto &screen = application::shutdown_screen();
+            if(!screen.active() || screen.in_progress()) return;
+            update_watch_state(true); // cache current charging/pairing before exit
+            const auto next = pairing ? SCREEN_ID_PAIRING : charging ? SCREEN_ID_CHARGING :
+                return_page == SCREEN_ID_MAIN ? SCREEN_ID_MAIN : SCREEN_ID_INFO;
+            const bool awake = pairing || charging || (!timed_out && return_awake);
+            const auto err = navigation::show(next);
+            if(err != ESP_OK){
+                // A concurrent forced hold can reject navigation. Keep the
+                // prompt intact instead of stranding a disabled screen.
+                check(err, "leave shutdown page");
+                arm_timeout();
+                return;
+            }
+            screen.close();
+            page = next;
+            if(awake){ check(display::wake(), "restore display"); arm_timeout(); }
+            else { cancel_timeout(); check(display::sleep(), "restore sleeping display"); }
+        }
+        void open_shutdown_prompt(const power_service::Status &status){
+            auto &screen = application::shutdown_screen();
+            if(!screen.open(status)) return;
+            return_page = page;
+            return_awake = display::get_status().requested_awake;
+            const auto selected = navigation::show(SCREEN_ID_SHUTDOWN);
+            if(selected != ESP_OK){
+                screen.close();
+                check(selected, "select shutdown page");
+                return;
+            }
+            const auto wake = display::wake();
+            if(wake != ESP_OK){
+                screen.close();
+                (void)navigation::show(return_page);
+                check(wake, "wake shutdown page");
+                return;
+            }
+            page = SCREEN_ID_SHUTDOWN;
+            arm_timeout();
+        }
+        // Reconcile cached sequence even if the optional event queue overflowed.
+        // Opening a page never submits a shutdown request.
+        bool reconcile_shutdown(){
+            const auto status = power_service::get_status();
+            auto &screen = application::shutdown_screen();
+            if(status.confirmation_sequence != confirmation_sequence){
+                confirmation_sequence = status.confirmation_sequence;
+                open_shutdown_prompt(status);
+            }
+            const bool was_requested = screen.in_progress();
+            screen.refresh(status);
+            if(screen.active() && screen.failed()){
+                const auto display_status = display::get_status();
+                if(!display_status.shutdown_held && !display_status.requested_awake)
+                    check(display::wake(), "show shutdown failure");
+                if(was_requested) arm_timeout();
+            }
+            return screen.active();
         }
 
         /*
@@ -144,7 +223,11 @@ namespace watch_ui {
             // Read Bluetooth pairing status if requested.
             if(read_link) pairing = application::ui_bindings::read_bluetooth_info().pairing_active;
 
-            // Pairing has the highest priority.
+            // While the explicit shutdown page is active, update snapshots
+            // without replacing it with a charging or pairing page.
+            if(application::shutdown_screen().active()) return false;
+
+            // Pairing has the highest ordinary-navigation priority.
             if(pairing){
                 if(!old_pairing || page != SCREEN_ID_PAIRING || !display::get_status().requested_awake){
                     show(SCREEN_ID_PAIRING);
@@ -211,8 +294,18 @@ namespace watch_ui {
 
             const bool waking_input = boot_press || in.touch_press || in.wrist;
 
-            // Recheck the latest pairing state on wake or interaction, without adding polling.
-            if(update_watch_state(waking_input) || pairing) return;
+            // Recheck ordinary state under the shutdown page; no ordinary navigation
+            // gestures or BOOT actions may confirm the power-off request.
+            const bool changed = update_watch_state(waking_input);
+            if(reconcile_shutdown()){
+                if(boot_press && !application::shutdown_screen().in_progress()) close_shutdown_prompt();
+                else if(!application::shutdown_screen().in_progress()){
+                    if(held) cancel_timeout();
+                    else if(was_held || in.touch_activity) arm_timeout();
+                }
+                return;
+            }
+            if(changed || pairing) return;
 
             const auto status = display::get_status();
 
@@ -297,7 +390,8 @@ namespace watch_ui {
             check(input::set_source_enabled(input::Source::Touch, true), "touch source");
             check(input::set_source_enabled(input::Source::Boot, true), "BOOT source");
 
-            // POWER has no ordinary application action. Hardware shutdown safety remains unaffected.
+            // Short POWER remains disabled. Mandatory long-key confirmation hints
+            // are independent of this ordinary input gate.
             check(input::set_source_enabled(input::Source::Power, false), "POWER source");
 
             // Register the hardware activity and display transition callbacks.
@@ -314,13 +408,16 @@ namespace watch_ui {
                 EventType::Overflow,
                 EventType::Tap,
                 EventType::DoubleTap,
-                EventType::PowerStatusChanged
+                EventType::PowerStatusChanged,
+                EventType::ShutdownConfirmation
             }){
                 check(events::subscribe(type), "event subscription");
             }
 
             // Initialize the BOOT press counter.
             boot_sequence = hardware::buttons::get_status().boot.press_sequence;
+
+            confirmation_sequence = power_service::get_status().confirmation_sequence;
 
             // Apply the default application settings.
             apply_settings(settings);
@@ -338,6 +435,7 @@ namespace watch_ui {
                 case EventType::ChargerConnected:
                 case EventType::ChargerDisconnected:
                     update_watch_state(false);
+                    reconcile_shutdown();
                     return false;
 
                 // Events that require Bluetooth and battery state reconciliation.
@@ -345,14 +443,18 @@ namespace watch_ui {
                 case EventType::MeshCoreStateChanged:
                 case EventType::Overflow:
                 case EventType::PowerStatusChanged:
+                case EventType::ShutdownConfirmation:
                     update_watch_state(true);
+                    reconcile_shutdown();
                     return false; // Allow the visible screen to update its widgets as well.
 
                 // Touchscreen gestures.
                 case EventType::Tap:
                 case EventType::DoubleTap:
 
-                    // Pairing overrides navigation.
+                    // The shutdown page owns ordinary pointer gestures.
+                    if(reconcile_shutdown()) return true;
+                    // Pairing overrides ordinary navigation.
                     if(update_watch_state(true) || pairing) return true;
 
                     // Gestures are meaningful only on the fully visible page.
@@ -377,9 +479,16 @@ namespace watch_ui {
             }
         }
 
+        void policy::dismiss_shutdown(){ close_shutdown_prompt(); }
+        void policy::shutdown_action_changed(){ arm_timeout(); }
+
         // Handle global application timer expirations.
         bool policy::on_timer(TimerId id){
             if(id != inactivity_timer) return false;
+            if(reconcile_shutdown()){
+                if(!application::shutdown_screen().in_progress() && !held) close_shutdown_prompt(true);
+                return true;
+            }
 
             // Recheck the hardware context before changing the display state.
             if(!update_watch_state(true) && !pairing && !held && interactive() && display::is_awake() && display::get_status().requested_awake) sleep_or_charge();

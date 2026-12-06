@@ -6,6 +6,9 @@
 namespace hardware::axp2101 {
     enum class Rail : uint8_t { sd = 0, display = 1, lora = 2, sensor = 3, gps = 4, speaker = 5, nfc = 7 };
 
+    // UI explanation only; shutdown authorization still uses the separate
+    // conservative veto and Main-owned fresh interlocks.
+    enum class ShutdownPower : uint8_t { unavailable, checking, external, battery };
     struct BatteryState {
         uint8_t percentage = 0;
         uint16_t voltage_mv = 0;
@@ -18,8 +21,8 @@ namespace hardware::axp2101 {
         int64_t sampled_at_us = 0;
         // Conservative safety indication; meaningful only when valid.
         // Do not use this flag for the display stay-awake policy.
-        bool external_power_possible = false;
-        // Independent, fail-closed light-sleep decision; never use for shutdown.
+        bool external_power_possible = true; // Fail closed; shutdown eligibility veto.
+        // Independent, fail-closed light-sleep decision; never use alone for shutdown.
         bool sleep_guard_required = true;
         uint8_t raw_status0 = 0, raw_status1 = 0;
         uint16_t vbus_mv = 0;
@@ -27,6 +30,7 @@ namespace hardware::axp2101 {
         // Distinguish a failed I2C read from a successfully read unavailable ADC code.
         bool vbus_read_ok = false;
         uint8_t raw_vbus_high = 0, raw_vbus_low = 0;
+        ShutdownPower shutdown_power = ShutdownPower::unavailable;
     };
 
     // Observed PMU flags, not a direct level register or exact edge history.
@@ -67,7 +71,7 @@ namespace hardware::axp2101 {
         bool irq_flags_valid = false, irq_armed = false, irq_pending = false;
         bool irq_retry = false, gpio7_high = false;
         bool host_known = false, host_connected = false, host_match_known = false;
-        uint8_t vbus_evidence = 0; // 0 unknown, 1 removal pending, 2 removed, 3 inserted, 4 ambiguous
+        uint8_t vbus_evidence = 0; // 0 unknown, 1 removal pending, 2 removed, 3 inserted, 4 ambiguous, 5 cold battery
         int64_t host_edge_us = 0, host_match_latency_us = 0;
         uint8_t last_sample_reason = 0; // 0 startup, 1 IRQ, 2 USB, 3 scheduled, 4 settle
     };
@@ -85,7 +89,8 @@ namespace hardware::axp2101 {
     bool is_power_enabled(Rail rail);
     // Thread-safe cached copy; no I2C transaction.
     BatteryState get_battery_state();
-    // Task context, after all application I/O is quiescent. Requests PMU
+    // Main only, after all application I/O is quiescent. Requests PMU
     // power-off (not sleep). An ACK to the register write is not proof of off.
     esp_err_t power_off();
+    esp_err_t validate_shutdown_power(); // Main only, fresh read before accepting drain.
 }

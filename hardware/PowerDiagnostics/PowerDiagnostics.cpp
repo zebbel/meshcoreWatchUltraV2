@@ -3,6 +3,7 @@
 #if defined(CONFIG_MESHCORE_POWER_DIAGNOSTICS) && CONFIG_MESHCORE_POWER_DIAGNOSTICS
 #include "BHI260AP.h"
 #include "AXP2101.h"
+#include "BluetoothTiming.h"
 #include "Board.h"
 #include "Buttons.h"
 #include "Scheduler.h"
@@ -130,6 +131,9 @@ namespace hardware::power_diagnostics {
             uint32_t guard_transitions = 0;
             SleepTotals sleep{};
             axp2101::BatteryState pmu_first{}, pmu_last{}, pmu_reconnect{};
+            bluetooth::TimingDiagnostics ble_first{}, ble_last{};
+            uint32_t ble_requests=0, ble_submit_failures=0, ble_updates=0, ble_update_failures=0, ble_changes=0, ble_disconnects=0;
+            bool ble_stable=true;
             scheduler::WakeDiagnostics main{};
             bhi260ap::FifoDiagnostics fifo{};
             uint64_t steps_delta = 0;
@@ -146,6 +150,7 @@ namespace hardware::power_diagnostics {
         Report report{};
         int64_t segment_start_us = 0, guard_since_us = 0;
         bool segment_guard_held = false;
+        bluetooth::TimingDiagnostics ble_start{};
         scheduler::WakeDiagnostics main_start{};
         bhi260ap::FifoDiagnostics fifo_start{};
         bhi260ap::Status motion_start{};
@@ -184,10 +189,12 @@ namespace hardware::power_diagnostics {
                 sleep_totals = {};
                 portEXIT_CRITICAL(&sleep_mux);
             }
+            ble_start = bluetooth::get_timing_diagnostics();
             main_start = scheduler::get_diagnostics();
             fifo_start = bhi260ap::get_fifo_diagnostics();
             motion_start = bhi260ap::get_status();
             if(report.segments == 0){
+                report.ble_first = ble_start;
                 report.generation_first = motion_start.generation;
                 report.features_first = motion_start.active;
                 report.state_first = motion_start.state;
@@ -224,6 +231,17 @@ namespace hardware::power_diagnostics {
             if(segment_guard_held && end_us > guard_since_us)
                 target.guard_held_us += static_cast<uint64_t>(end_us - guard_since_us);
             if(end_us > segment_start_us) target.window_us += static_cast<uint64_t>(end_us - segment_start_us);
+            target.ble_last = bluetooth::get_timing_diagnostics();
+            if(ble_start.available && target.ble_last.available){
+                // Unsigned subtraction supports the existing modulo-2^32 counters.
+                target.ble_requests += target.ble_last.requests - ble_start.requests;
+                target.ble_submit_failures += target.ble_last.submit_failures - ble_start.submit_failures;
+                target.ble_updates += target.ble_last.updates - ble_start.updates;
+                target.ble_update_failures += target.ble_last.update_failures - ble_start.update_failures;
+                target.ble_changes += target.ble_last.change_sequence - ble_start.change_sequence;
+                target.ble_disconnects += target.ble_last.disconnects - ble_start.disconnects;
+            }
+            target.ble_stable = target.ble_stable && target.segments==1 && bluetooth::same_timing(ble_start,target.ble_last);
             accumulate_main(target, scheduler::get_diagnostics());
             accumulate_fifo(target, bhi260ap::get_fifo_diagnostics());
             const auto motion_end = bhi260ap::get_status();
@@ -293,6 +311,22 @@ namespace hardware::power_diagnostics {
             ESP_LOGI(tag, "test_config: tick_hz=%u idle_ticks=%u min_idle_us=%u",
                      unsigned(CONFIG_FREERTOS_HZ), unsigned(CONFIG_FREERTOS_IDLE_TIME_BEFORE_SLEEP),
                      unsigned(CONFIG_FREERTOS_IDLE_TIME_BEFORE_SLEEP * (1000000 / CONFIG_FREERTOS_HZ)));
+            const auto print_ble = [](const char *where,const bluetooth::TimingDiagnostics &b){
+                ESP_LOGI(tag, "ble_%s: available=%u experiment=%s state=%u ready=%u generation=%" PRIu32
+                         " params_valid=%u interval_us=%" PRIu32 " latency=%u supervision_ms=%" PRIu32
+                         " adv_min_us=%" PRIu32 " adv_max_us=%" PRIu32 " attempted=%u awaiting_update=%u request_from_us=%" PRIu32
+                         " submit_rc=%d last_update_rc=%d requests_boot=%" PRIu32 " submit_failures_boot=%" PRIu32
+                         " updates_boot=%" PRIu32 " update_failures_boot=%" PRIu32 " disconnects_boot=%" PRIu32 " last_disconnect_reason=%d",
+                    where,unsigned(b.available),b.interval_experiment?"B":"A",unsigned(b.state),unsigned(b.transport_ready),b.connection_generation,
+                    unsigned(b.parameters_valid),uint32_t(b.interval)*1250U,unsigned(b.latency),uint32_t(b.supervision)*10U,
+                    uint32_t(b.adv_min)*625U,uint32_t(b.adv_max)*625U,unsigned(b.request_attempted),unsigned(b.awaiting_update),uint32_t(b.request_from_interval)*1250U,
+                    b.last_submit_rc,b.last_update_rc,b.requests,b.submit_failures,b.updates,b.update_failures,b.disconnects,b.last_disconnect_reason);
+            };
+            print_ble("first",report.ble_first);
+            print_ble("last",report.ble_last);
+            ESP_LOGI(tag,"ble_window: stable=%u changes=%" PRIu32 " requests=%" PRIu32 " submit_failures=%" PRIu32
+                     " updates=%" PRIu32 " update_failures=%" PRIu32 " disconnects=%" PRIu32 " (state: 0=off 1=starting 2=idle 3=advertising 4=connected 5=authenticated 6=stopping 7=fault)",
+                    unsigned(report.ble_stable),report.ble_changes,report.ble_requests,report.ble_submit_failures,report.ble_updates,report.ble_update_failures,report.ble_disconnects);
             ESP_LOGI(tag, "main: passes=%" PRIu32 " task_wakes=%" PRIu32 " task_coalesced=%" PRIu32
                      " isr_wakes=%" PRIu32 " isr_coalesced=%" PRIu32 " deadline_requests=%" PRIu32,
                      m.passes, m.task_wakes, m.task_coalesced, m.isr_wakes, m.isr_coalesced, m.deadline_requests);
@@ -332,7 +366,7 @@ namespace hardware::power_diagnostics {
                 d.samples_startup, d.samples_irq, d.samples_usb, d.samples_scheduled, d.samples_settle,
                 unsigned(d.last_sample_reason), d.host_changes, unsigned(d.host_connected), unsigned(d.host_match_known),
                 d.host_edge_us, d.host_match_latency_us);
-            ESP_LOGI(tag, "pmu_vbus_evidence: state=%u host_known=%u host_connected=%u (0=unknown 1=removal_pending 2=removed 3=inserted 4=ambiguous)",
+            ESP_LOGI(tag, "pmu_vbus_evidence: state=%u host_known=%u host_connected=%u (0=unknown 1=removal_pending 2=removed 3=inserted 4=ambiguous 5=cold_battery)",
                 unsigned(d.vbus_evidence), unsigned(d.host_known), unsigned(d.host_connected));
         }
         void print_sdk_profiles(){
@@ -361,8 +395,9 @@ namespace hardware::power_diagnostics {
             return;
         }
         available = true;
-        ESP_LOGI(tag, "Battery-session diagnostics ready (9.2 revision 5, test %s); tick_hz=%u idle_ticks=%u min_idle_us=%u; connected BOOT prints PMU history and SDK profiles",
-            CONFIG_FREERTOS_IDLE_TIME_BEFORE_SLEEP == 3 ? "A" : "B", unsigned(CONFIG_FREERTOS_HZ),
+        const auto ble = bluetooth::get_timing_diagnostics();
+        ESP_LOGI(tag, "Battery-session diagnostics ready (9.3.1 BLE test %s, 9.2 revision 7 safety); tick_hz=%u idle_ticks=%u min_idle_us=%u; connected BOOT prints PMU history and SDK profiles",
+            ble.interval_experiment ? "B" : "A", unsigned(CONFIG_FREERTOS_HZ),
             unsigned(CONFIG_FREERTOS_IDLE_TIME_BEFORE_SLEEP), unsigned(CONFIG_FREERTOS_IDLE_TIME_BEFORE_SLEEP * (1000000 / CONFIG_FREERTOS_HZ)));
     }
 

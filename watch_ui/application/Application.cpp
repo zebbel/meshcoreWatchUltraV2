@@ -6,6 +6,7 @@
 #include "screens/MainScreen.h"
 #include "screens/ChargingScreen.h"
 #include "screens/PairingScreen.h"
+#include "screens/ShutdownScreen.h"
 #include "esp_log.h"
 
 namespace watch_ui::application {
@@ -24,6 +25,7 @@ void init() {
     ok &= navigation::register_screen(SCREEN_ID_MAIN, objects.main, main_screen) == ESP_OK;
     ok &= navigation::register_screen(SCREEN_ID_CHARGING, objects.charging, charging_screen) == ESP_OK;
     ok &= navigation::register_screen(SCREEN_ID_PAIRING, objects.pairing, pairing_screen) == ESP_OK;
+    ok &= navigation::register_screen(SCREEN_ID_SHUTDOWN, objects.shutdown, shutdown_screen()) == ESP_OK;
     if (!ok) {
         ESP_LOGE("WatchUI", "Screen registration failed");
     }

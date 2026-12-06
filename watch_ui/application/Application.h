@@ -12,5 +12,8 @@ namespace watch_ui::application {
         void init();
         bool on_event(const UIEvent &event);
         bool on_timer(TimerId id);
+        // Called only by the registered ShutdownScreen on the UI owner.
+        void dismiss_shutdown();
+        void shutdown_action_changed();
     }
 }

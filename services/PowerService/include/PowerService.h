@@ -5,6 +5,8 @@
 
 namespace services::power_service {
     enum class Phase : uint8_t { idle, draining, quiescing, poweroff_wait, recovering, failed };
+    // Display explanation, not an authorization token.
+    enum class ShutdownPower : uint8_t { unavailable, checking, external, battery };
     struct Status {
         Phase phase=Phase::idle;
         uint32_t revision=0, transaction=0, confirmation_sequence=0;
@@ -12,6 +14,7 @@ namespace services::power_service {
         bool battery_only=false;
         esp_err_t error=ESP_OK, recovery_error=ESP_OK;
         uint32_t usb_connects=0, usb_disconnects=0, invalid_power_samples=0;
+        ShutdownPower shutdown_power=ShutdownPower::unavailable;
     };
     struct Diagnostics {
         Status shutdown{};

@@ -35,6 +35,15 @@ bool power_seen=false,observed_any=false,previous_valid=false,previous_usb=false
 int64_t deadline=0;
 
 bool battery_only(const pmu::BatteryState &b){return b.valid&&b.battery_present&&!b.external_power_possible;}
+ShutdownPower describe_power(const pmu::BatteryState &b){
+    if(battery_only(b)) return ShutdownPower::battery;
+    switch(b.shutdown_power){
+        case pmu::ShutdownPower::external: return ShutdownPower::external;
+        case pmu::ShutdownPower::checking: return ShutdownPower::checking;
+        case pmu::ShutdownPower::battery: return ShutdownPower::checking; // veto wins
+        default: return ShutdownPower::unavailable;
+    }
+}
 void publish(bool reset_ack=false,bool terminal=false){
     ++state.revision;
     portENTER_CRITICAL(&lock);
@@ -101,6 +110,8 @@ void observe(const pmu::BatteryState &b){
     bool changed=false;
     const bool only=battery_only(b);
     if(state.battery_only!=only){state.battery_only=only;changed=true;}
+    const auto description=describe_power(b);
+    if(state.shutdown_power!=description){state.shutdown_power=description;changed=true;}
     if(!observed_any||previous_valid!=b.valid){
         if(!b.valid){++state.invalid_power_samples;changed=true;}
         previous_valid=b.valid;observed_any=true;
@@ -128,7 +139,7 @@ void observe(const pmu::BatteryState &b){
 void init(){
     long_sequence=pmu::get_power_key_state().long_sequence;
     const auto b=pmu::get_battery_state();
-    state.battery_only=battery_only(b);power_seen=b.valid;observed_any=true;previous_valid=b.valid;previous_usb=b.charger_connected;
+    state.battery_only=battery_only(b);state.shutdown_power=describe_power(b);power_seen=b.valid;observed_any=true;previous_valid=b.valid;previous_usb=b.charger_connected;
     portENTER_CRITICAL(&lock);published=state;ready=true;portEXIT_CRITICAL(&lock);
     ESP_LOGI(tag,"Ready: 30s mesh drain, battery-only confirmed shutdown; system power management unchanged");
 }
@@ -160,7 +171,8 @@ void loop(){
         state.error=state.recovery_error=ESP_OK;
         state.phase=Phase::draining;deadline=scheduler::now_us()+drain_us;
         publish(true);
-        const auto e=battery_only(battery)?mesh::begin(deadline):ESP_ERR_INVALID_STATE;
+        const auto power_check=battery_only(battery)?pmu::validate_shutdown_power():ESP_ERR_INVALID_STATE;
+        const auto e=power_check==ESP_OK?mesh::begin(deadline):power_check;
         if(e!=ESP_OK){state.error=e;finish_failed();return;}
         mesh_started=true;
         ESP_LOGI(tag,"Confirmed shutdown accepted; draining MeshCore");

@@ -13,6 +13,7 @@
 
 #include "esp_log.h"
 #include "esp_sleep.h"
+#include "driver/usb_serial_jtag.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 #include <cstdlib>
@@ -50,6 +51,7 @@ namespace hardware::axp2101 {
         bool irq_armed = false;
         detail::PowerRefresh transition{};
         detail::VbusSleepPolicy vbus_policy{};
+        int64_t boot_probe_until = 0;
         enum class SampleReason : uint8_t { startup, irq, usb, scheduled, settle };
         bool pending_irq(bool consume = false){
             portENTER_CRITICAL(&state_lock);
@@ -233,6 +235,7 @@ namespace hardware::axp2101 {
                 case SampleReason::settle: ++diagnostic.samples_settle; break;
             }
             BatteryState state{};
+            state.external_power_possible = true; // Unknown is never shutdown permission.
             uint8_t status[2]{};
             uint8_t voltage[2]{}, vbus[2]{};
             uint8_t percentage = 0;
@@ -244,9 +247,8 @@ namespace hardware::axp2101 {
                     const bool vbus_good = (status[0] & 0x20) != 0;
                     const bool vindpm = (status[1] & 0x08) != 0;
                     // Preserve Stage 6 normal charger detection for display/events.
-                    // Keep the existing stricter shutdown policy independent of light sleep.
+                    // Keep shutdown eligibility independent of the display indication.
                     state.charger_connected = vbus_good && !vindpm;
-                    state.external_power_possible = vbus_good || vindpm;
                     state.charging = ((status[1] >> 5) & 3) == 1 && (status[1] & 7) <= 3;
                     state.raw_status0 = status[0];
                     state.raw_status1 = status[1];
@@ -258,7 +260,13 @@ namespace hardware::axp2101 {
                         state.vbus_valid = (vbus[0] & 0xc0) == 0 && state.vbus_mv <= 6500;
                         unavailable_code = detail::vbus_unavailable_code(vbus[0], vbus[1]);
                     }
+                    const auto now = scheduler::now_us();
+                    if(now >= boot_probe_until) vbus_policy.boot_candidate = false;
+                    vbus_policy.observe_boot_sample(now, state.valid, status[0], status[1],
+                        state.vbus_read_ok, state.vbus_valid, state.vbus_mv, unavailable_code);
                     state.sleep_guard_required = vbus_policy.require_guard(
+                        state.valid, status[0], status[1], state.vbus_read_ok, state.vbus_valid, state.vbus_mv, unavailable_code);
+                    state.external_power_possible = !vbus_policy.shutdown_allowed(
                         state.valid, status[0], status[1], state.vbus_read_ok, state.vbus_valid, state.vbus_mv, unavailable_code);
                 }
                 if(state.battery_present){
@@ -272,6 +280,18 @@ namespace hardware::axp2101 {
                     }
                 }
             }
+            if(!state.valid) vbus_policy.first_absent_us = -1;
+            // Explain a veto without falsely claiming that a charger is attached.
+            // A successful empirical unavailable code is a usable observation,
+            // unlike an I2C failure or malformed ADC result.
+            if(!state.external_power_possible) state.shutdown_power = ShutdownPower::battery;
+            else if(vbus_policy.host_connected || (state.valid &&
+                    ((state.raw_status0 & 0x20) || ((state.raw_status1 >> 5) & 3) == 1 ||
+                     (state.vbus_read_ok && state.vbus_valid && state.vbus_mv > detail::absent_vbus_max_mv))))
+                state.shutdown_power = ShutdownPower::external;
+            else if(state.valid && state.vbus_read_ok && (state.vbus_valid ||
+                    detail::vbus_unavailable_code(state.raw_vbus_high, state.raw_vbus_low)))
+                state.shutdown_power = ShutdownPower::checking;
             state.sampled_at_us = scheduler::now_us();
             portENTER_CRITICAL(&state_lock);
             cached = state;
@@ -301,6 +321,10 @@ namespace hardware::axp2101 {
             transition.observe(state.sampled_at_us, state.valid, state.charger_connected,
                                state.sleep_guard_required, reason == SampleReason::settle);
             next_sample = state.sampled_at_us + (!state.valid ? retry_us : state.sleep_guard_required ? usb_interval_us : battery_interval_us);
+            if(vbus_policy.boot_probe_pending() && state.sampled_at_us < boot_probe_until){
+                const auto probe = state.sampled_at_us + detail::VbusSleepPolicy::boot_probe_spacing_us;
+                if(probe < next_sample) next_sample = probe;
+            }
             record_history(HistoryEvent::sample, state, state.sampled_at_us);
             return state.valid;
         }
@@ -433,6 +457,7 @@ namespace hardware::axp2101 {
         ESP_ERROR_CHECK(read(detail::irq_enable_register, &irq_mask, 1));
         ESP_ERROR_CHECK(irq_mask == detail::owned_irq_mask ? ESP_OK : ESP_ERR_INVALID_RESPONSE);
         ESP_LOGI("AXP2101", "VBUS/POWER IRQ enable 0x41=0x%02x verified", unsigned(irq_mask));
+        boot_probe_until = scheduler::now_us() + 15000000;
         sample(SampleReason::startup); // Establish initial state without a synthetic connection event.
 
         gpio_config_t irq{};
@@ -505,6 +530,9 @@ namespace hardware::axp2101 {
             portENTER_CRITICAL(&state_lock);
             const bool newly_forced = !cached.sleep_guard_required;
             cached.sleep_guard_required = true;
+            cached.external_power_possible = true;
+            if(cached.shutdown_power == ShutdownPower::battery)
+                cached.shutdown_power = ShutdownPower::checking;
             portEXIT_CRITICAL(&state_lock);
             if(newly_forced) record_current_history(HistoryEvent::forced_hold);
         }
@@ -584,19 +612,48 @@ namespace hardware::axp2101 {
         bool enabled = false;
         return get_power(rail, enabled) == ESP_OK && enabled;
     }
+    namespace {
+        // Main only, PMU mutex already held. Do not consume IRQ flags here;
+        // the normal IRQ owner must handle any insertion/removal/key event.
+        esp_err_t fresh_shutdown_check(){
+            auto veto = [](){ return usb_serial_jtag_is_connected() || host_refresh_pending ||
+                irq_retry || pending_irq() || !irq_armed || gpio_get_level(board::pins::pmu_irq) == 0; };
+            if(veto()) return ESP_ERR_INVALID_STATE;
+            uint8_t status[2]{}, adc[2]{}, flags=0;
+            auto e=read(0x00,status,sizeof(status));
+            if(e!=ESP_OK)return e;
+            e=read(0x38,adc,sizeof(adc));
+            if(e!=ESP_OK)return e;
+            const uint16_t mv=(static_cast<uint16_t>(adc[0]&0x3f)<<8)|adc[1];
+            const bool valid=(adc[0]&0xc0)==0 && mv<=6500;
+            if(!vbus_policy.shutdown_allowed(true,status[0],status[1],true,valid,mv,
+                detail::vbus_unavailable_code(adc[0],adc[1])))return ESP_ERR_INVALID_STATE;
+            e=read(detail::irq_status_register,&flags,1);
+            if(e!=ESP_OK)return e;
+            if((flags&detail::owned_irq_mask)||veto())return ESP_ERR_INVALID_STATE;
+            return ESP_OK;
+        }
+    }
+    esp_err_t validate_shutdown_power(){
+        if(device == nullptr)return ESP_ERR_INVALID_STATE;
+        Guard guard;
+        return fresh_shutdown_check();
+    }
     esp_err_t power_off(){
         if(device == nullptr) return ESP_ERR_INVALID_STATE;
         Guard guard;
         // Final fresh interlock under the PMU lock. Never cut a peripheral rail
         // behind its driver; ALDO2 (display/touch) may remain on until power-off.
-        uint8_t rails=0,status[2]{};
+        uint8_t rails=0;
         auto e=read(rail_enable,&rails,1);
         if(e!=ESP_OK)return e;
         if(rails & 0xBD)return ESP_ERR_INVALID_STATE;
-        e=read(0x00,status,sizeof(status));
-        if(e!=ESP_OK)return e;
-        if(!(status[0]&0x08)||(status[0]&0x20)||(status[1]&0x08))return ESP_ERR_INVALID_STATE;
-        return detail::request_power_off(read,write);
+        // Read configuration before the final fresh check, so the very next
+        // I2C transaction on success is the requested power-off write.
+        return detail::request_power_off(read,[](uint8_t reg,uint8_t value){
+            const auto checked=fresh_shutdown_check();
+            return checked==ESP_OK ? write(reg,value) : checked;
+        });
     }
     PowerKeyState get_power_key_state(){
         portENTER_CRITICAL(&state_lock);
