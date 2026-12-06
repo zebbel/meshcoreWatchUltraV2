@@ -1,6 +1,6 @@
 {
   "navigation": {
-    "selectedUserPageObject": "[WatchUI.eez-project]:/userPages/0",
+    "selectedUserPageObject": "[WatchUI.eez-project]:/userPages/4",
     "subnavigationSelectedItems": {
       "variables-tab/sub-navigation/selected-item": "Global"
     }
@@ -189,17 +189,16 @@
               "type": "tabset",
               "id": "EDITORS",
               "weight": 55.55034396497811,
-              "selected": 1,
               "enableDeleteWhenEmpty": false,
               "enableClose": false,
               "children": [
                 {
                   "type": "tab",
                   "id": "#860858e1-fb86-423e-8edb-0865a8fd11e7",
-                  "name": "pairing",
+                  "name": "info_1",
                   "component": "editor",
                   "config": {
-                    "objectPath": "[WatchUI.eez-project]:/userPages/2",
+                    "objectPath": "[WatchUI.eez-project]:/userPages/4",
                     "permanent": false
                   },
                   "icon": "svg:page"
@@ -207,7 +206,7 @@
                 {
                   "type": "tab",
                   "id": "#ffa3d415-60bc-431b-bf9c-8887328ada12",
-                  "name": "Main",
+                  "name": "info",
                   "component": "editor",
                   "config": {
                     "objectPath": "[WatchUI.eez-project]:/userPages/0",
@@ -1113,6 +1112,25 @@
       "transform": {
         "translate": {
           "x": -197.4350000000005,
+          "y": -251
+        },
+        "scale": 1
+      },
+      "timeline": {
+        "isEditorActive": false,
+        "position": 0,
+        "secondToPx": 200,
+        "scrollLeft": 0
+      }
+    },
+    "[WatchUI.eez-project]:/userPages/4[flow-state]": {
+      "selectionFront": {},
+      "selectionBack": {
+        "0": {}
+      },
+      "transform": {
+        "translate": {
+          "x": -205,
           "y": -251
         },
         "scale": 1
