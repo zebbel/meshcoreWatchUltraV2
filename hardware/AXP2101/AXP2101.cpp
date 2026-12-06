@@ -1,6 +1,11 @@
 #include "AXP2101.h"
 #include "AXP2101PowerOff.h"
 #include "AXP2101KeyPolicy.h"
+#include "AXP2101SleepPolicy.h"
+#include "AXP2101RefreshPolicy.h"
+#include "AXP2101PowerHistory.h"
+#include "sdkconfig.h"
+#include <cinttypes>
 #include "Board.h"
 #include "NVS.h"
 #include "EventBus.h"
@@ -22,7 +27,8 @@ namespace hardware::axp2101 {
         constexpr uint8_t long_key = 0x04;
         constexpr uint8_t short_key = 0x08;
         constexpr uint8_t key_irqs = release_key | press_key | long_key | short_key;
-        constexpr uint8_t vbus_irqs = 0xC0;
+        constexpr uint8_t vbus_irqs = detail::vbus_irq_mask;
+        static_assert(key_irqs == detail::key_irq_mask);
         constexpr int64_t retry_us = 100000;
         constexpr int64_t battery_interval_us = 60000000;
         constexpr int64_t usb_interval_us = 10000000;
@@ -36,10 +42,76 @@ namespace hardware::axp2101 {
         int64_t next_irq_retry = 0;
         int64_t next_event_retry = 0;
         bool irq_retry = false;
+        bool irq_latched = false; // Protected by state_lock; retained even if GPIO7 rises.
+        uint32_t irq_callbacks = 0; // Protected by state_lock, including ISR.
+        PowerDiagnostics diagnostic{}; // Other counters Main-owned.
+        bool host_refresh_pending = false;
+        bool host_match_pending = false;
+        bool irq_armed = false;
+        detail::PowerRefresh transition{};
+        detail::VbusSleepPolicy vbus_policy{};
+        enum class SampleReason : uint8_t { startup, irq, usb, scheduled, settle };
+        bool pending_irq(bool consume = false){
+            portENTER_CRITICAL(&state_lock);
+            const bool pending = irq_latched;
+            if(consume) irq_latched = false;
+            portEXIT_CRITICAL(&state_lock);
+            return pending;
+        }
+        using detail::HistoryEvent;
+#if defined(CONFIG_MESHCORE_POWER_DIAGNOSTICS) && CONFIG_MESHCORE_POWER_DIAGNOSTICS
+        constexpr size_t history_capacity = 128;
+        detail::PowerHistory<history_capacity> history{};
+        bool history_gpio_ready = false;
+        bool applied_guard_known = false, applied_guard_held = true;
+        void record_history(HistoryEvent event, const BatteryState &state, int64_t at_us){
+            detail::PowerHistoryEntry entry{};
+            entry.at_us = at_us;
+            entry.event = event;
+            entry.reason = diagnostic.last_sample_reason;
+            entry.status0 = state.raw_status0; entry.status1 = state.raw_status1;
+            entry.adc_high = state.raw_vbus_high; entry.adc_low = state.raw_vbus_low;
+            entry.vbus_mv = state.vbus_mv;
+            entry.sample_flags = (state.valid ? 1U : 0U) | (state.vbus_read_ok ? 2U : 0U) |
+                (state.vbus_valid ? 4U : 0U) | (state.charger_connected ? 8U : 0U) |
+                (state.charging ? 16U : 0U) | (state.sleep_guard_required ? 32U : 0U) |
+                (state.external_power_possible ? 64U : 0U);
+            const bool pending = pending_irq();
+            entry.context_flags = (diagnostic.irq_flags_valid ? 1U : 0U) |
+                (irq_armed && !pending ? 2U : 0U) | (pending ? 4U : 0U) | (irq_retry ? 8U : 0U) |
+                (history_gpio_ready ? 16U : 0U) |
+                (history_gpio_ready && gpio_get_level(board::pins::pmu_irq) != 0 ? 32U : 0U) |
+                (diagnostic.host_known ? 64U : 0U) | (diagnostic.host_connected ? 128U : 0U);
+            entry.applied_flags = (applied_guard_known ? 1U : 0U) | (applied_guard_held ? 2U : 0U);
+            entry.raw48 = diagnostic.raw48; entry.raw49 = diagnostic.raw49; entry.raw4a = diagnostic.raw4a;
+            entry.settle_left = static_cast<uint8_t>(transition.remaining);
+            entry.vbus_evidence = static_cast<uint8_t>(vbus_policy.evidence);
+            history.push(entry);
+        }
+        void record_current_history(HistoryEvent event){
+            record_history(event, get_battery_state(), scheduler::now_us());
+        }
+        const char *history_name(HistoryEvent event){
+            switch(event){
+                case HistoryEvent::sample: return "sample";
+                case HistoryEvent::host_edge: return "host_edge";
+                case HistoryEvent::irq_read: return "irq_read";
+                case HistoryEvent::irq_failure: return "irq_failure";
+                case HistoryEvent::irq_rearm: return "irq_rearm";
+                case HistoryEvent::forced_hold: return "forced_hold";
+                case HistoryEvent::guard_applied: return "guard_applied";
+            }
+            return "unknown";
+        }
+#else
+        inline void record_history(HistoryEvent, const BatteryState &, int64_t) {}
+        inline void record_current_history(HistoryEvent) {}
+#endif
         bool announced_charger = false;
         bool charger_known = false;
         bool charger_target = false;
         uint8_t last_input_flags = 0xff; // Main only; log first valid sample and changes.
+        bool last_sample_valid = false;
         uint32_t pending_keys = 0;
 
         struct Guard {
@@ -144,13 +216,25 @@ namespace hardware::axp2101 {
         // Main only; the IRQ handler never accesses I2C or publishes events.
         void irq_handler(void *){
             gpio_intr_disable(board::pins::pmu_irq);
+            portENTER_CRITICAL_ISR(&state_lock);
+            irq_latched = true;
+            ++irq_callbacks;
+            portEXIT_CRITICAL_ISR(&state_lock);
             scheduler::wake_from_isr();
         }
 
-        bool sample(){
+        bool sample(SampleReason reason){
+            diagnostic.last_sample_reason = static_cast<uint8_t>(reason);
+            switch(reason){
+                case SampleReason::startup: ++diagnostic.samples_startup; break;
+                case SampleReason::irq: ++diagnostic.samples_irq; break;
+                case SampleReason::usb: ++diagnostic.samples_usb; break;
+                case SampleReason::scheduled: ++diagnostic.samples_scheduled; break;
+                case SampleReason::settle: ++diagnostic.samples_settle; break;
+            }
             BatteryState state{};
             uint8_t status[2]{};
-            uint8_t voltage[2]{};
+            uint8_t voltage[2]{}, vbus[2]{};
             uint8_t percentage = 0;
             {
                 Guard guard;
@@ -160,10 +244,22 @@ namespace hardware::axp2101 {
                     const bool vbus_good = (status[0] & 0x20) != 0;
                     const bool vindpm = (status[1] & 0x08) != 0;
                     // Preserve Stage 6 normal charger detection for display/events.
-                    // Safety consumers must continue to treat either bit conservatively.
+                    // Keep the existing stricter shutdown policy independent of light sleep.
                     state.charger_connected = vbus_good && !vindpm;
                     state.external_power_possible = vbus_good || vindpm;
                     state.charging = ((status[1] >> 5) & 3) == 1 && (status[1] & 7) <= 3;
+                    state.raw_status0 = status[0];
+                    state.raw_status1 = status[1];
+                    bool unavailable_code = false;
+                    state.vbus_read_ok = read(0x38, vbus, sizeof(vbus)) == ESP_OK;
+                    if(state.vbus_read_ok){
+                        state.raw_vbus_high = vbus[0]; state.raw_vbus_low = vbus[1];
+                        state.vbus_mv = (static_cast<uint16_t>(vbus[0] & 0x3f) << 8) | vbus[1];
+                        state.vbus_valid = (vbus[0] & 0xc0) == 0 && state.vbus_mv <= 6500;
+                        unavailable_code = detail::vbus_unavailable_code(vbus[0], vbus[1]);
+                    }
+                    state.sleep_guard_required = vbus_policy.require_guard(
+                        state.valid, status[0], status[1], state.vbus_read_ok, state.vbus_valid, state.vbus_mv, unavailable_code);
                 }
                 if(state.battery_present){
                     if(read(0x34, voltage, sizeof(voltage)) == ESP_OK){
@@ -183,16 +279,29 @@ namespace hardware::axp2101 {
             if(state.valid){
                 const bool vbus_good = (status[0] & 0x20) != 0;
                 const bool vindpm = (status[1] & 0x08) != 0;
-                const uint8_t input_flags = (vbus_good ? 1U : 0U) | (vindpm ? 2U : 0U);
-                if(input_flags != last_input_flags){
+                const uint8_t input_flags = (vbus_good ? 1U : 0U) | (vindpm ? 2U : 0U) |
+                    (state.sleep_guard_required ? 4U : 0U) | (state.vbus_valid ? 8U : 0U);
+                if(!last_sample_valid || input_flags != last_input_flags){
                     last_input_flags = input_flags;
-                    ESP_LOGI("AXP2101", "VBUS status: good=%u VINDPM=%u charger_connected=%u external_power_possible=%u",
-                             unsigned(vbus_good), unsigned(vindpm), unsigned(state.charger_connected), unsigned(state.external_power_possible));
+                    ESP_LOGI("AXP2101", "VBUS status: raw00=0x%02x raw01=0x%02x good=%u VINDPM=%u direction=%u vbus_mv=%u adc_valid=%u charger_connected=%u external_power_possible=%u sleep_guard=%u",
+                             unsigned(state.raw_status0), unsigned(state.raw_status1), unsigned(vbus_good), unsigned(vindpm),
+                             unsigned((status[1] >> 5) & 3), unsigned(state.vbus_mv), unsigned(state.vbus_valid),
+                             unsigned(state.charger_connected), unsigned(state.external_power_possible), unsigned(state.sleep_guard_required));
                 }
                 charger_target = state.charger_connected;
                 if(!charger_known){ announced_charger = charger_target; charger_known = true; }
             }
-            next_sample = state.sampled_at_us + (!state.valid ? retry_us : state.external_power_possible ? usb_interval_us : battery_interval_us);
+            if(!state.valid && last_sample_valid) ESP_LOGW("AXP2101", "PMU status invalid; sleep guard required");
+            last_sample_valid = state.valid;
+            if(host_match_pending && state.valid && state.charger_connected == diagnostic.host_connected){
+                diagnostic.host_match_known = true;
+                diagnostic.host_match_latency_us = state.sampled_at_us - diagnostic.host_edge_us;
+                host_match_pending = false;
+            }
+            transition.observe(state.sampled_at_us, state.valid, state.charger_connected,
+                               state.sleep_guard_required, reason == SampleReason::settle);
+            next_sample = state.sampled_at_us + (!state.valid ? retry_us : state.sleep_guard_required ? usb_interval_us : battery_interval_us);
+            record_history(HistoryEvent::sample, state, state.sampled_at_us);
             return state.valid;
         }
 
@@ -226,26 +335,47 @@ namespace hardware::axp2101 {
             }
         }
 
-        bool service_irq(){
+        bool service_irq(SampleReason reason){
+            ++diagnostic.irq_services;
+            diagnostic.irq_flags_valid = false;
+            uint8_t owned = 0;
             uint8_t flags[3]{};
             uint8_t keys = 0;
             {
                 Guard guard;
-                if(read(0x48, flags, sizeof(flags)) != ESP_OK) return false;
+                if(read(0x48, flags, sizeof(flags)) != ESP_OK){ vbus_policy.irq_uncertain(); return false; }
                 // Only enabled/owned status bits are acknowledged (W1C).
-                if((flags[0] & vbus_irqs) && write(0x48, flags[0] & vbus_irqs) != ESP_OK) return false;
-                keys = flags[1] & key_irqs;
-                if(keys){
-                    if((keys & short_key) && pending_keys == std::numeric_limits<uint32_t>::max()) return false;
-                    if(write(0x49, keys) != ESP_OK) return false;
-                    if(keys & short_key) ++pending_keys;
-                }
+                diagnostic.raw48 = flags[0]; diagnostic.raw49 = flags[1]; diagnostic.raw4a = flags[2];
+                diagnostic.irq_flags_valid = true;
+                owned = flags[1] & detail::owned_irq_mask;
+                keys = owned & key_irqs;
+                if((keys & short_key) && pending_keys == std::numeric_limits<uint32_t>::max()){ vbus_policy.irq_uncertain(); return false; }
+                if(owned && write(detail::irq_status_register, owned) != ESP_OK){ vbus_policy.irq_uncertain(); return false; }
+                if(keys & short_key) ++pending_keys;
+            }
+            // The raw flags are from this service; PMU status/ADC fields are
+            // the prior cached sample until sample(reason) completes below.
+            vbus_policy.observe_irq(owned);
+            record_current_history(HistoryEvent::irq_read);
+            if(owned & vbus_irqs){
+                diagnostic.last_vbus48 = flags[0]; diagnostic.last_vbus49 = flags[1]; diagnostic.last_vbus4a = flags[2];
+                diagnostic.last_vbus_irq_us = scheduler::now_us();
+                if(owned & 0x80) ++diagnostic.vbus_insert;
+                if(owned & 0x40) ++diagnostic.vbus_remove;
+                // Opposite flags can coalesce. Never invent ordering.
+                if((owned & vbus_irqs) != vbus_irqs)
+                    transition.begin(scheduler::now_us(), (owned & 0x80) != 0);
+                ESP_LOGI("AXP2101", "VBUS IRQ: raw48=0x%02x raw49=0x%02x raw4a=0x%02x insert=%u remove=%u",
+                    unsigned(flags[0]), unsigned(flags[1]), unsigned(flags[2]),
+                    unsigned(bool(owned & 0x80)), unsigned(bool(owned & 0x40)));
             }
             record_keys(keys); // Outside I2C guard, even if sampling fails later.
             // Refresh even after a retry with no remaining status flags.
-            if(!sample()) return false;
+            if(!sample(reason)) return false;
             if(gpio_get_level(board::pins::pmu_irq) == 0) return false;
             ESP_ERROR_CHECK(gpio_intr_enable(board::pins::pmu_irq));
+            irq_armed = true;
+            ++diagnostic.rearms;
             return true;
         }
 
@@ -263,8 +393,11 @@ namespace hardware::axp2101 {
         }
     }
 
-    void init(){
+    void init(bool usb_host_connected){
         if(device != nullptr) std::abort();
+        diagnostic.host_known = true;
+        diagnostic.host_connected = usb_host_connected;
+        vbus_policy.observe_host(usb_host_connected);
         mutex = xSemaphoreCreateMutexStatic(&mutex_storage);
         if(mutex == nullptr) std::abort();
         i2c_device_config_t config{};
@@ -294,11 +427,13 @@ namespace hardware::axp2101 {
         ESP_ERROR_CHECK(write(0x40, 0));
         ESP_ERROR_CHECK(write(0x41, 0));
         ESP_ERROR_CHECK(write(0x42, 0));
-        ESP_ERROR_CHECK(write(0x48, vbus_irqs));
-        ESP_ERROR_CHECK(write(0x49, key_irqs));
-        ESP_ERROR_CHECK(write(0x40, vbus_irqs));
-        ESP_ERROR_CHECK(write(0x41, key_irqs));
-        sample(); // Establish initial state without a synthetic connection event.
+        ESP_ERROR_CHECK(write(detail::irq_status_register, detail::owned_irq_mask));
+        ESP_ERROR_CHECK(write(detail::irq_enable_register, detail::owned_irq_mask));
+        uint8_t irq_mask = 0;
+        ESP_ERROR_CHECK(read(detail::irq_enable_register, &irq_mask, 1));
+        ESP_ERROR_CHECK(irq_mask == detail::owned_irq_mask ? ESP_OK : ESP_ERR_INVALID_RESPONSE);
+        ESP_LOGI("AXP2101", "VBUS/POWER IRQ enable 0x41=0x%02x verified", unsigned(irq_mask));
+        sample(SampleReason::startup); // Establish initial state without a synthetic connection event.
 
         gpio_config_t irq{};
         irq.pin_bit_mask = 1ULL << board::pins::pmu_irq;
@@ -306,6 +441,9 @@ namespace hardware::axp2101 {
         irq.pull_up_en = GPIO_PULLUP_ENABLE;
         irq.intr_type = GPIO_INTR_DISABLE;
         ESP_ERROR_CHECK(gpio_config(&irq));
+#if defined(CONFIG_MESHCORE_POWER_DIAGNOSTICS) && CONFIG_MESHCORE_POWER_DIAGNOSTICS
+        history_gpio_ready = true;
+#endif
         // Keep the IRQ input active during light sleep (no separate sleep pad config).
         ESP_ERROR_CHECK(gpio_sleep_sel_dis(board::pins::pmu_irq));
         ESP_ERROR_CHECK(gpio_wakeup_enable(board::pins::pmu_irq, GPIO_INTR_LOW_LEVEL));
@@ -313,32 +451,116 @@ namespace hardware::axp2101 {
         // Board owns the shared non-IRAM GPIO ISR service.
         ESP_ERROR_CHECK(gpio_set_intr_type(board::pins::pmu_irq, GPIO_INTR_LOW_LEVEL));
         ESP_ERROR_CHECK(gpio_isr_handler_add(board::pins::pmu_irq, irq_handler, nullptr));
+        // Arm even when the line starts high. Otherwise the first VBUS edge
+        // would be missed until an unrelated Main deadline samples it.
+        ESP_ERROR_CHECK(gpio_intr_enable(board::pins::pmu_irq));
+        irq_armed = true;
+        ++diagnostic.rearms;
+        record_current_history(HistoryEvent::irq_rearm);
         // Check a pending low level on the first runtime pass, even if IRQ arrived at boot.
         scheduler::wake();
         ESP_LOGI("AXP2101", "Initialized, chip ID 0x%02X", id);
     }
 
+    void request_usb_refresh(bool host_connected){
+        diagnostic.host_connected = host_connected;
+        diagnostic.host_known = true;
+        vbus_policy.observe_host(host_connected);
+        ++diagnostic.host_changes;
+        diagnostic.host_edge_us = scheduler::now_us();
+        diagnostic.host_match_known = false;
+        diagnostic.host_match_latency_us = 0;
+        host_match_pending = true;
+        host_refresh_pending = true;
+        transition.begin(diagnostic.host_edge_us, host_connected);
+        record_current_history(HistoryEvent::host_edge);
+        ESP_LOGI("AXP2101", "USB host %s: request PMU refresh", host_connected ? "connected" : "disconnected");
+    }
+
     void loop(){
         const int64_t now = scheduler::now_us();
-        if((irq_retry || gpio_get_level(board::pins::pmu_irq) == 0) && (!irq_retry || now >= next_irq_retry)){
+        const bool host_refresh = host_refresh_pending;
+        host_refresh_pending = false;
+        // A latched ISR remains work even if GPIO7 has returned high.
+        if(host_refresh || ((irq_retry || pending_irq() || gpio_get_level(board::pins::pmu_irq) == 0) && (!irq_retry || now >= next_irq_retry))){
             ESP_ERROR_CHECK(gpio_intr_disable(board::pins::pmu_irq));
-            irq_retry = !service_irq();
+            irq_armed = false;
+            pending_irq(true);
+            // Host refresh also checks latched PMU status even when GPIO7 high.
+            irq_retry = !service_irq(host_refresh ? SampleReason::usb : SampleReason::irq);
             if(irq_retry) {
+                ++diagnostic.irq_failures;
                 // A failed/unserviced IRQ makes edge-derived position uncertain.
                 portENTER_CRITICAL(&state_lock);
                 key_state.level_known = false;
                 portEXIT_CRITICAL(&state_lock);
                 next_irq_retry = scheduler::now_us() + retry_us;
-            }
+                record_current_history(HistoryEvent::irq_failure);
+            }else record_current_history(HistoryEvent::irq_rearm);
         }
-        if(now >= next_sample) sample();
+        if(transition.due(scheduler::now_us())) sample(SampleReason::settle);
+        else if(now >= next_sample) sample(SampleReason::scheduled);
+        if(irq_retry || pending_irq() || gpio_get_level(board::pins::pmu_irq) == 0){
+            // An unserviced PMU IRQ may conceal insertion. Retain the sleep guard.
+            portENTER_CRITICAL(&state_lock);
+            const bool newly_forced = !cached.sleep_guard_required;
+            cached.sleep_guard_required = true;
+            portEXIT_CRITICAL(&state_lock);
+            if(newly_forced) record_current_history(HistoryEvent::forced_hold);
+        }
         if(now >= next_event_retry){
             flush_events();
             next_event_retry = scheduler::now_us() + retry_us;
         }
         scheduler::request_deadline(next_sample);
+        if(transition.remaining) scheduler::request_deadline(transition.due_us);
         if(irq_retry) scheduler::request_deadline(next_irq_retry);
         if(pending_keys || (charger_known && announced_charger != charger_target)) scheduler::request_deadline(next_event_retry);
+    }
+
+    void record_applied_sleep_guard(bool held){
+#if defined(CONFIG_MESHCORE_POWER_DIAGNOSTICS) && CONFIG_MESHCORE_POWER_DIAGNOSTICS
+        if(applied_guard_known && held == applied_guard_held) return;
+        applied_guard_known = true;
+        applied_guard_held = held;
+        record_current_history(HistoryEvent::guard_applied);
+#else
+        (void)held;
+#endif
+    }
+
+    void log_power_history(){
+#if defined(CONFIG_MESHCORE_POWER_DIAGNOSTICS) && CONFIG_MESHCORE_POWER_DIAGNOSTICS
+        ESP_LOGI("PowerDiag", "pmu_history: total=%" PRIu64 " retained=%u dropped=%" PRIu64 " capacity=%u (boot-local; sample reasons 0=startup 1=irq 2=usb 3=scheduled 4=settle)",
+            history.total, unsigned(history.size()), history.dropped(), unsigned(history_capacity));
+        for(size_t i=0; i<history.size(); ++i){
+            const auto &h = history.at(i);
+            ESP_LOGI("PowerDiag", "pmu_trace: seq=%" PRIu64 " t_us=%" PRId64 " event=%s reason=%u valid=%u raw00=0x%02x raw01=0x%02x adc_read=%u raw38=0x%02x raw39=0x%02x vbus_mv=%u adc_valid=%u charger=%u charging=%u requested_guard=%u shutdown_veto=%u applied_known=%u applied_guard=%u",
+                history.dropped()+i+1, h.at_us, history_name(h.event), unsigned(h.reason), unsigned(bool(h.sample_flags&1)),
+                unsigned(h.status0), unsigned(h.status1), unsigned(bool(h.sample_flags&2)), unsigned(h.adc_high), unsigned(h.adc_low),
+                unsigned(h.vbus_mv), unsigned(bool(h.sample_flags&4)), unsigned(bool(h.sample_flags&8)), unsigned(bool(h.sample_flags&16)),
+                unsigned(bool(h.sample_flags&32)), unsigned(bool(h.sample_flags&64)), unsigned(bool(h.applied_flags&1)), unsigned(bool(h.applied_flags&2)));
+            ESP_LOGI("PowerDiag", "pmu_context: seq=%" PRIu64 " flags_valid=%u raw48=0x%02x raw49=0x%02x raw4a=0x%02x armed=%u pending=%u retry=%u gpio_known=%u gpio7_high=%u host_known=%u host=%u settle_left=%u vbus_evidence=%u",
+                history.dropped()+i+1, unsigned(bool(h.context_flags&1)), unsigned(h.raw48), unsigned(h.raw49), unsigned(h.raw4a),
+                unsigned(bool(h.context_flags&2)), unsigned(bool(h.context_flags&4)), unsigned(bool(h.context_flags&8)),
+                unsigned(bool(h.context_flags&16)), unsigned(bool(h.context_flags&32)), unsigned(bool(h.context_flags&64)),
+                unsigned(bool(h.context_flags&128)), unsigned(h.settle_left), unsigned(h.vbus_evidence));
+        }
+        ESP_LOGI("PowerDiag", "pmu_history end");
+#endif
+    }
+
+    PowerDiagnostics get_power_diagnostics(){
+        auto result = diagnostic;
+        result.vbus_evidence = static_cast<uint8_t>(vbus_policy.evidence);
+        portENTER_CRITICAL(&state_lock);
+        result.irq_callbacks = irq_callbacks;
+        result.irq_pending = irq_latched;
+        portEXIT_CRITICAL(&state_lock);
+        result.irq_armed = irq_armed && !result.irq_pending;
+        result.irq_retry = irq_retry;
+        result.gpio7_high = gpio_get_level(board::pins::pmu_irq) != 0;
+        return result;
     }
 
     esp_err_t set_power(Rail rail, bool enabled){

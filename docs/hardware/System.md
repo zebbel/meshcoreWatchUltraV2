@@ -22,7 +22,7 @@ flowchart TD
 A["Main hardware init"] --> B["System init"]
 B --> C["Enable DFS and automatic light sleep"]
 P["Cached PMU sample"] --> U["update_usb_power"]
-U --> D{"Valid battery-only?"}
+U --> D{"Valid sample and sleep guard not required?"}
 D -->|Yes| R["Release VBUS lock"]
 D -->|No| L["Hold VBUS lock"]
 ```
@@ -31,12 +31,13 @@ D -->|No| L["Hold VBUS lock"]
 
 | Signature | Contract / calling context |
 | --- | --- |
-| `void init()` | Main once; configure power management and hold USB lock pending valid power sample. |
+| `void init()` | Main once; configure power management, hold USB lock pending valid PMU sample and register native host-edge idle monitor. |
+| `bool consume_usb_host_change(bool &connected)` | Main only; return a coalesced host change and always supply current cached native USB host status. |
 | `void update_usb_power(bool valid, bool connected)` | Main only; idempotently update sleep guard from cached PMU state. No I2C. |
 
 ## Public types and constants
 
-No public custom structures or constants. Parameters are booleans: `valid` indicates a successful PMU status read; `connected` is supplied from `BatteryState::external_power_possible` (VBUS good OR VINDPM), not the normal charger indication used by WatchUI.
+No public custom structures or constants. Parameters are booleans: `valid` indicates a successful PMU status read; `connected` is supplied from `BatteryState::sleep_guard_required` in Stage 9.2, not the normal charger indication or the stricter shutdown flag. The boolean argument is a guard requirement, not proof of a physical connection.
 
 ## Operation, errors and power behavior
 
@@ -47,3 +48,22 @@ The global maximum changed from 160 to 240 MHz during Stage 8.10; the minimum re
 ## Usage
 
 Foundation calls this automatically. Use PowerService diagnostics and the [battery-session measurement procedure](PowerDiagnostics.md) rather than changing PM locks from WatchApplication.
+
+### Stage 9.2
+
+The application guard releases for corroborated low-input battery discharge, or (revised 9.2) a successfully read near-full-scale unavailable VBUS ADC code with both VBUS good and VINDPM clear and valid battery-discharge status (see [AXP2101](AXP2101.md)). Other invalid/ambiguous readings or unresolved PMU IRQ service retain the guard. The original `external_power_possible` and final shutdown interlock are unchanged. The SDK USB Serial/JTAG sleep protection remains enabled. No CPU frequency, PM lock implementation, BLE configuration, charging current or voltage changes. Release alone does not establish that the SDK enters light sleep.
+
+
+### Stage 9.2 revision 3 — native host connection hint
+
+ESP-IDF 6.1.1 already samples USB Serial/JTAG SOF activity on CPU0 and maintains its own `usb_serial_jtag` PM lock. The new CPU0 idle callback reads `usb_serial_jtag_is_connected()` in task context (not a tick ISR; the getter is not documented IRAM-safe), returns true so normal idle processing continues, and calls the existing nonblocking Main scheduler wake only when the cached connection changes. No periodic task, additional timer, new GPIO wake source or USB PM-lock changes. Main also compares the current cached value each pass and consumes a sticky coalesced hint. Hook registration failure warns and leaves PMU IRQ + normal fallback and Main comparisons intact. The SDK monitor reports a data host, not a standalone charger. If the chip is already in light sleep, the idle callback itself cannot wake it; PMU IRQ/other existing wake sources and the next SDK tick/owner pass must run. Actual reconnection latency and idle-hook overhead require target measurements. Main handles the hint through [AXP2101](AXP2101.md); neither the hint nor the SDK host bit overrides the PMU charging or shutdown decisions.
+
+
+### Stage 9.2 revision 4 — controlled A/B test
+
+System source and lock behavior are unchanged. The Main hardware coordinator records each successfully applied VBUS lock transition for PMU trace correlation. Test A keeps the 100 Hz RTOS tick and three-idle-tick (30 ms) minimum; Test B changes only the SDK idle threshold to two ticks (20 ms). Both retain native USB protection and the previous PMU/charger policies. The expected duration from the SDK callback is pre-overhead, not proof of actual sleep. Verify A before B and restore the saved `sdkconfig` value to three if reverting. Follow the [A/B measurement procedure](PowerDiagnostics.md).
+
+
+### Stage 9.2 revision 5 — corroborated VBUS removal
+
+The earlier ADC/VINDPM criteria above describe historical revisions. Main now seeds the PMU with the initial SDK host observation. The PMU state machine supplies the application guard decision from acknowledged removal/insert IRQs, host status and corroborating fresh PMU reads. System lock implementation and independent SDK USB protection are unchanged. Acknowledged insertion or new host presence prevents release while status settles. Stale VINDPM may be ignored **only** by the light-sleep decision after corroborated removal; the original strict shutdown veto is retained. Revision 5 Test A hardware verified the guard policy; Test B now changes only the SDK threshold from 30 to 20 ms (100 Hz tick retained). The SDK configuration must match the test expectation in PowerDiagnostics Kconfig. No System source or lock changes in Test B. See [AXP2101](AXP2101.md) and [PowerDiagnostics](PowerDiagnostics.md).

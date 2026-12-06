@@ -19,6 +19,14 @@ namespace hardware::axp2101 {
         // Conservative safety indication; meaningful only when valid.
         // Do not use this flag for the display stay-awake policy.
         bool external_power_possible = false;
+        // Independent, fail-closed light-sleep decision; never use for shutdown.
+        bool sleep_guard_required = true;
+        uint8_t raw_status0 = 0, raw_status1 = 0;
+        uint16_t vbus_mv = 0;
+        bool vbus_valid = false;
+        // Distinguish a failed I2C read from a successfully read unavailable ADC code.
+        bool vbus_read_ok = false;
+        uint8_t raw_vbus_high = 0, raw_vbus_low = 0;
     };
 
     // Observed PMU flags, not a direct level register or exact edge history.
@@ -43,8 +51,32 @@ namespace hardware::axp2101 {
     // effort hints; recover counts/state via get_power_key_state(). No fake edges.
     // Events are queued from Main, never from ISR.
     // Hardware IRQ flags can coalesce repeated physical presses before acknowledgement.
-    void init();
+    void init(bool usb_host_connected); // Initial native USB observation from System.
     void loop();
+    // Main only: host edge is a refresh hint, never a charger-state override.
+    void request_usb_refresh(bool host_connected);
+    // Boot-local diagnostics; Main only. No extra PMU I2C transaction.
+    struct PowerDiagnostics {
+        uint32_t irq_callbacks = 0, irq_services = 0, irq_failures = 0, rearms = 0;
+        uint32_t vbus_insert = 0, vbus_remove = 0, host_changes = 0;
+        uint32_t samples_startup = 0, samples_irq = 0, samples_usb = 0,
+                 samples_scheduled = 0, samples_settle = 0;
+        uint8_t raw48 = 0, raw49 = 0, raw4a = 0;
+        uint8_t last_vbus48 = 0, last_vbus49 = 0, last_vbus4a = 0;
+        int64_t last_vbus_irq_us = 0;
+        bool irq_flags_valid = false, irq_armed = false, irq_pending = false;
+        bool irq_retry = false, gpio7_high = false;
+        bool host_known = false, host_connected = false, host_match_known = false;
+        uint8_t vbus_evidence = 0; // 0 unknown, 1 removal pending, 2 removed, 3 inserted, 4 ambiguous
+        int64_t host_edge_us = 0, host_match_latency_us = 0;
+        uint8_t last_sample_reason = 0; // 0 startup, 1 IRQ, 2 USB, 3 scheduled, 4 settle
+    };
+    PowerDiagnostics get_power_diagnostics();
+    // Main only; after System has successfully applied the PMU lock decision.
+    // Diagnostic-only; no changes to the lock or the cached power state.
+    void record_applied_sleep_guard(bool held);
+    // Main only, connected BOOT; bounded boot-local trace, no I2C or writes.
+    void log_power_history();
 
     // Task context; rail register read/modify/write is serialized.
     esp_err_t set_power(Rail rail, bool enabled);

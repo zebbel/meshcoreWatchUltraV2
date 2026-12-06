@@ -4,6 +4,10 @@
 #include "esp_err.h"
 #include "esp_log.h"
 #include "esp_pm.h"
+#include "esp_freertos_hooks.h"
+#include "driver/usb_serial_jtag.h"
+#include "Scheduler.h"
+#include <atomic>
 
 #if !CONFIG_PM_ENABLE || !CONFIG_FREERTOS_USE_TICKLESS_IDLE || !CONFIG_USJ_NO_AUTO_LS_ON_CONNECTION
 #error "Enable PM, FreeRTOS tickless idle and USB Serial/JTAG automatic light-sleep protection in sdkconfig (see docs/DEVELOPMENT.md)."
@@ -17,6 +21,22 @@ namespace hardware::system {
         bool usb_sleep_locked = false;
         // Global DFS ceiling, not a UI-only clock.
         constexpr int max_cpu_mhz = 240;
+        // CPU0 runs the SDK SOF tick monitor. Observe its cached status in
+        // task-context idle hook (getter is not documented IRAM-safe).
+        // No timer, polling task, I2C, log, or ISR calls here. Returning true
+        // permits the existing idle/sleep path. Only an edge signals Main.
+        bool idle_usb_host = false; // CPU0 idle hook only after registration.
+        bool main_usb_host = false; // Main only.
+        std::atomic<bool> usb_change_pending{false};
+        bool usb_idle_hook(){
+            const bool connected = usb_serial_jtag_is_connected();
+            if(connected != idle_usb_host){
+                idle_usb_host = connected;
+                usb_change_pending.store(true, std::memory_order_release);
+                scheduler::wake();
+            }
+            return true;
+        }
     }
 
     void init(){
@@ -34,7 +54,20 @@ namespace hardware::system {
         config.min_freq_mhz = 80;
         config.light_sleep_enable = true;
         ESP_ERROR_CHECK(esp_pm_configure(&config));
+        main_usb_host = idle_usb_host = usb_serial_jtag_is_connected();
+        const auto hook_error = esp_register_freertos_idle_hook_for_cpu(usb_idle_hook, 0);
+        if(hook_error != ESP_OK) ESP_LOGW("System", "USB host idle hook unavailable: %s; PMU IRQ and ordinary samples remain", esp_err_to_name(hook_error));
+        else ESP_LOGI("System", "USB host edge monitor ready (CPU0 idle hook)");
         ESP_LOGI("System", "Power management configured: 80-%d MHz, automatic light sleep enabled, USB protection enabled; VBUS guard held pending PMU sample", max_cpu_mhz);
+    }
+
+    bool consume_usb_host_change(bool &connected){
+        // Consume before reading to retain a racing producer's next edge.
+        const bool pending = usb_change_pending.exchange(false, std::memory_order_acq_rel);
+        connected = usb_serial_jtag_is_connected();
+        const bool changed = connected != main_usb_host;
+        main_usb_host = connected;
+        return pending || changed;
     }
 
     void update_usb_power(bool valid, bool connected){

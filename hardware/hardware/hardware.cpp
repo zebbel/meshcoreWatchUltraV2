@@ -15,11 +15,12 @@
 
 namespace hardware {
     namespace {
-        void update_usb_sleep_policy(bool observe = false){
+        void update_usb_sleep_policy(bool observe = false, bool usb_host_connected = false){
             const auto power = axp2101::get_battery_state();
             // Safety guard is deliberately independent of the display charger policy.
-            system::update_usb_power(power.valid, power.external_power_possible);
-            if(observe) power_diagnostics::observe_power(power.valid, power.charger_connected, power.external_power_possible);
+            system::update_usb_power(power.valid, power.sleep_guard_required);
+            axp2101::record_applied_sleep_guard(!power.valid || power.sleep_guard_required);
+            if(observe) power_diagnostics::observe_power(power, usb_host_connected);
         }
     }
 
@@ -27,7 +28,9 @@ namespace hardware {
         system::init();
         nvs::init();
         board::init();
-        axp2101::init();
+        bool usb_host_connected = false;
+        system::consume_usb_host_change(usb_host_connected);
+        axp2101::init(usb_host_connected);
         update_usb_sleep_policy();
         xl9555::init();
         // Initialize the optional panel into sleep, before a future WatchUI
@@ -46,10 +49,13 @@ namespace hardware {
 
     void loop(){
         if(!startup::is_ready()) return;
+        bool usb_host_connected = false;
+        if(system::consume_usb_host_change(usb_host_connected))
+            axp2101::request_usb_refresh(usb_host_connected);
         axp2101::loop();
         buttons::loop();
         cst9217::loop();
         bhi260ap::loop();
-        update_usb_sleep_policy(true);
+        update_usb_sleep_policy(true, usb_host_connected);
     }
 }
