@@ -32,8 +32,41 @@
 #endif
 #endif
 
+// Check the actual SDK flags, not merely the repository selector. Kconfig
+// selects these at ordinary configure time; the guard catches inconsistent
+// generated configuration without changing runtime PM policy.
+#if defined(CONFIG_MESHCORE_PM_FAST_PATH) && CONFIG_MESHCORE_PM_FAST_PATH
+#if !CONFIG_PM_SLP_IRAM_OPT || !CONFIG_PM_RTOS_IDLE_OPT || !CONFIG_ESP_TIMER_IN_IRAM
+#error "Stage 9.4 PM fast path: SDK IRAM options missing; run idf.py reconfigure"
+#endif
+#endif
+
 namespace hardware::power_diagnostics {
     namespace {
+#if defined(CONFIG_MESHCORE_PM_FAST_PATH) && CONFIG_MESHCORE_PM_FAST_PATH
+        constexpr unsigned fast_path_selected = 1;
+#else
+        constexpr unsigned fast_path_selected = 0;
+#endif
+#if defined(CONFIG_PM_SLP_IRAM_OPT) && CONFIG_PM_SLP_IRAM_OPT
+        constexpr unsigned sleep_iram = 1;
+#else
+        constexpr unsigned sleep_iram = 0;
+#endif
+#if defined(CONFIG_PM_RTOS_IDLE_OPT) && CONFIG_PM_RTOS_IDLE_OPT
+        constexpr unsigned idle_iram = 1;
+#else
+        constexpr unsigned idle_iram = 0;
+#endif
+#if defined(CONFIG_ESP_TIMER_IN_IRAM) && CONFIG_ESP_TIMER_IN_IRAM
+        constexpr unsigned timer_iram = 1;
+#else
+        constexpr unsigned timer_iram = 0;
+#endif
+        void log_cpu_config(){
+            ESP_LOGI("PowerDiag", "cpu_config: stage=9.4 fast_path=%u sleep_iram=%u idle_iram=%u timer_iram=%u",
+                fast_path_selected, sleep_iram, idle_iram, timer_iram);
+        }
         constexpr const char *tag = "PowerDiag";
         constexpr uint32_t cause(esp_sleep_wakeup_cause_t source){
             return uint32_t{1} << static_cast<unsigned>(source);
@@ -311,6 +344,7 @@ namespace hardware::power_diagnostics {
             ESP_LOGI(tag, "test_config: tick_hz=%u idle_ticks=%u min_idle_us=%u",
                      unsigned(CONFIG_FREERTOS_HZ), unsigned(CONFIG_FREERTOS_IDLE_TIME_BEFORE_SLEEP),
                      unsigned(CONFIG_FREERTOS_IDLE_TIME_BEFORE_SLEEP * (1000000 / CONFIG_FREERTOS_HZ)));
+            log_cpu_config();
             const auto print_ble = [](const char *where,const bluetooth::TimingDiagnostics &b){
                 ESP_LOGI(tag, "ble_%s: available=%u experiment=%s state=%u ready=%u generation=%" PRIu32
                          " params_valid=%u interval_us=%" PRIu32 " latency=%u supervision_ms=%" PRIu32
@@ -396,9 +430,10 @@ namespace hardware::power_diagnostics {
         }
         available = true;
         const auto ble = bluetooth::get_timing_diagnostics();
-        ESP_LOGI(tag, "Battery-session diagnostics ready (9.3.1 BLE test %s, 9.2 revision 7 safety); tick_hz=%u idle_ticks=%u min_idle_us=%u; connected BOOT prints PMU history and SDK profiles",
+        ESP_LOGI(tag, "Battery-session diagnostics ready (9.4 SDK PM fast path, 9.3.1 BLE test %s, 9.2 revision 7 safety); tick_hz=%u idle_ticks=%u min_idle_us=%u; connected BOOT prints PMU history and SDK profiles",
             ble.interval_experiment ? "B" : "A", unsigned(CONFIG_FREERTOS_HZ),
             unsigned(CONFIG_FREERTOS_IDLE_TIME_BEFORE_SLEEP), unsigned(CONFIG_FREERTOS_IDLE_TIME_BEFORE_SLEEP * (1000000 / CONFIG_FREERTOS_HZ)));
+        log_cpu_config();
     }
 
     void observe_power(const axp2101::BatteryState &power, bool usb_host_connected){

@@ -71,3 +71,8 @@ The earlier ADC/VINDPM criteria above describe historical revisions. Main now se
 ### Stage 9.2 revision 6
 
 System source, DFS/PM locks, SDK host monitoring and 100 Hz / 20 ms configuration are unchanged from the successful Revision 5 Test B. The PMU driver can now corroborate a battery-only cold boot, and the shutdown interlock is independently evaluated with fresh status/ADC and IRQ/host checks. System continues to consume only the sleep-guard decision. See [AXP2101](AXP2101.md).
+
+
+### Stage 9.4 — SDK power-management fast path
+
+Repository-owned hidden `MESHCORE_PM_FAST_PATH` in `hardware/System/Kconfig` defaults to y for ESP32-S3 with PM, tickless idle and light-sleep support. It selects SDK `PM_SLP_IRAM_OPT` and `PM_RTOS_IDLE_OPT` (the first also selects `ESP_TIMER_IN_IRAM`). The ESP-IDF 6.1.1 linker moves supported sleep/idle functions to IRAM, trading some internal RAM for less transition overhead. Selection is independent of the diagnostic collector; disabling diagnostics in cleanup does not disable the fast path. No new task, PM lock, frequency change, wake source, timing threshold, RTC oscillator calibration change or USB/PMU policy change. System.cpp remains byte-identical to the accepted baseline. See [test procedure and rollback](PowerDiagnostics.md#stage-94--sdk-pm-fast-path). Native IRAM fit, actual timing benefit and functional regression remain to be tested.
