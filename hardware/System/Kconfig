@@ -1,5 +1,5 @@
-# Stage 9.4: repository-owned SDK fast path, independent of temporary
-# diagnostic collection. Normal IDF configure also updates existing sdkconfig.
+# Production SDK fast path verified in Stage 9.4.
+# Normal IDF configure also updates existing sdkconfig.
 config MESHCORE_PM_FAST_PATH
     bool
     depends on IDF_TARGET_ESP32S3 && PM_ENABLE && FREERTOS_USE_TICKLESS_IDLE && SOC_LIGHT_SLEEP_SUPPORTED
@@ -11,4 +11,4 @@ config MESHCORE_PM_FAST_PATH
         PM_SLP_IRAM_OPT also selects ESP_TIMER_IN_IRAM in ESP-IDF 6.1.1.
         Does not change the sleep threshold, CPU clock, wake sources,
         BLE timing, PMU safety, or RTC oscillator calibration interval.
-        Retain through diagnostic cleanup if verified on hardware.
+        Retained as production policy after Stage 9.6.

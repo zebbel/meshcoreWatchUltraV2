@@ -1,6 +1,8 @@
-# Power diagnostics — Stage 9.2 revision 7
+# Power optimization — historical Stage 9 diagnostics and measurements
 
 [System](System.md) · [Scheduler](../core/Scheduler.md) · [Architecture](../ARCHITECTURE.md) · [Roadmap](../ROADMAP.md)
+
+> **Archived by Stage 9.6:** the measurement component, counters, A/B settings and BOOT report have been removed from the production source. The build/test/rollback instructions in the historical sections below apply only to their pinned development baselines, not the current firmware. Do not reinstall the collector for normal operation. See [System](System.md) and [current migration](../DEVELOPMENT.md#stage-96-migration-from-stage-94).
 
 Baseline: user-published Stage 8.16 (`9b4ebf514e3aa41595f2ef12e0fa3940b492a750`). Stage 9.1 implements measurement instrumentation; Stage 9.2 revision 5 revised the sleep-guard policy, and revision 6 adds cold-start corroboration and a shutdown interlock. Both BHI260AP FIFO IRQs remain enabled, as required for the previously verified wrist wake. CPU-frequency, native USB protection, GPS, storage, BLE and LoRa policies are retained. The shutdown confirmation and eligibility are revised as described below; ordinary display navigation is preserved.
 
@@ -222,3 +224,24 @@ If a stale generated configuration triggers the explicit IRAM compile guard, run
 Rollback to the already published `37c8695` files: restore the modified files from that revision and remove the new `hardware/System/Kconfig`; reset the two saved `sdkconfig` values to `# CONFIG_PM_SLP_IRAM_OPT is not set` and `# CONFIG_PM_RTOS_IDLE_OPT is not set` (Kconfig selection may have persisted them as y; merely removing the selector does not clear saved user values). Leave `CONFIG_ESP_TIMER_IN_IRAM` at its original SDK value and preserve all other settings. Rebuild/flash normally. No GitHub operation required.
 
 Host verification: seven Kconfig subset scenarios passed, 1,816 recompiled hardware/collector integration assertions passed, each of three deliberately missing IRAM flags refused compilation, and unchanged BLE/PMU/policy/shutdown/EEZ host regressions rerun successfully. This does not substitute for the full native SDK linker or hardware timing test.
+
+
+## Stage 9.4 — native acceptance
+
+Stage 9.4 native ELF `c89f7c11e`, `37c8695-dirty`, ESP-IDF 6.1.1, compiled 6 December 2026 15:51:45: 87.277298 s battery window, 72.600094 s known-call time, 967 successful and zero rejected sleeps, 954 timer/13 GPIO wakes, longest call 79.189 ms, 2286 skipped evaluations, zero ambiguous calls, BLE 90 ms/latency 0/supervision 5000 ms stable and zero disconnects; no PMU IRQ service failures. Stage 9.4 reduced post-BLE free internal heap from 194367 to 185887 bytes (8480 bytes = 8.28 KiB), largest block 118784 to 110592 bytes. Native build, messaging, BLE reconnect, wrist/touch/button wake, graceful shutdown, USB charging detection and shutdown protection all user-confirmed. User uploaded this accepted baseline at `7b04bd3d3abc08f94733c8e0b9f21c3270fa7e17`. The shorter active-time proxy is encouraging but session length, RF traffic and settling differ. No exact CPU utilization or electrical savings established. The user skipped charging investigation, disconnected advertising optimization and independent consumption/runtime measurement.
+
+| Native stationary run | Window (s) | BLE interval | Known sleep calls | Calls/s | Known sleep-call time | Skipped evaluations/s |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 9.1 initial | 60.06 | Not measured | 0 | 0 | 0% | Not measured |
+| 9.2 revision 5, 20 ms | 163.83 | Not measured | 4965 | 30.31 | 67.45% | 1403.6 |
+| 9.3.1 reference | 46.56 | 30 ms | 1423 | 30.56 | 68.19% | 1063.8 |
+| 9.3.1 accepted | 64.43 | 90 ms | 702 | 10.90 | 81.46% | 79.82 |
+| 9.4 accepted | 87.28 | 90 ms | 967 | 11.08 | 83.18% | 26.19 |
+
+## Stage 9.6 — production closeout
+
+Baseline `7b04bd3d3abc08f94733c8e0b9f21c3270fa7e17`. Remove the `PowerDiagnostics` component and its three hidden measurement/profiling/threshold Kconfig symbols, PMU measurement counters and ring/history API, Scheduler measurement counters, motion FIFO measurement counters, BLE timing collector/API and the A/B boolean. The Scheduler and BHI260AP source and public header bytes match the pre-instrumentation Stage 8.16 Git blobs exactly. Keep ordinary faults/transition logs and the original PowerService snapshots and on-demand lock dump API (without profiling). Normal BOOT still reaches the Buttons and application owners; no report/replay callback remains. BLE retains the internal once-per-connection eligible 60–90 ms request, valid descriptor, authenticated/subscribed checks, unchanged latency and timeout, and no retry on rejection. No advertising or controller clock change. Keep 100 Hz/2 ticks, 80–240 MHz DFS, IRAM fast path, native USB protection and all revision 7 PMU/shutdown logic; no generated EEZ changes. Stage 9.6 implementation and host verification complete; native cleanup build and functional acceptance pending. No new release or GitHub publication by the assistant.
+
+Install over the published Stage 9.4 checkout following [Stage 9.6 migration](../DEVELOPMENT.md#stage-96-migration-from-stage-94) (for links from hardware docs) or the development guide. ZIP cannot delete files. Disable all three saved SDK profiling/callback options, leaving other settings intact. The build rejects retained profiling or changed accepted timing/IRAM options. Full old measurement procedures below are historical only. No replacement collector or test task is introduced.
+
+Host verification (Stage 9.6): actual cleaned PMU/System/hardware code passed 705 assertions in six mocked hardware scenarios; the published baseline with collector disabled passed 703 assertions. All 368 operational trace rows matched (including I2C operations, wake requests, IRQ retry/rearm, deadlines, key sequences, VBUS lock and cutoff authorization). Cleaned Bluetooth GAP code passed 111 checks and the connection-interval policy passed 256,176 assertions. The unchanged PMU policy passed 105,521 assertions; the Scheduler passed 20 checks, PowerService 39 and EEZ application controllers 108. Strict C++17 warnings-as-errors and undefined-behavior sanitizer were used. Production configuration compiled against host stubs; eight incompatible profiling/timing/IRAM configurations were rejected. The Scheduler and BHI260AP source/header pairs match the previously published pre-instrumentation blobs. These checks do not replace a native ESP-IDF build or real sensor/radio/power verification; the target toolchain is unavailable in this environment. No electrical savings claimed.

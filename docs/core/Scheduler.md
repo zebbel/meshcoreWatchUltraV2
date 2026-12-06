@@ -12,6 +12,5 @@ Namespace `scheduler`. Main collects absolute monotonic deadlines during each pa
 | `void wake()` | Task-safe coalesced signal, not ISR-safe. |
 | `void wake_from_isr()` | ISR-only non-IRAM GPIO wake, initialized before interrupts. |
 | `void wait(bool work_pending)` | Main only after event dispatch; no wait if ready work/due deadline. |
-| `WakeDiagnostics get_diagnostics()` | Main-only diagnostic snapshot; returns zero counters when collection is compiled out. |
 
-`WakeDiagnostics` holds unsigned boot-local counters for task/ISR wake requests, coalesced gives, deadline requests, passes, wait kinds/results and immediate-work/deadline paths. The counters are not a physical CPU wake trace; shared wake counters are synchronized and boundary races can shift events between sessions. See [PowerDiagnostics](../hardware/PowerDiagnostics.md). Drivers resubmit current deadlines each pass, not recurring timer registration. Use task wake after mailbox publication. Do not use wall clock for intervals or block while holding locks. [Historical design](../SCHEDULER.md).
+Stage 9.6 removes the temporary measurement counters and restores the pre-instrumentation Scheduler source exactly. Drivers resubmit current deadlines each pass, not recurring timer registration. Use task wake after mailbox publication. Do not use wall clock for intervals or block while holding locks. [Historical design](../SCHEDULER.md).

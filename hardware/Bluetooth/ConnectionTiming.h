@@ -1,10 +1,8 @@
 #pragma once
-#include "BluetoothTiming.h"
+#include <stdint.h>
 
 namespace hardware::bluetooth::detail {
-    // Stage 9.3.1 A/B: the only behavioral difference between packages.
-    // A observes; B may request a longer interval once per ready connection.
-    inline constexpr bool request_longer_interval=true;
+    // Accepted peripheral interval policy (60–90 ms).
     constexpr uint16_t target_min=48, target_max=72; // 60–90 ms
     struct ConnectionParameters {
         uint16_t interval=0, latency=0, supervision=0;
@@ -23,41 +21,21 @@ namespace hardware::bluetooth::detail {
                uint32_t(p.supervision)*4U>target_max;
     }
     class ConnectionTiming {
+        ConnectionParameters current_{};
+        bool valid_ = false, attempted_ = false;
     public:
-        TimingDiagnostics value{};
-        void changed(){++value.change_sequence;}
-        void reset_link(){
-            value.parameters_valid=false;
-            value.interval=value.latency=value.supervision=0;
-            value.adv_min=value.adv_max=value.request_from_interval=0;
-            value.request_attempted=false;value.awaiting_update=false;
-            value.last_submit_rc=value.last_update_rc=0;
-            changed();
+        void reset_link(){current_={};valid_=false;attempted_=false;}
+        void parameters(bool read_ok, ConnectionParameters p){
+            valid_=read_ok && valid_parameters(p);
+            current_=valid_ ? p : ConnectionParameters{};
         }
-        void disconnected(int reason){++value.disconnects;value.last_disconnect_reason=reason;}
-        void advertising(uint16_t min,uint16_t max){
-            value.adv_min=min;value.adv_max=max;changed();
-        }
-        void parameters(bool read_ok,ConnectionParameters p){
-            const bool valid=read_ok&&valid_parameters(p);
-            if(!valid)p={};
-            if(value.parameters_valid!=valid || value.interval!=p.interval ||
-               value.latency!=p.latency || value.supervision!=p.supervision) changed();
-            value.parameters_valid=valid;value.interval=p.interval;
-            value.latency=p.latency;value.supervision=p.supervision;
-        }
-        bool consider(bool enabled,bool ready){
-            if(!enabled || !ready || value.request_attempted || !value.parameters_valid ||
-               !eligible({value.interval,value.latency,value.supervision}))return false;
-            value.request_attempted=true;value.awaiting_update=true;
-            value.request_from_interval=value.interval;
-            ++value.requests;changed();return true;
-        }
-        void submitted(int rc){value.last_submit_rc=rc;if(rc){++value.submit_failures;value.awaiting_update=false;changed();}}
-        void updated(int rc,bool read_ok,ConnectionParameters p){
-            ++value.updates;value.last_update_rc=rc;value.awaiting_update=false;if(rc)++value.update_failures;
-            // Even a rejected or unchanged update makes the window nonstationary.
-            changed();parameters(read_ok,p);
+        // Reserve the one request before calling NimBLE. Rejection, a later
+        // peer update, or a duplicate subscribe/auth event cannot retry it.
+        bool consider(bool ready, uint16_t &supervision){
+            if(!ready || attempted_ || !valid_ || !eligible(current_))return false;
+            attempted_=true;
+            supervision=current_.supervision;
+            return true;
         }
     };
 }

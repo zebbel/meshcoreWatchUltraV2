@@ -59,29 +59,6 @@ namespace hardware::axp2101 {
     void loop();
     // Main only: host edge is a refresh hint, never a charger-state override.
     void request_usb_refresh(bool host_connected);
-    // Boot-local diagnostics; Main only. No extra PMU I2C transaction.
-    struct PowerDiagnostics {
-        uint32_t irq_callbacks = 0, irq_services = 0, irq_failures = 0, rearms = 0;
-        uint32_t vbus_insert = 0, vbus_remove = 0, host_changes = 0;
-        uint32_t samples_startup = 0, samples_irq = 0, samples_usb = 0,
-                 samples_scheduled = 0, samples_settle = 0;
-        uint8_t raw48 = 0, raw49 = 0, raw4a = 0;
-        uint8_t last_vbus48 = 0, last_vbus49 = 0, last_vbus4a = 0;
-        int64_t last_vbus_irq_us = 0;
-        bool irq_flags_valid = false, irq_armed = false, irq_pending = false;
-        bool irq_retry = false, gpio7_high = false;
-        bool host_known = false, host_connected = false, host_match_known = false;
-        uint8_t vbus_evidence = 0; // 0 unknown, 1 removal pending, 2 removed, 3 inserted, 4 ambiguous, 5 cold battery
-        int64_t host_edge_us = 0, host_match_latency_us = 0;
-        uint8_t last_sample_reason = 0; // 0 startup, 1 IRQ, 2 USB, 3 scheduled, 4 settle
-    };
-    PowerDiagnostics get_power_diagnostics();
-    // Main only; after System has successfully applied the PMU lock decision.
-    // Diagnostic-only; no changes to the lock or the cached power state.
-    void record_applied_sleep_guard(bool held);
-    // Main only, connected BOOT; bounded boot-local trace, no I2C or writes.
-    void log_power_history();
-
     // Task context; rail register read/modify/write is serialized.
     esp_err_t set_power(Rail rail, bool enabled);
     // Reads actual hardware; use error-returning form to distinguish failure from off.

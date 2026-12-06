@@ -43,7 +43,7 @@ namespace detail {
     static bool shutting_down=false; // host context only
     static constexpr const char *tag="Bluetooth";
     static int gap(ble_gap_event *e,void *);
-    // Timing data shares the existing data mutex; GAP APIs remain host-owned
+    // Link policy shares the existing data mutex; GAP APIs remain host-owned
     // and are never invoked under that mutex.
     static ConnectionTiming timing;
     static ConnectionParameters parameters(const ble_gap_conn_desc &d){
@@ -55,14 +55,11 @@ namespace detail {
         return false;
     }
     static void maybe_request_interval(uint16_t handle){
-        if(!request_longer_interval || shutting_down)return;
+        if(shutting_down)return;
         uint16_t supervision=0;
-        uint32_t generation=0;
         {
             Guard g;
-            if(!g.held || connection!=handle || !timing.consider(request_longer_interval,transport_ready()))return;
-            supervision=timing.value.supervision;
-            generation=status.connection_generation;
+            if(!g.held || connection!=handle || !timing.consider(transport_ready(),supervision))return;
         }
         // A request, not a local override. The phone can reject it, choose a
         // different interval, or later change it. No application retry or
@@ -72,8 +69,7 @@ namespace detail {
         p.itvl_min=target_min;p.itvl_max=target_max;p.latency=0;
         p.supervision_timeout=supervision;
         const int rc=ble_gap_update_params(handle,&p);
-        Guard g;
-        if(g.held && connection==handle && status.connection_generation==generation)timing.submitted(rc);
+        if(rc)ESP_LOGW(tag,"Connection interval request not accepted rc=%d",rc);
     }
     void reset_link(){timing.reset_link();connection=no_connection;++status.connection_generation;status.mtu=23;status.active_pairing_pin=0;status.encrypted=status.authenticated=false;for(auto &s:slots){s.subscribed=false;clear_frames(s);}notify_all();}
     static void advertise(bool fast){
@@ -89,7 +85,7 @@ namespace detail {
         ble_gap_adv_params p{};p.conn_mode=BLE_GAP_CONN_MODE_UND;p.disc_mode=BLE_GAP_DISC_MODE_GEN;p.itvl_min=fast?160:400;p.itvl_max=fast?240:560;
         if(!rc)rc=ble_gap_adv_start(own_addr,nullptr,fast?30000:BLE_HS_FOREVER,&p,gap,nullptr);
         advertising_active=(rc==0);
-        Guard g;if(!g.held||!accepting)return;status.state=rc?State::idle:State::advertising;timing.advertising(rc?0:p.itvl_min,rc?0:p.itvl_max);notify_all();if(rc)ESP_LOGE(tag,"Advertising failed rc=%d",rc);
+        Guard g;if(!g.held||!accepting)return;status.state=rc?State::idle:State::advertising;notify_all();if(rc)ESP_LOGE(tag,"Advertising failed rc=%d",rc);
     }
     static void sync(){{Guard g;if(!g.held||!accepting)return;}int rc=ble_hs_util_ensure_addr(0);if(!rc)rc=ble_hs_id_infer_auto(0,&own_addr);{Guard g;if(!g.held||!accepting)return;host_ready=!rc;status.state=State::idle;notify_all();}if(!rc)advertise(true);else ESP_LOGE(tag,"Address setup failed rc=%d",rc);}
     static void reset(int reason){advertising_active=false;Guard g;if(!g.held)return;host_ready=false;reset_link();if(accepting)status.state=State::starting;ESP_LOGW(tag,"Host reset %d",reason);}
@@ -114,26 +110,26 @@ namespace detail {
             }
             break;
         case BLE_GAP_EVENT_DISCONNECT:
-            {Guard g;if(!g.held)return 0;timing.disconnected(e->disconnect.reason);reset_link();if(accepting)status.state=State::idle;}
+            {Guard g;if(!g.held)return 0;reset_link();if(accepting)status.state=State::idle;}
             advertise(true);break;
         case BLE_GAP_EVENT_ADV_COMPLETE: advertising_active=false;advertise(false);break;
         case BLE_GAP_EVENT_MTU:{Guard g;if(g.held&&connection==e->mtu.conn_handle){status.mtu=e->mtu.value;notify_all();kick_tx();}}break;
         case BLE_GAP_EVENT_SUBSCRIBE:
-            {Guard g;if(g.held&&connection==e->subscribe.conn_handle){for(auto &s:slots)if(s.tx_handle==e->subscribe.attr_handle){const bool subscribed=e->subscribe.cur_notify!=0;if(s.subscribed!=subscribed){clear_frames(s);s.subscribed=subscribed;timing.changed();}notify(s);}kick_tx();}}
+            {Guard g;if(g.held&&connection==e->subscribe.conn_handle){for(auto &s:slots)if(s.tx_handle==e->subscribe.attr_handle){const bool subscribed=e->subscribe.cur_notify!=0;if(s.subscribed!=subscribed){clear_frames(s);s.subscribed=subscribed;}notify(s);}kick_tx();}}
             maybe_request_interval(e->subscribe.conn_handle);
             break;
         case BLE_GAP_EVENT_CONN_UPDATE:{
             ble_gap_conn_desc desc{};
             const bool known=ble_gap_conn_find(e->conn_update.conn_handle,&desc)==0;
             Guard g;
-            if(g.held&&connection==e->conn_update.conn_handle)timing.updated(e->conn_update.status,known,parameters(desc));
+            if(g.held&&connection==e->conn_update.conn_handle)timing.parameters(known,parameters(desc));
             break;
         }
         case BLE_GAP_EVENT_PASSKEY_ACTION:
             if(e->passkey.params.action==BLE_SM_IOACT_DISP){ble_sm_io io{};io.action=BLE_SM_IOACT_DISP;io.passkey=pin?pin:100000+esp_random()%900000;int rc=ble_sm_inject_io(e->passkey.conn_handle,&io);Guard g;if(g.held&&accepting&&connection==e->passkey.conn_handle){status.active_pairing_pin=rc?0:io.passkey;notify_all();}}break;
         case BLE_GAP_EVENT_ENC_CHANGE:{
             ble_gap_conn_desc d{};const bool known=ble_gap_conn_find(e->enc_change.conn_handle,&d)==0;bool enc=e->enc_change.status==0&&known&&d.sec_state.encrypted;bool auth=enc&&d.sec_state.authenticated&&d.sec_state.bonded;
-            {Guard g;if(!g.held||connection!=e->enc_change.conn_handle)return 0;status.active_pairing_pin=0;if(status.authenticated&&!auth){for(auto &s:slots)clear_frames(s);}if(status.encrypted!=enc || status.authenticated!=auth)timing.changed();timing.parameters(known,parameters(d));status.encrypted=enc;status.authenticated=auth;if(accepting)status.state=auth?State::authenticated:State::connected;notify_all();kick_tx();}
+            {Guard g;if(!g.held||connection!=e->enc_change.conn_handle)return 0;status.active_pairing_pin=0;if(status.authenticated&&!auth){for(auto &s:slots)clear_frames(s);}timing.parameters(known,parameters(d));status.encrypted=enc;status.authenticated=auth;if(accepting)status.state=auth?State::authenticated:State::connected;notify_all();kick_tx();}
             if(!auth && !shutting_down){
                 ble_gap_terminate(e->enc_change.conn_handle,BLE_ERR_REM_USER_CONN_TERM);
             }
@@ -258,19 +254,10 @@ namespace detail {
 using namespace detail;
 esp_err_t configure(const Config &c){LifecycleGuard l;Guard g;if(!l.held||!g.held)return ESP_ERR_TIMEOUT;if(status.state!=State::off)return ESP_ERR_INVALID_STATE;if(!c.device_name||!c.device_name[0]||strnlen(c.device_name,30)>29||(c.pairing_pin&&(c.pairing_pin<100000||c.pairing_pin>999999)))return ESP_ERR_INVALID_ARG;strcpy(name,c.device_name);pin=c.pairing_pin;return ESP_OK;}
 Status get_status(){Guard g;return g.held?status:Status{};}
-TimingDiagnostics get_timing_diagnostics(){
-    Guard g;
-    if(!g.held)return {};
-    auto d=timing.value;
-    d.available=true;d.interval_experiment=request_longer_interval;
-    d.state=status.state;d.connection_generation=status.connection_generation;
-    d.transport_ready=transport_ready();
-    return d;
-}
 esp_err_t request(const char *n){
     LifecycleGuard l;if(!l.held)return ESP_ERR_TIMEOUT;Slot *s=nullptr;bool first=false;
     {Guard g;if(!g.held)return ESP_ERR_TIMEOUT;s=find(n);if(!s)return ESP_ERR_NOT_FOUND;if(s->active){ESP_LOGE(tag,"Duplicate request: %s",n);return ESP_ERR_INVALID_STATE;}if(!name[0]||status.state==State::fault||status.state==State::stopping)return ESP_ERR_INVALID_STATE;
-    first=status.active_consumers==0;s->active=true;timing.changed();++status.active_consumers;clear_frames(*s);if(first){accepting=true;status.state=State::starting;}notify_all();}
+    first=status.active_consumers==0;s->active=true;++status.active_consumers;clear_frames(*s);if(first){accepting=true;status.state=State::starting;}notify_all();}
     if(!first)return ESP_OK;
     auto err=start();if(err==ESP_OK){ESP_LOGI(tag,"First request: %s",n);return ESP_OK;}
     // Host was not launched if start failed. Roll back SDK registration.
@@ -289,7 +276,7 @@ esp_err_t request(const char *n){
 }
 esp_err_t release(const char *n){
     LifecycleGuard l;if(!l.held)return ESP_ERR_TIMEOUT;bool last=false;
-    {TxGuard t;Guard g;if(!t.held||!g.held)return ESP_ERR_TIMEOUT;auto *s=find(n);if(!s||!s->active){ESP_LOGE(tag,"Unmatched release");return ESP_ERR_INVALID_STATE;}s->active=false;timing.changed();clear_frames(*s);last=--status.active_consumers==0;if(last){accepting=false;status.state=State::stopping;}notify_all();}
+    {TxGuard t;Guard g;if(!t.held||!g.held)return ESP_ERR_TIMEOUT;auto *s=find(n);if(!s||!s->active){ESP_LOGE(tag,"Unmatched release");return ESP_ERR_INVALID_STATE;}s->active=false;clear_frames(*s);last=--status.active_consumers==0;if(last){accepting=false;status.state=State::stopping;}notify_all();}
     if(!last)return ESP_OK;
     auto err=stop();{Guard g;host_ready=false;reset_link();status.state=err==ESP_OK?State::off:State::fault;notify_all();}
     if(err!=ESP_OK)ESP_LOGE(tag,"Shutdown uncertain; reboot required: %s",esp_err_to_name(err));else ESP_LOGI(tag,"Last release; stopped");return err;

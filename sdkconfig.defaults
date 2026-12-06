@@ -68,8 +68,10 @@ CONFIG_LV_FONT_MONTSERRAT_20=y
 CONFIG_LV_FONT_MONTSERRAT_28=y
 CONFIG_LV_FONT_MONTSERRAT_30=y
 
-# Stage 9.2 revision 3: diagnostic-only SDK profiling. The hidden
-# MESHCORE_POWER_SDK_PROFILING Kconfig selection also enables these in an
-# existing sdkconfig at normal configure time, not just fresh checkouts.
-CONFIG_PM_PROFILING=y
-CONFIG_ESP_TIMER_PROFILING=y
+# Stage 9.6 production power policy (existing saved sdkconfig must match)
+CONFIG_PM_SLP_IRAM_OPT=y
+CONFIG_PM_RTOS_IDLE_OPT=y
+CONFIG_ESP_TIMER_IN_IRAM=y
+# CONFIG_PM_PROFILING is not set
+# CONFIG_ESP_TIMER_PROFILING is not set
+# CONFIG_PM_LIGHT_SLEEP_CALLBACKS is not set
