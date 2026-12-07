@@ -161,13 +161,14 @@ namespace meshcore::engine {
             }else owner_.advanced_response(*c,data,len);
             return;
         }
-        if(type!=PAYLOAD_TYPE_TXT_MSG || !valid_peer(sender) || len<=5 || len>MAX_PACKET_PAYLOAD){++owner_.status_.messages_rejected;return;}
+        if(type!=PAYLOAD_TYPE_TXT_MSG || !data || !valid_peer(sender) || len<=5 || len>MAX_PACKET_PAYLOAD){++owner_.status_.messages_rejected;return;}
         const auto *peer=lookupContactByPubKey(peer_keys_[sender],32);
         if(!peer||peer->type==ADV_TYPE_NONE){++owner_.status_.messages_rejected;return;}
         const auto flags=data[4]>>2;
         const size_t prefix=(flags==TXT_TYPE_PLAIN||cli_type(flags))?5:flags==TXT_TYPE_SIGNED_PLAIN?9:0;
-        if(!prefix || !valid_message_text(data,len,prefix) || !owner_.safe_tuning()){++owner_.status_.messages_rejected;return;}
-        // Pinned BaseChatMesh terminates text and accesses the optional extended
+        const size_t text_limit=flags==TXT_TYPE_CLI_DATA?cli_text_max:message_text_max;
+        if(!prefix || !valid_message_text(data,len,prefix,text_limit,true) || !owner_.safe_tuning()){++owner_.status_.messages_rejected;return;}
+        // Upstream BaseChatMesh terminates text and accesses the optional extended
         // attempt byte. Supply zeroed tail storage even for exactly full blocks.
         uint8_t checked[MAX_PACKET_PAYLOAD+2]{};std::memcpy(checked,data,len);
         begin_contact_mutation(owner_.received_utc_,peer_keys_[sender]);

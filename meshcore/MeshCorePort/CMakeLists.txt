@@ -55,7 +55,22 @@ target_compile_definitions(${COMPONENT_LIB} PRIVATE ED25519_NO_SEED=1)
 
 # BaseChatMesh contains fixed-size arrays. Keep class layout identical in every
 # translation unit that includes it, including consumers of this component.
-target_compile_definitions(${COMPONENT_LIB} PUBLIC MAX_CONTACTS=400 MAX_GROUP_CHANNELS=40)
+# Read the native capacity from its single authoritative declaration. Register
+# the header as a configure dependency so incremental builds update the public
+# definition (and thus the upstream class layout) when the capacity changes.
+set(CONTACT_CONFIG "${CMAKE_CURRENT_LIST_DIR}/../MeshCoreStorage/include/MeshCoreStorageConfig.h")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CONTACT_CONFIG}")
+file(READ "${CONTACT_CONFIG}" CONTACT_CONFIG_TEXT)
+string(REGEX MATCH "constexpr[ \t]+size_t[ \t]+max_contacts[ \t]*=[ \t]*([1-9][0-9]*)[ \t]*;" CONTACT_CONFIG_MATCH "${CONTACT_CONFIG_TEXT}")
+if(NOT CONTACT_CONFIG_MATCH)
+    message(FATAL_ERROR "MeshCoreStorageConfig.h must declare max_contacts as a positive decimal integer literal")
+endif()
+set(CONTACT_CAPACITY "${CMAKE_MATCH_1}")
+math(EXPR CONTACT_CAPACITY_REMAINDER "${CONTACT_CAPACITY} % 2")
+if(CONTACT_CAPACITY GREATER 510 OR NOT CONTACT_CAPACITY_REMAINDER EQUAL 0)
+    message(FATAL_ERROR "Companion v14 requires an even max_contacts from 2 to 510")
+endif()
+target_compile_definitions(${COMPONENT_LIB} PUBLIC MAX_CONTACTS=${CONTACT_CAPACITY} MAX_GROUP_CHANNELS=40)
 # Scope compatibility warnings to upstream chat helpers, not native application code.
 set_source_files_properties(${CHAT_SOURCES} PROPERTIES COMPILE_OPTIONS
     "-Wno-error=class-memaccess;-Wno-error=sign-compare;-Wno-error=format;-Wno-error=unused-parameter;-Wno-error=unused-variable")

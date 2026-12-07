@@ -47,7 +47,7 @@ These are public value copies, not owner runtime pointers or wire/disk formats. 
 
 ## Dataset — [MeshCoreData.h](../../meshcore/MeshCoreStorage/include/MeshCoreData.h)
 
-`storage_config::max_contacts=400`, `max_channels=40`, `write_interval_seconds=600` ([config](../../meshcore/MeshCoreStorage/include/MeshCoreStorageConfig.h)). `default_message_retention_seconds=86400`, `max_message_retention_seconds=31536000`, `default_gps_interval_seconds=300`, `max_gps_interval_seconds=86400`.
+`storage_config::max_contacts=510`, `max_channels=40`, `write_interval_seconds=600` ([config](../../meshcore/MeshCoreStorage/include/MeshCoreStorageConfig.h)). `default_message_retention_seconds=86400`, `max_message_retention_seconds=31536000`, `default_gps_interval_seconds=300`, `max_gps_interval_seconds=86400`.
 
 | Field(s) | Meaning |
 | --- | --- |

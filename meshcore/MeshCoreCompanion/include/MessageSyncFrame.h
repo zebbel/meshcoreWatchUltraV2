@@ -7,13 +7,13 @@
 
 namespace meshcore::companion {
     inline uint64_t sync_id(const MessageSyncCandidate &c){return c.cli.id?c.cli.id:c.binary.id?c.binary.id:c.message.id;}
-    // Pinned upstream companion protocol (75b04ef0). No truncation, no key
+    // Pinned upstream companion protocol v14 (v1.19.0). No truncation, no key
     // disclosure. Preserve sender timestamp and encoded flood path length.
     inline size_t encode_message(const MessageSyncCandidate &candidate,uint8_t app_version,uint8_t *out,size_t cap){
         if(candidate.cli.id){
             const auto &r=candidate.cli;
             if(!out||(r.id&(cli_id_mask|binary_id_mask))!=cli_id_mask||(r.type!=1&&r.type!=3)||
-                !r.length||r.length>cli_text_max||std::memchr(r.text,0,r.length)||r.text[r.length]!=0||
+                !r.length||r.length>cli_record_text_limit(r.type)||std::memchr(r.text,0,r.length)||r.text[r.length]!=0||
                 (r.path_len!=0xff&&((r.path_len>>6)==3||size_t(r.path_len&63)*((r.path_len>>6)+1)>64)))return 0;
             const size_t header=1+(app_version>=3?3:0)+6+2+4;
             if(cap<header+r.length)return 0;

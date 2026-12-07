@@ -7,7 +7,7 @@ namespace meshcore::engine {
             if(!valid_binary_plain(data,len)){++owner_.status_.messages_rejected;return;}
             BaseChatMesh::onGroupDataRecv(p,type,ch,data,len);return;
         }
-        if(type!=PAYLOAD_TYPE_GRP_TXT || len<=5 || len>MAX_PACKET_PAYLOAD || (data[4]>>2)!=0 || !valid_message_text(data,len,5)){
+        if(type!=PAYLOAD_TYPE_GRP_TXT || !data || len<=5 || len>MAX_PACKET_PAYLOAD || (data[4]>>2)!=0 || !valid_message_text(data,len,5)){
             ++owner_.status_.messages_rejected;return;
         }
         uint8_t checked[MAX_PACKET_PAYLOAD+2]{};std::memcpy(checked,data,len);

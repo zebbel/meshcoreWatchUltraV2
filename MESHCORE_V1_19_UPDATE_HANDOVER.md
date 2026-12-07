@@ -1,7 +1,7 @@
 # MeshCoreWatch Ultra V2 — Stage 10: MeshCore v1.19.0 update
 
 **Handover date:** 2026-12-06  
-**Status (2026-12-07):** Stage 10.1 source overlay prepared and focused host check passed; local gitlink update, native build and watch acceptance pending.  
+**Status (2026-12-07):** Stage 10.1 passed all 11 user target checks and is user-published at `4efa380cb269722871535164c6a6d22a2d25b6b5`. Stage 10.2 source overlay implemented and host checks passed; native build/watch acceptance and publication pending.  
 **Repository:** [zebbel/meshcoreWatchUltraV2](https://github.com/zebbel/meshcoreWatchUltraV2), branch `main`  
 **Release/publication:** Not authorized.
 
@@ -9,10 +9,12 @@
 
 Update the native MeshCore dependency and integrate applicable reliability/security fixes without regressing the existing watch firmware.
 
-| Item | Recorded baseline |
+| Item | Recorded revision |
 |---|---|
-| Watch production commit | `b4007151` (from previous assessment; verify HEAD before work) |
-| Current MeshCore pin | `75b04ef06def54b348400cb1b138afb6749ffd4f` |
+| Pre-update watch production commit | `b4007151` (historical previous assessment) |
+| Stage 10.2 starting GitHub baseline | `4efa380cb269722871535164c6a6d22a2d25b6b5` (verified HEAD after user publication of 10.1) |
+| Previous MeshCore pin | `75b04ef06def54b348400cb1b138afb6749ffd4f` |
+| Current MeshCore gitlink | `a2921870ce519bc05db29e1a8aa6d717ba19624c` (verified at Stage 10.2 baseline) |
 | Target MeshCore release | `companion-v1.19.0`, reported released 2026-12-03 |
 | Target commit | `a2921870ce519bc05db29e1a8aa6d717ba19624c` |
 | Upstream commits since pin | 293 (previous assessment) |
@@ -39,14 +41,14 @@ The user confirmed all Stage 9.6 functional checks passed and subsequently confi
 
 Preserve 100 Hz tick rate, two idle ticks (20 ms), 80–240 MHz DFS, accepted SDK IRAM fast path, guarded automatic light sleep, PMU safety, eligible BLE interval request of 60–90 ms and both BHI260AP FIFO interrupts. Preserve identity, storage schemas/data, Bluetooth bonds, existing radio behavior and user-owned EEZ screens/application. Do not revive retired diagnostic infrastructure. Stage 9.3.2 was skipped and 9.5 removed; electrical consumption/runtime measurements are not required.
 
-## 3. Proposed Stage 10 roadmap
+## 3. Stage 10 roadmap
 
-This is the previous assessment's proposed roadmap, not a user-approved implementation queue. Recommended first scope is 10.1–10.3; agree any expansion before implementation. 10.7 is required to close the selected scope.
+The user authorized Stage 10.1 and Stage 10.2 in this development chat, with complete changed/new files delivered in ZIP for local build and watch testing. The user publishes each accepted stage; subsequent stages remain proposals until agreed. Stage 10.7 is required to close the selected scope.
 
 | Stage | Objective | Priority | Status |
 |---|---|---|---|
-| 10.1 | Update submodule and align native peer-search mapping | High | Overlay ready; local pin/build/watch tests pending |
-| 10.2 | Validate text security, ACK routing and CLI reply buffers | High | Proposed |
+| 10.1 | Update submodule and align native peer-search mapping | High | 11/11 target checks passed; user-published `4efa380c` |
+| 10.2 | Validate text security, ACK routing and CLI reply buffers | High | Source implemented; host checks passed; target acceptance pending |
 | 10.3 | Native SX1262 CRC-presence verification | High | Proposed |
 | 10.4 | New GPS CLI functionality | Medium | Proposed |
 | 10.5 | Fractional timezone and custom BLE name | Medium | Proposed |
@@ -124,7 +126,7 @@ After each increment, update this document with exact baseline/target commits, a
 
 ## 7. Evidence and limitations
 
-This handover consolidates the previous source-level assessment supplied by the user and the Stage 9.6 user-confirmed test results. Release metadata, commit count and source-level findings are carried forward from that assessment, not independently revalidated during handover creation. No Stage 10 code change, build, hardware test or publication has been performed. The exact full watch baseline SHA and current HEAD must be verified before implementation.
+This handover originated from the previous source-level assessment and Stage 9.6 user-confirmed results. Sections 8 and 9 record later independently checked revisions, actual implementation, host checks, user target tests and publication. Historical limitations below describe their respective increments; do not treat historical pending states as current. Always verify current HEAD before continuing.
 
 
 ## 8. Stage 10.1 implementation record — 2026-12-07
@@ -160,4 +162,34 @@ idf.py flash monitor
 
 Staging the gitlink is necessary because EnsureSubmodules.cmake follows the Git index. Verify mode 160000 and exact new SHA in the index before building. No commit/push is required for testing. Do not erase NVS or format SD. Check ordinary startup, BLE reconnect/contact list, private/channel messaging in both directions, delivery/ACK, and anonymous response if test peer available; confirm existing power/display and shutdown behavior. Send actual build errors or target results. The assistant does not publish; user updates GitHub after stage acceptance. If rollback is needed and the submodule is clean, checkout the previous exact SHA, stage the old gitlink and restore only the three overlay files from the original baseline after preserving any edits. Do not reset unrelated work.
 
-Next: complete Stage 10.1 native build and acceptance, then Stage 10.2 text/ACK/CLI validation.
+### Stage 10.1 target acceptance and publication
+
+On 7 December 2026 the user reported all 11 checks passed: native build, normal startup, smartphone BLE connection, contact list, private TX/RX, channel TX/RX, ACKs, BLE reconnect, display sleep/wake, and normal battery/USB operation. User subsequently updated GitHub. Verified published commit `4efa380cb269722871535164c6a6d22a2d25b6b5` (`updated meshCore source to 1.19`) and gitlink `a2921870ce519bc05db29e1a8aa6d717ba19624c`. Specialized peer/anonymous RF and flood-return tests are not separately evidenced by these general checks.
+
+## 9. Stage 10.2 implementation record — 2026-12-07
+
+Baseline: `4efa380cb269722871535164c6a6d22a2d25b6b5`; MeshCore tag `companion-v1.19.0`, target `a2921870ce519bc05db29e1a8aa6d717ba19624c`. Read-only GitHub source/tree verification; original archive plus Stage 10.1 overlay used as local source. Git blob hashes of all edited source files and the handover match this baseline; the messaging documentation matches after CRLF-to-LF normalization. The target `MyMesh.h` explicitly defines `FIRMWARE_VER_CODE 14` and `FIRMWARE_VERSION "v1.19.0"`.
+
+### Findings and completed changes
+
+- Upstream `BaseChatMesh::onPeerDataRecv()` applies UTF-8/padding validation to private text; its group-text callback checks short frames/type but does not apply the new UTF-8/padding validator. `MessageValidation.h` now validates bounded UTF-8 scalar values (including rejecting overlong, surrogate and out-of-range sequences), permitted controls and zero padding. Private traffic accepts upstream's optional attempt byte 4–254 immediately after the first NUL; group text only accepts zero padding. Full-block text without in-band NUL is retained. `EngineReceive.cpp` and `EngineData.cpp` gate upstream callbacks, including null checks. Existing 160-byte ordinary text and signed metadata limits remain. Existing zeroed tail and peer authorization remain intact.
+- `EngineMessaging.cpp` rejects invalid outgoing text, invalid channel sender-name UTF-8 and attempt 255 (upstream rejects that padding). The application mailbox remains asynchronous; invalid text reaching the owner fails instead of reaching RF. The stricter scalar checks and channel padding policy are deliberate native safety improvements; malformed legacy traffic that previously passed may now be rejected. Valid text is not normalized or truncated.
+- Upstream ACK order fix [#3903](https://github.com/meshcore-dev/MeshCore/pull/3903) confirmed in the exact target: route check and return-path retry precede `markDoNotRetransmit()`. Native `onAckRecv()` already delegates to upstream after entering the existing mutation scope; native token tracking unchanged. No duplicate ACK retry implementation. Target RF direct-route/flood-return exercise still pending.
+- Upstream `BaseChatMesh` CLI workspace is 169 bytes (5 metadata + 3 prefix + 160 text + NUL). `EngineMessaging.cpp` bounds native reply formatting to 161 or 164 including NUL depending on reflection; malformed generated text is replaced with a safe error, preserving reflected prefix. Existing permission checks and remote command restrictions remain. `CompanionData.h`, `CliPacket.h`, `CliRepository.h`, `MessageSyncFrame.h` preserve up to 163 received CLI_DATA bytes, 160 for CLI_COMMAND and outgoing sendCommandData; no changes to ordinary messages, command IDs, frame layouts or ring capacity. The 3-byte addition is boot-local only. `EngineInternal.h` asserts encrypted full reply fits the existing packet payload. A full CLI_DATA reply encodes to 179 bytes in v14 (176 in legacy response format); existing MTU limits remain in force. No new CLI functionality.
+- `docs/meshcore/Messaging.md` documents the current behavior. No dependency, storage schema, user EEZ/application, radio, power, BLE timing or version change. No files to delete or submodule commands required. The next increment remains 10.3 only after user target acceptance/publication of 10.2.
+
+### Actual host verification
+
+C++17 with `-Wall -Wextra -Werror -fsanitize=address,undefined` on actual native validation, CLI formatter, CLI repository, companion frame encoder/device-info and ACK tracker/inbox headers. Only `esp_err` constants stubbed; no ESP-IDF hardware execution. Passed 131 deterministic assertions: 84 text/padding (German/emoji, multiline, exact blocks, 160/163/164 limits, invalid encodings, NUL/padding, signed offsets, attempts); 33 CLI/v14 (prefix reflection, restricted reboot, bounded formatter sentinels, complete 163-byte reply in repository and both response formats, short output capacity, 160-byte command limit, device-info 14); 14 ACK tracker (pre-terminal, unmatched token/wrong peer, retry, acknowledgment, duplicate and confirmation). Also passed 50,000 seeded randomized bounded-input cases under ASan/UBSan. Temporary host harness is not delivered as firmware/test infrastructure. Full native callback compilation, RF, malformed encrypted-frame rejection on target, physical return-path retry and smartphone app handling of full CLI replies remain unverified. Source comparison confirms upstream ACK implementation and protocol version, not physical behavior.
+
+### Install and target acceptance
+
+Extract the Stage 10.2 ZIP in the existing project root based on `4efa380c`; verify gitlink already equals `a2921870ce519bc05db29e1a8aa6d717ba19624c`. Do not replace SDK config or update another submodule. No source deletions. Use normal `idf.py build` and `idf.py flash monitor`; no erase/NVS reset/SD format. Test and report actual pass/fail/not run:
+
+1. Native build, boot, BLE reconnect and contact list; normal battery/USB and display wake/sleep.
+2. Private and channel ASCII, German umlauts, emoji and multiline send/receive in both directions. Signed-message reception if suitable peer available; ordinary text length limits remain 160 bytes including channel prefix.
+3. Known private ACK delivery and retry; test a known direct route with a flood ACK/return-path retry if suitable peer/setup available. Do not equate ordinary ACK success with that specialized test.
+4. From an authorized CLI peer, query `get name`, `get tx`, reflected `AB|get name` (or actual app-generated prefix). Verify reply text and prefix; verify remote `reboot` remains restricted. Check unauthorised remote command does not execute. Exercise a 163-byte CLI_DATA reply only if a suitable peer/test fixture is available. Do not require artificial malformed RF injection to accept ordinary functionality; record special security cases not run rather than claim them passed.
+5. Confirm no new `PowerDiag`, BLE power settings and ordinary messaging unaffected. Report failures/logs; do not publish before acceptance. User publishes after acceptance and assistant updates next handover from verified HEAD.
+
+Stage 10.2 source ZIP is not a release. No commit/push/merge by assistant. No native test results yet; no Stage 10.3 driver change included.

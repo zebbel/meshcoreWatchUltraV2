@@ -46,6 +46,10 @@ git -C third_party/BHI2xy_SensorAPI status --short
 
 Missing checkout is handled at CMake configure if the gitlink is present. If a tracked file such as LICENSE was manually deleted, build rejects the dirty checkout instead of silently restoring it. Inspect/preserve local work before repair. Missing/conflicted gitlink is an error; use correct Git checkout. Initial network or credentials failure: resolve the Git error and rerun configure. Do not use `git submodule update --remote` or destructive cleanup. For older source-overlay migration only see the pinned registration instructions in [legacy BHI260AP](https://github.com/zebbel/meshcoreWatchUltraV2/blob/ac206a8d4c77d1401f24616ac5170b930ec51e45/docs/BHI260AP.md).
 
+## Contact capacity
+
+Change only `max_contacts` in `meshcore/MeshCoreStorage/include/MeshCoreStorageConfig.h` (default 510). Use an even decimal integer from 2 to 510; companion v14 encodes half the capacity in one byte. MeshCorePort CMake reads that declaration and propagates `MAX_CONTACTS` publicly; the header is a configure dependency. Run `idf.py reconfigure` and `idf.py build` after changing capacity. The eight upstream anonymous slots are additional to the configured permanent contact count. Existing SD records require no migration. Do not reduce capacity below the existing stored contact count.
+
 ## Component and application development
 
 - Keep `main/main.cpp` layer-only. Register explicit component sources/dependencies. Use owning component and documented public APIs; no direct access to private runtime state.

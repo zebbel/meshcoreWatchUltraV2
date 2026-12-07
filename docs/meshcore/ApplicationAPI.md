@@ -21,7 +21,7 @@ Namespace `meshcore`. Use these functions from task context after foundation ini
 | `bool get_channel(size_t index, uint32_t revision, ChannelInfo &channel)` | Stable slot, matching channel_revision; sanitized (no secret). |
 | `bool get_channel_recipient(size_t slot, uint32_t revision, ChannelRecipient &out)` | Read opaque channel ID for actual original key. True includes unused slot; false leaves output unchanged. |
 
-Use 400 max contacts and 40 stable slots, not occupied channel count as maximum slot index. Get the revision from StorageStatus; abandon a stale list and refresh at the next normal tick. Channel recipient identity follows unchanged key, not name or slot; rekey/removal can invalidate recipient. Opaque IDs are boot-local.
+Use `storage_config::max_contacts` (currently 510) and 40 stable slots, not occupied channel count as maximum slot index. Get the revision from StorageStatus; abandon a stale list and refresh at the next normal tick. Channel recipient identity follows unchanged key, not name or slot; rekey/removal can invalidate recipient. Opaque IDs are boot-local.
 
 ## Radio and administration commands
 

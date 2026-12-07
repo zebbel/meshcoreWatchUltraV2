@@ -24,6 +24,10 @@ namespace meshcore::engine::internal {
         inline constexpr size_t advert_prefix=PUB_KEY_SIZE+4+SIGNATURE_SIZE;
         static_assert(MAX_PACKET_PAYLOAD==184 && advert_prefix+MAX_ADVERT_DATA_SIZE+2<=200);
         static_assert(MAX_TEXT_LEN==message_text_max);
+        static_assert(cli_command_text_max==MAX_TEXT_LEN);
+        // Unicast encrypted payload: two address hashes, MAC, block-padded
+        // five-byte CLI metadata plus full reflected reply. No wire expansion.
+        static_assert(2+CIPHER_MAC_SIZE+((5+cli_text_max+CIPHER_BLOCK_SIZE-1)/CIPHER_BLOCK_SIZE)*CIPHER_BLOCK_SIZE<=MAX_PACKET_PAYLOAD);
         static_assert(MessageTracker::tx_capacity==PacketPool::capacity);
         inline bool supported_type(uint8_t type){
             switch(type){

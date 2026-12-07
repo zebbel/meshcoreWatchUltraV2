@@ -27,14 +27,27 @@ namespace meshcore::engine {
     void NativeEngine::Chat::onCLICommandRecv(const ContactInfo &c,mesh::Packet *p,uint32_t stamp,const char *text,char *reply){
         if(reply)*reply=0;
         if(!reply||!c.isRemoteCLIAllowed()){owner_.record_cli(c,p,stamp,TXT_TYPE_CLI_COMMAND,text);return;}
-        // Upstream reply workspace is 166 bytes minus five metadata bytes.
+        // v1.19.0 reserves 169 bytes: five metadata bytes, up to three
+        // reflected prefix bytes, 160 text bytes and a NUL. Keep the
+        // callback bounded to the actual workspace, including the NUL.
         // This callback runs with the dataset lock held: no I/O, no owner
         // dispatch recursion. Only the name may be modified remotely.
         owner_.touch_connection(c.id.pub_key,esp_timer_get_time());
-        if(!cli::safe_input(text,std::strlen(text))){std::snprintf(reply,161,"Error, invalid command");return;}
+        if(!cli::safe_input(text,std::strlen(text))){std::snprintf(reply,cli_text_max+1,"Error, invalid command");return;}
         cli::Context ctx{owner_.store_.settings()};ctx.remote=true;ctx.timezone=owner_.cli_timezone_;ctx.user=&owner_;
         ctx.apply=[](void *user,const NodeSettings &settings){auto &e=*static_cast<NativeEngine*>(user);return e.store_.set_settings(settings,esp_timer_get_time());};
-        cli::run(ctx,text,reply,161);
+        // Native CLI reflects the same optional three-byte prefix as upstream.
+        const char *command=text;while(*command==' ')++command;
+        const bool reflected=std::strlen(command)>4 && command[2]=='|';
+        const size_t cap=(reflected?cli_text_max:cli_command_text_max)+1;
+        const size_t n=cli::run(ctx,text,reply,cap);
+        // Do not emit malformed UTF-8 if a legacy stored name or a bounded
+        // formatter produces invalid/truncated text. Preserve a safe reply.
+        if(n && !valid_outgoing_text(reply,n,cap-1)){
+            const size_t offset=reflected?cli_reflected_prefix_max:0;
+            if(reflected)std::memcpy(reply,command,offset);
+            std::snprintf(reply+offset,cap-offset,"Error, invalid reply text");
+        }
     }
     void NativeEngine::Chat::onSignedMessageRecv(const ContactInfo &c,mesh::Packet *p,uint32_t stamp,const uint8_t *prefix,const char *text){owner_.record_receive(c,p,stamp,text,prefix);}
     void NativeEngine::Chat::onChannelMessageRecv(const mesh::GroupChannel &c,mesh::Packet *p,uint32_t stamp,const char *text){owner_.record_channel(c,p,stamp,text);}
@@ -116,7 +129,7 @@ namespace meshcore::engine {
     }
     esp_err_t NativeEngine::send_private_impl(const uint8_t *key,size_t key_len,uint32_t timestamp,uint8_t attempt,const char *text,size_t len,uint32_t session,bool local,MessageSendResult &out){
         out={};if(!status_.messaging_ready || !radio_.status().available)return ESP_ERR_INVALID_STATE;
-        if(!key || (key_len!=6 && key_len!=32) || (!local && !timestamp) || !valid_outgoing_text(text,len,attempt>3?message_text_max-2:message_text_max) || !safe_tuning())return ESP_ERR_INVALID_ARG;
+        if(!key || (key_len!=6 && key_len!=32) || (!local && !timestamp) || attempt==0xff || !valid_outgoing_text(text,len,attempt>3?message_text_max-2:message_text_max) || !safe_tuning())return ESP_ERR_INVALID_ARG;
         const int64_t now=esp_timer_get_time();expire_messages(now);
         if(!tracker_.can_queue(true) || !pool_.getFreeCount())return ESP_ERR_NO_MEM;
         // BLE uses a six-byte prefix; local sends match the full key.
@@ -188,7 +201,7 @@ namespace meshcore::engine {
         if(out)*out={};
         if(!status_.messaging_ready || !radio_.status().available)return ESP_ERR_INVALID_STATE;
         const auto &s=store_.settings();const size_t prefix=std::strlen(s.node_name)+2;
-        if(index>=storage_config::max_channels || (!local && !timestamp) || prefix>=message_text_max || !valid_outgoing_text(text,len,message_text_max-prefix) || !safe_tuning())return ESP_ERR_INVALID_ARG;
+        if(index>=storage_config::max_channels || (!local && !timestamp) || prefix>=message_text_max || (prefix>2 && !valid_outgoing_text(s.node_name,prefix-2,31)) || !valid_outgoing_text(text,len,message_text_max-prefix) || !safe_tuning())return ESP_ERR_INVALID_ARG;
         if(!tracker_.can_queue(false) || !pool_.getFreeCount())return ESP_ERR_NO_MEM;
         ChannelDetails ch{};if(!chat_->getChannel(int(index),ch) || !ch.name[0]){meshcore_port::crypto::wipe(&ch,sizeof(ch));return ESP_ERR_NOT_FOUND;}
         if(local){

@@ -17,7 +17,7 @@ C --> A
 
 | Capacity | Count |
 | --- | ---: |
-| Contacts | 400 |
+| Contacts | 510 |
 | Channels | 40 |
 | Native packet pool | 32 |
 | Advertisement paths / signed advertisement caches | 128 each |
