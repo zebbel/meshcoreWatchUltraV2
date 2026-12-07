@@ -49,7 +49,7 @@ namespace meshcore {
     };
     class CompanionProtocol {
     public:
-        esp_err_t start(const IdentityInfo &identity, BleTransportAdapter::Wake wake,uint32_t pin=0);
+        esp_err_t start(const IdentityInfo &identity, BleTransportAdapter::Wake wake,uint32_t pin=0,const char *configured_name="");
         esp_err_t stop();
         bool service(CompanionHost &host, int64_t now);
         void check_advanced_session(CompanionHost &host);

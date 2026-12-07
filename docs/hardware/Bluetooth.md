@@ -45,7 +45,7 @@ S --> M
 
 | Field(s) | Meaning |
 | --- | --- |
-| `Config.device_name` | const char* copied shared device name. |
+| `Config.device_name` | const char* copied shared device name; existing hardware limit 29 bytes for legacy 31-byte scan response. |
 | `Config.pairing_pin` | uint32_t 0=random six-digit PIN, otherwise 100000..999999. |
 | `Status.state, mtu` | Lifecycle and negotiated MTU (default 23). |
 | `Status.active_pairing_pin` | Sensitive current passkey; do not log. |
@@ -58,6 +58,10 @@ S --> M
 Register services before startup while off. RX uses GATT write with response, TX notifications; companion readiness requires encrypted/authenticated/bonded/subscribed session. Link/transport generation invalidation clears old queues; no replay into new session. Queue acceptance differs from stack submission and phone receipt. Bounded host retry (8 attempts / 30 ms fallback); check errors and counters. Last release tears down host/stack; preserve bond ownership and do not delete arbitrary SDK records. Active PIN is sensitive. Application should not start a second NimBLE instance or directly inject MeshCore wire frames.
 
 The production power policy retains the Stage 9.3.1 accepted connection interval request. For an encrypted/authenticated/bonded connection with an active subscribed service and a valid current descriptor, request 60–90 ms only if the current interval is shorter than 60 ms, peripheral latency is zero and the existing supervision timeout remains valid at the new maximum. Preserve latency and timeout. Reserve one attempt per connection before calling NimBLE outside the data mutex. No retry loop, forced disconnect on immediate refusal or override of later phone-requested timing; NimBLE may disconnect on a procedure timeout. Reconnect starts a fresh attempt. The phone negotiated 90 ms in native tests. Advertising remains 100–150 ms for the first 30 s, then 250–350 ms indefinitely. Stage 9.6 removes the timing diagnostic snapshot and A/B selector, not this negotiation policy or existing transport status, counters, bonds or security. See [historical measurements](PowerDiagnostics.md).
+
+## Saved companion advertising name (Stage 10.5)
+
+MeshCore supplies the saved override from its boot-latched device preferences to the existing configure/register path. Empty override retains the original identity-derived `MeshCore Watch-<suffix>` name. Authenticated local CLI name changes persist but do not modify active GAP, trigger a disconnect or reboot automatically. The configured effective name is shown by `get ble.name` even before the next reboot. New names are valid UTF-8 within 29 bytes; no truncation. The hardware BLE component, own-address configuration, consumer/UUIDs, bond ownership, security, PIN and timing remain unchanged. Actual smartphone discovery/cache behavior and existing-bond reconnect require watch acceptance. See [companion](../meshcore/Companion.md) and [storage](../meshcore/Storage.md).
 
 ## Usage
 

@@ -34,7 +34,7 @@ namespace meshcore::engine {
         // dispatch recursion. Only the name may be modified remotely.
         owner_.touch_connection(c.id.pub_key,esp_timer_get_time());
         if(!cli::safe_input(text,std::strlen(text))){std::snprintf(reply,cli_text_max+1,"Error, invalid command");return;}
-        cli::Context ctx{owner_.store_.settings()};ctx.remote=true;ctx.timezone=owner_.cli_timezone_;ctx.user=&owner_;
+        cli::Context ctx{owner_.store_.settings()};ctx.remote=true;ctx.timezone_quarters=owner_.cli_timezone_quarters_;ctx.user=&owner_;
         ctx.apply=[](void *user,const NodeSettings &settings){auto &e=*static_cast<NativeEngine*>(user);return e.store_.set_settings(settings,esp_timer_get_time());};
         // Native CLI reflects the same optional three-byte prefix as upstream.
         const char *command=text;while(*command==' ')++command;

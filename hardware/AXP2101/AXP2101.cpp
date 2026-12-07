@@ -3,6 +3,7 @@
 #include "AXP2101KeyPolicy.h"
 #include "AXP2101SleepPolicy.h"
 #include "AXP2101RefreshPolicy.h"
+#include "StartupRecovery.h"
 #include "Board.h"
 #include "NVS.h"
 #include "EventBus.h"
@@ -13,6 +14,7 @@
 #include "driver/usb_serial_jtag.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
+#include "freertos/task.h"
 #include <cstdlib>
 #include <limits>
 
@@ -335,44 +337,50 @@ namespace hardware::axp2101 {
         }
     }
 
+    namespace {
+        // A persistent startup fault must not release Startup or enter an
+        // automatic reset loop. Main is not a watchdog subscriber; idle tasks
+        // remain runnable. Keep System's initial fail-closed USB/PMU guard.
+        [[noreturn]] void stop_startup(const char *step, esp_err_t error){
+            ESP_LOGE("AXP2101", "Startup stopped at %s: %s; disconnect USB and power-cycle with POWER key", step, esp_err_to_name(error));
+            for(;;) vTaskSuspend(nullptr);
+        }
+        void require_startup(const char *step, esp_err_t error){
+            if(error != ESP_OK) stop_startup(step, error);
+        }
+    }
+
     void init(bool usb_host_connected){
-        if(device != nullptr) std::abort();
+        if(device != nullptr) stop_startup("duplicate initialization", ESP_ERR_INVALID_STATE);
         vbus_policy.observe_host(usb_host_connected);
         mutex = xSemaphoreCreateMutexStatic(&mutex_storage);
-        if(mutex == nullptr) std::abort();
+        if(mutex == nullptr) stop_startup("PMU mutex", ESP_ERR_NO_MEM);
         i2c_device_config_t config{};
         config.dev_addr_length = I2C_ADDR_BIT_LEN_7;
         config.device_address = address;
         config.scl_speed_hz = 100000;
-        ESP_ERROR_CHECK(i2c_master_bus_add_device(board::i2c_bus(), &config, &device));
-        uint8_t id = 0;
-        ESP_ERROR_CHECK(read(0x03, &id, 1));
-        ESP_ERROR_CHECK(id == 0x4A ? ESP_OK : ESP_ERR_INVALID_RESPONSE);
-        // Disable only the seven peripheral rails before configuring their voltages.
-        ESP_ERROR_CHECK(update(rail_enable, 0xBF, 0));
-        constexpr uint8_t regs[] = {0x92,0x93,0x94,0x95,0x96,0x97,0x99};
-        for(uint8_t reg : regs) ESP_ERROR_CHECK(update(reg, 0x1F, reg == 0x95 ? 13 : 28));
-        // Preserve charger settings, CPU supply and power-on timing. Configure
-        // and read back 2-second IRQ / independent 10-second hardware cutoff.
-        const auto key_error = detail::configure_key_policy(update);
-        if(key_error == ESP_OK) ESP_LOGI("AXP2101", "POWER key: 2s IRQ, 10s hardware cutoff configured and read back");
-        else ESP_LOGE("AXP2101", "POWER key policy not verified: %s", esp_err_to_name(key_error));
-        ESP_ERROR_CHECK(update(0x18, 0x08, 0x08));
-        ESP_ERROR_CHECK(update(0x68, 0x01, 0x01));
-        ESP_ERROR_CHECK(update(0x30, 0x05, 0x05));
-        const auto model_error = ensure_model();
-        if(model_error != ESP_OK) ESP_LOGW("AXP2101", "Fuel-gauge model setup failed: %s", esp_err_to_name(model_error));
-
-        // This driver is the sole owner of PMU IRQ enables; mask unrelated sources.
-        ESP_ERROR_CHECK(write(0x40, 0));
-        ESP_ERROR_CHECK(write(0x41, 0));
-        ESP_ERROR_CHECK(write(0x42, 0));
-        ESP_ERROR_CHECK(write(detail::irq_status_register, detail::owned_irq_mask));
-        ESP_ERROR_CHECK(write(detail::irq_enable_register, detail::owned_irq_mask));
-        uint8_t irq_mask = 0;
-        ESP_ERROR_CHECK(read(detail::irq_enable_register, &irq_mask, 1));
-        ESP_ERROR_CHECK(irq_mask == detail::owned_irq_mask ? ESP_OK : ESP_ERR_INVALID_RESPONSE);
-        ESP_LOGI("AXP2101", "VBUS/POWER IRQ enable 0x41=0x%02x verified", unsigned(irq_mask));
+        require_startup("I2C device registration", i2c_master_bus_add_device(board::i2c_bus(), &config, &device));
+        bool model_attempted = false;
+        const auto result = detail::recover_startup([&](){
+            return detail::configure_startup(read, write, update, [&](){
+                if(model_attempted) return;
+                model_attempted = true;
+                const auto error = ensure_model();
+                if(error != ESP_OK) ESP_LOGW("AXP2101", "Fuel-gauge model setup failed: %s", esp_err_to_name(error));
+            });
+        }, [](unsigned attempt){
+            // Exclusive startup bus: XL9555 and all remaining devices are not
+            // initialized yet. Never reset this shared bus during runtime.
+            const auto error = i2c_master_bus_reset(board::i2c_bus());
+            if(error != ESP_OK) ESP_LOGW("AXP2101", "Startup I2C bus reset failed: %s", esp_err_to_name(error));
+            vTaskDelay(pdMS_TO_TICKS(50 * attempt));
+        }, [](unsigned attempt, const detail::StartupResult &failure){
+            ESP_LOGW("AXP2101", "Startup attempt %u/%u: %s reg=0x%02x: %s", attempt,
+                     detail::startup_attempts, failure.step, unsigned(failure.reg), esp_err_to_name(failure.error));
+        });
+        require_startup(result.step, result.error);
+        ESP_LOGI("AXP2101", "POWER key: 2s IRQ, 10s hardware cutoff configured and read back");
+        ESP_LOGI("AXP2101", "VBUS/POWER IRQ enable 0x41=0x%02x verified", unsigned(detail::owned_irq_mask));
         boot_probe_until = scheduler::now_us() + 15000000;
         sample(); // Establish initial state without a synthetic connection event.
 
@@ -381,21 +389,21 @@ namespace hardware::axp2101 {
         irq.mode = GPIO_MODE_INPUT;
         irq.pull_up_en = GPIO_PULLUP_ENABLE;
         irq.intr_type = GPIO_INTR_DISABLE;
-        ESP_ERROR_CHECK(gpio_config(&irq));
+        require_startup("IRQ GPIO configuration", gpio_config(&irq));
         // Keep the IRQ input active during light sleep (no separate sleep pad config).
-        ESP_ERROR_CHECK(gpio_sleep_sel_dis(board::pins::pmu_irq));
-        ESP_ERROR_CHECK(gpio_wakeup_enable(board::pins::pmu_irq, GPIO_INTR_LOW_LEVEL));
-        ESP_ERROR_CHECK(esp_sleep_enable_gpio_wakeup());
+        require_startup("IRQ sleep pin", gpio_sleep_sel_dis(board::pins::pmu_irq));
+        require_startup("IRQ GPIO wake", gpio_wakeup_enable(board::pins::pmu_irq, GPIO_INTR_LOW_LEVEL));
+        require_startup("GPIO wake source", esp_sleep_enable_gpio_wakeup());
         // Board owns the shared non-IRAM GPIO ISR service.
-        ESP_ERROR_CHECK(gpio_set_intr_type(board::pins::pmu_irq, GPIO_INTR_LOW_LEVEL));
-        ESP_ERROR_CHECK(gpio_isr_handler_add(board::pins::pmu_irq, irq_handler, nullptr));
+        require_startup("IRQ trigger", gpio_set_intr_type(board::pins::pmu_irq, GPIO_INTR_LOW_LEVEL));
+        require_startup("IRQ handler", gpio_isr_handler_add(board::pins::pmu_irq, irq_handler, nullptr));
         // Arm even when the line starts high. Otherwise the first VBUS edge
         // would be missed until an unrelated Main deadline samples it.
-        ESP_ERROR_CHECK(gpio_intr_enable(board::pins::pmu_irq));
+        require_startup("IRQ arm", gpio_intr_enable(board::pins::pmu_irq));
         irq_armed = true;
         // Check a pending low level on the first runtime pass, even if IRQ arrived at boot.
         scheduler::wake();
-        ESP_LOGI("AXP2101", "Initialized, chip ID 0x%02X", id);
+        ESP_LOGI("AXP2101", "Initialized, chip ID 0x4A");
     }
 
     void request_usb_refresh(bool host_connected){

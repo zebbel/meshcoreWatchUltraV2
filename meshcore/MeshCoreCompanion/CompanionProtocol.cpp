@@ -1,9 +1,9 @@
 #include "CompanionWire.h"
 namespace meshcore {
     using namespace companion::wire;
-    esp_err_t CompanionProtocol::start(const IdentityInfo &identity,BleTransportAdapter::Wake wake,uint32_t pin){
+    esp_err_t CompanionProtocol::start(const IdentityInfo &identity,BleTransportAdapter::Wake wake,uint32_t pin,const char *configured_name){
         if(!identity.valid)return ESP_ERR_INVALID_STATE;
-        const auto err=transport_.start(identity.public_key,wake,pin);
+        const auto err=transport_.start(identity.public_key,wake,pin,configured_name);
         refresh();status_.last_error=err;return err;
     }
     esp_err_t CompanionProtocol::stop(){

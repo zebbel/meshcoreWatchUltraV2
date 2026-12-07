@@ -124,7 +124,9 @@ namespace meshcore {
             auto identity_error=recover_pending_reset();
             if(identity_error==ESP_OK)identity_error=storage::load_or_create_identity(runtime->identity,runtime->rng,info);
             if(identity_error==ESP_OK)identity_error=storage::load_device_preferences(runtime->prefs);
-            runtime->boot_pin=runtime->prefs.pin;runtime->engine.set_cli_timezone(runtime->prefs.timezone);
+            runtime->boot_pin=runtime->prefs.pin;
+            std::memcpy(runtime->boot_ble_name,runtime->prefs.ble_name,sizeof(runtime->boot_ble_name));
+            runtime->engine.set_cli_timezone_quarters(runtime->prefs.timezone_quarters);
             take_state();
             identity_snapshot=info;
             give_state();

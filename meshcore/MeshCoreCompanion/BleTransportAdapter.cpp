@@ -1,5 +1,5 @@
 #include "BleTransportAdapter.h"
-#include <cstdio>
+#include "DevicePreferences.h"
 namespace meshcore {
     namespace ble=hardware::bluetooth;
     namespace {
@@ -9,12 +9,12 @@ namespace meshcore {
             {0x9e,0xca,0xdc,0x24,0x0e,0xe5,0xa9,0xe0,0x93,0xf3,0xa3,0xb5,0x02,0x00,0x40,0x6e},
             {0x9e,0xca,0xdc,0x24,0x0e,0xe5,0xa9,0xe0,0x93,0xf3,0xa3,0xb5,0x03,0x00,0x40,0x6e}};
     }
-    esp_err_t BleTransportAdapter::start(const uint8_t key[32],Wake wake,uint32_t pin){
+    esp_err_t BleTransportAdapter::start(const uint8_t key[32],Wake wake,uint32_t pin,const char *configured_name){
         if(!key)return ESP_ERR_INVALID_ARG;
         if(registered_&&ble::get_transport_status(consumer).active)return ESP_ERR_INVALID_STATE;
         if(!registered_){
-            char name[30]{};
-            std::snprintf(name,sizeof(name),"MeshCore Watch-%02X%02X%02X",unsigned(key[29]),unsigned(key[30]),unsigned(key[31]));
+            char name[storage::ble_name_capacity]{};
+            if(!storage::resolve_ble_name(name,configured_name,key))return ESP_ERR_INVALID_ARG;
             auto err=ble::configure({name,pin});
             if(err==ESP_OK)err=ble::register_transport({consumer,uuids,wake});
             if(err!=ESP_OK)return err;

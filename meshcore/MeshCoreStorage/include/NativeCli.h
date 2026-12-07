@@ -14,7 +14,7 @@ namespace meshcore::cli {
 // the existing dataset lock and can mutate only the name in RAM.
 struct Context {
     NodeSettings settings;
-    int timezone=0;
+    int timezone_quarters=0;
     bool remote=false;
     void *user=nullptr;
     esp_err_t (*apply)(void *,const NodeSettings &)=nullptr;
@@ -25,6 +25,8 @@ struct Context {
     esp_err_t (*gps_status)(GpsCliStatus &)=nullptr;
     esp_err_t (*request_gps_position)()=nullptr;
     esp_err_t (*request_gps_sync)()=nullptr;
+    const char *ble_name=nullptr; // saved effective name, local CLI only
+    esp_err_t (*set_ble_name)(void *,const char *)=nullptr;
 };
 inline bool number(const char *s,double &v){
     if(!s||!*s)return false;
@@ -32,6 +34,28 @@ inline bool number(const char *s,double &v){
     return end!=s&&*end==0&&!errno&&std::isfinite(v);
 }
 inline bool integer(const char *s,int min,int max,int &v){double d;if(!number(s,d)||d<min||d>max||std::floor(d)!=d)return false;v=int(d);return true;}
+// Strict decimal hours; accept exact quarter hours only, never round input.
+inline bool parse_timezone_quarters(const char *p,int &out){
+    if(!p||!*p)return false;
+    const bool negative=*p=='-';if(*p=='+'||*p=='-')++p;
+    int whole=0,frac=0,digits=0;bool have_whole=false;
+    while(*p>='0'&&*p<='9'){
+        have_whole=true;whole=whole*10+(*p++-'0');if(whole>14)return false;
+    }
+    if(*p=='.'){
+        ++p;
+        while(*p>='0'&&*p<='9'){
+            const int d=*p++-'0';
+            if(digits<2){frac=frac*10+d;++digits;}else if(d!=0)return false;
+        }
+        if(!digits)return false;
+        if(digits==1)frac*=10;
+    }
+    if((!have_whole&&!digits)||*p||frac%25)return false;
+    int value=whole*4+frac/25;if(negative)value=-value;
+    if(!storage::valid_timezone_quarters(value))return false;
+    out=value;return true;
+}
 inline bool radio_args(const char *s,RadioConfig &r){
     double v[4]{};for(size_t i=0;i<4;++i){char *end=nullptr;errno=0;v[i]=std::strtod(s,&end);
         if(end==s||errno||!std::isfinite(v[i])||*end!=(i==3?'\0':','))return false;
@@ -102,7 +126,7 @@ inline size_t run(Context ctx,const char *input,char *out,size_t cap){
     else if(is("get path.hash.mode"))std::snprintf(out,cap,"> %u",unsigned(s.path_hash_mode));
     else if(is("get multi.acks"))std::snprintf(out,cap,"> %u",unsigned(s.multi_acks));
     else if(is("get cad"))std::snprintf(out,cap,"> %s",s.cad_enabled?"on":"off");
-    else if(is("get tz.offset"))std::snprintf(out,cap,"> %d",ctx.timezone);
+    else if(is("get tz.offset"))std::snprintf(out,cap,ctx.timezone_quarters%2?"> %.2f":"> %.1f",ctx.timezone_quarters/4.0);
     else if((p=arg("set name "))){const size_t len=std::strlen(p);if(!len||len>=sizeof(s.node_name))say("Error, invalid name");else {std::memset(s.node_name,0,sizeof(s.node_name));std::memcpy(s.node_name,p,len);apply();}}
     else if(ctx.remote){say("Error: restricted");}
     // Keep every GPS command behind the existing RF remote restriction. A
@@ -156,7 +180,17 @@ inline size_t run(Context ctx,const char *input,char *out,size_t cap){
     else if((p=arg("set multi.acks "))){if(integer(p,0,255,i)){s.multi_acks=uint8_t(i);apply();}else say("Error, invalid value");}
     else if((p=arg("set cad "))){if(!std::strcmp(p,"on")||!std::strcmp(p,"off")){s.cad_enabled=*p=='o'&&p[1]=='n';apply();}else say("Error, invalid value");}
     else if((p=arg("set pin "))){say(integer(p,0,999999,i)&&storage::valid_pin(uint32_t(i))&&ctx.pin&&ctx.pin(ctx.user,uint32_t(i))==ESP_OK?"OK - reboot to apply":"Error, invalid PIN or storage unavailable");}
-    else if((p=arg("set tz.offset "))){say(integer(p,-12,14,i)&&ctx.tz&&ctx.tz(ctx.user,i)==ESP_OK?"OK":"Error, invalid timezone or storage unavailable");}
+    else if((p=arg("set tz.offset "))){say(parse_timezone_quarters(p,i)&&ctx.tz&&ctx.tz(ctx.user,i)==ESP_OK?"OK":"Error, invalid timezone or storage unavailable");}
+    else if(is("get ble.name")){
+        if(ctx.ble_name&&ctx.ble_name[0])std::snprintf(out,cap,"> %s",ctx.ble_name);
+        else say("Error, unavailable or busy");
+    }
+    else if(is("set ble.name")||(p=arg("set ble.name "))){
+        const char *name=is("set ble.name")?"":p;
+        if(!storage::valid_ble_name(name))say("Error, invalid BLE name (max 29 bytes)");
+        else if(!ctx.set_ble_name||ctx.set_ble_name(ctx.user,name)!=ESP_OK)say("Error, unavailable or busy");
+        else say("OK - reboot to apply");
+    }
     else if(is("reboot")){say(ctx.reboot&&ctx.reboot(ctx.user)==ESP_OK?"OK":"Error, unavailable or busy");}
     else if(is("poweroff")||is("shutdown")){say(ctx.power_off&&ctx.power_off(ctx.user)==ESP_OK?"OK":"Error, unavailable or busy");}
     else if(arg("get int.thresh")||arg("set int.thresh ")||arg("get radio.rxgain")||arg("set radio.rxgain ")||arg("get agc.reset.interval")||arg("set agc.reset.interval ")||arg("get txdelay")||arg("set txdelay ")||arg("get direct.txdelay")||arg("set direct.txdelay "))say("Error: unsupported");

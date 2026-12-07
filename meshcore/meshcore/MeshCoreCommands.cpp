@@ -2,7 +2,7 @@
 namespace meshcore::owner {
         esp_err_t activate_companion(CompanionOperation op){
             runtime->engine.discard_discovery();
-            companion_result=op==CompanionOperation::start?runtime->companion.start(identity_snapshot,wake_owner,runtime->boot_pin):runtime->companion.stop();
+            companion_result=op==CompanionOperation::start?runtime->companion.start(identity_snapshot,wake_owner,runtime->boot_pin,runtime->boot_ble_name):runtime->companion.stop();
             last_companion_operation=op;++companion_revision;return companion_result;
         }
         esp_err_t load_dataset(){

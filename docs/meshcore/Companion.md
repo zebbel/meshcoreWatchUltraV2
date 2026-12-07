@@ -34,3 +34,9 @@ Phone remains administration interface. Fixed PIN 0 automatic, otherwise six-dig
 ### Local BLE CLI framing (Stage 10.4a)
 
 Local command 66 accepts raw text or text with exactly one optional trailing NUL; embedded NUL/control characters and invalid lengths are rejected. Remote CLI rules are unchanged. Response 29 remains text without a wire terminator. Official Android CLI replies were confirmed working after the compatibility update. Temporary frame metadata diagnostics have been removed; normal logging remains unchanged.
+
+### Fractional timezone and BLE name (Stage 10.5)
+
+Authenticated local CLI `get tz.offset` / `set tz.offset <decimal-hours>` support −12 through +14 in exact quarter-hour steps: `5.5`, `5.75`, `-3.5`. Odd quarters print two decimal places, others one. Invalid or non-quarter input fails without rounding. Existing authorized remote read remains; remote setter is restricted. This is the MeshCore preference, not RTC/system UTC or the separate user-owned watch display timezone/DST policy.
+
+`get ble.name` reports the saved effective advertising name. `set ble.name MyWatch` persists a custom name; bare `set ble.name` restores the generated `MeshCore Watch-<identity suffix>` name. Accept valid UTF-8 up to 29 bytes, reject controls/reserved punctuation/all-space/overlength values. Save only when storage-safe and no pending radio IRQ; success means committed, not applied to active GAP. The saved name is latched at reboot, without changing node name, identity, pairing PIN/bonds, UUIDs, connection policy or power behavior. No remote BLE-name commands. See [storage](Storage.md) for v1/v2 migration and downgrade limitation. Client advertising-name display and existing-bond reconnect require native acceptance testing.

@@ -74,7 +74,7 @@ namespace meshcore::engine {
         bool pop_received_notice_locked(uint64_t &id){return inbox_.pop_received_notice(id);}
         void received_event_dropped_locked(){inbox_.received_event_dropped();}
         void changed_event_dropped_locked(){inbox_.changed_event_dropped();}
-        void set_cli_timezone(int8_t value){cli_timezone_=value;} // owner only
+        void set_cli_timezone_quarters(int8_t value){cli_timezone_quarters_=value;} // owner only
         bool storage_safe() const {return !busy() && tracker_.deadline()<0 && !advanced_.active();}
         EngineStatus status() const;
         bool initialized() const { return status_.initialized; }
@@ -228,7 +228,7 @@ namespace meshcore::engine {
         bool channel_id_key_ready_=false;
         uint32_t received_utc_=0;
         float received_rssi_=0,received_snr_=0;
-        int8_t cli_timezone_=0;
+        int8_t cli_timezone_quarters_=0;
         ReadTelemetry read_telemetry_=nullptr;
         static constexpr size_t discovery_capacity=32;
         DiscoveryEvent discoveries_[discovery_capacity]{};

@@ -54,14 +54,27 @@ namespace meshcore::owner {
             meshcore_port::crypto::wipe(&next,sizeof(next));return err;
         }
         esp_err_t owner_set_tz(int tz){
-            if(!storage::valid_timezone(tz))return ESP_ERR_INVALID_ARG;
+            if(!storage::valid_timezone_quarters(tz))return ESP_ERR_INVALID_ARG;
             if(!runtime->engine.storage_safe()||runtime->radio.irq_pending())return ESP_ERR_INVALID_STATE;
-            auto next=runtime->prefs;next.timezone=int8_t(tz);const auto err=storage::save_device_preferences(next);
-            if(err==ESP_OK){runtime->prefs=next;runtime->engine.set_cli_timezone(next.timezone);}
+            auto next=runtime->prefs;next.timezone_quarters=int8_t(tz);const auto err=storage::save_device_preferences(next);
+            if(err==ESP_OK){runtime->prefs=next;runtime->engine.set_cli_timezone_quarters(next.timezone_quarters);}
+            meshcore_port::crypto::wipe(&next,sizeof(next));return err;
+        }
+        esp_err_t owner_set_ble_name(const char *name){
+            if(!storage::valid_ble_name(name))return ESP_ERR_INVALID_ARG;
+            if(!runtime->engine.storage_safe()||runtime->radio.irq_pending())return ESP_ERR_INVALID_STATE;
+            auto next=runtime->prefs;
+            if(!storage::assign_ble_name(next.ble_name,name)){meshcore_port::crypto::wipe(&next,sizeof(next));return ESP_ERR_INVALID_ARG;}
+            const auto err=storage::save_device_preferences(next);
+            if(err==ESP_OK)runtime->prefs=next;
+            // Deliberately do not change the boot-latched name or active transport.
             meshcore_port::crypto::wipe(&next,sizeof(next));return err;
         }
         size_t owner_cli(const char *command,char *reply,size_t cap){
-            cli::Context ctx{runtime->store.settings()};ctx.timezone=runtime->prefs.timezone;
+            cli::Context ctx{runtime->store.settings()};ctx.timezone_quarters=runtime->prefs.timezone_quarters;
+            char ble_name[storage::ble_name_capacity]{};
+            if(storage::resolve_ble_name(ble_name,runtime->prefs.ble_name,identity_snapshot.public_key))ctx.ble_name=ble_name;
+            ctx.set_ble_name=[](void *,const char *name){return owner_set_ble_name(name);};
             ctx.apply=[](void *,const NodeSettings &s){return owner_settings(s);};
             ctx.pin=[](void *,uint32_t pin){return owner_set_pin(pin);};
             ctx.tz=[](void *,int tz){return owner_set_tz(tz);};

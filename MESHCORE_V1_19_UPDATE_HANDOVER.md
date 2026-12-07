@@ -1,7 +1,7 @@
 # MeshCoreWatch Ultra V2 — Stage 10: MeshCore v1.19.0 update
 
 **Handover date:** 2026-12-06  
-**Status (2026-12-07):** Stage 10.1 accepted (11/11), Stage 10.2 accepted (16/16 user-reported) and centralized 510-contact capacity published. Stage 10.3 accepted (13/13), CMake source registration corrected and user-published at `38c12def888aabb45c00b5ea5859868cccbd5c53`. Stage 10.4 native build and six ordinary regression checks passed; nine GPS-specific checks not run. Official Android local CLI confirmed working after Stage 10.4a; temporary metadata diagnostics removed in cleanup; cleanup native rebuild/retest pending.  
+**Status (2026-12-07):** Stage 10.1 accepted (11/11), Stage 10.2 accepted (16/16 user-reported) and centralized 510-contact capacity published. Stage 10.3 accepted (13/13), CMake source registration corrected and user-published at `38c12def888aabb45c00b5ea5859868cccbd5c53`. Stage 10.4 native build and six ordinary regression checks passed; nine GPS-specific checks not run. Official Android local CLI confirmed working after Stage 10.4a; cleanup target acceptance 7/7, including GPS status/fix reply and no CliDiag. Stages 10.4/10.4a user-published at `05d6191cb4f887eb42a19cd74908b5ea3b370fe3`. Eight original GPS checks remain untested; physical fixes are not proven by a CLI reply. Stage 10.5 native build and saved BLE name after hardware power cycle confirmed; CLI software reboot produced PMU I2C startup boot loop. Stage 10.5a bounded PMU startup recovery implemented; host checks passed, native retest pending.  
 **Repository:** [zebbel/meshcoreWatchUltraV2](https://github.com/zebbel/meshcoreWatchUltraV2), branch `main`  
 **Release/publication:** Not authorized.
 
@@ -15,8 +15,9 @@ Update the native MeshCore dependency and integrate applicable reliability/secur
 | Stage 10.2 starting GitHub baseline | `4efa380cb269722871535164c6a6d22a2d25b6b5` (verified HEAD after user publication of 10.1) |
 | Stage 10.3 starting GitHub baseline | `c1b4bbc4e9ededacfc38d04cb7f86c514e067a98` (verified HEAD after 10.2 and contact-capacity publication) |
 | Stage 10.4 starting GitHub baseline | `38c12def888aabb45c00b5ea5859868cccbd5c53` (verified HEAD after 10.3 publication) |
+| Stage 10.5 starting GitHub baseline | `05d6191cb4f887eb42a19cd74908b5ea3b370fe3` (verified HEAD after 10.4 and 10.4a publication) |
 | Previous MeshCore pin | `75b04ef06def54b348400cb1b138afb6749ffd4f` |
-| Current MeshCore gitlink | `a2921870ce519bc05db29e1a8aa6d717ba19624c` (verified at Stage 10.4 baseline) |
+| Current MeshCore gitlink | `a2921870ce519bc05db29e1a8aa6d717ba19624c` (verified at Stage 10.5 baseline) |
 | Target MeshCore release | `companion-v1.19.0`, reported released 2026-12-03 |
 | Target commit | `a2921870ce519bc05db29e1a8aa6d717ba19624c` |
 | Upstream commits since pin | 293 (previous assessment) |
@@ -45,7 +46,7 @@ Preserve 100 Hz tick rate, two idle ticks (20 ms), 80–240 MHz DFS, accepted SD
 
 ## 3. Stage 10 roadmap
 
-The user authorized Stages 10.1–10.4 and the 510-contact side increment in this development chat, with complete changed/new files delivered in ZIP for local build and watch testing. The user publishes each accepted stage; subsequent stages remain proposals until agreed. Stage 10.7 is required to close the selected scope.
+The user authorized Stages 10.1–10.5, 10.4a, 10.5a and the 510-contact side increment in this development chat, with complete changed/new files delivered in ZIP for local build and watch testing. The user publishes each accepted stage; subsequent stages remain proposals until agreed. Stage 10.7 is required to close the selected scope.
 
 | Stage | Objective | Priority | Status |
 |---|---|---|---|
@@ -53,8 +54,10 @@ The user authorized Stages 10.1–10.4 and the 510-contact side increment in thi
 | 10.2 | Validate text security, ACK routing and CLI reply buffers | High | 16/16 target checks reported passed; user-published `c1b4bbc4` |
 | 10.2a | Centralized 510-contact capacity | Approved | User-published `c1b4bbc4`; full 510-contact dataset not separately verified |
 | 10.3 | Native SX1262 CRC-presence verification | High | 13/13 target checks passed after CMake correction; user-published `38c12def`; special negative RF cases not run |
-| 10.4 | New local GPS CLI, native validity and upstream guard evaluation | Medium | Basic target regression 6/15; Android CLI working after 10.4a; cleanup rebuild/retest pending |
-| 10.5 | Fractional timezone and custom BLE name | Medium | Proposed |
+| 10.4 | New local GPS CLI, native validity and upstream guard evaluation | Medium | Basic target regression 6/15; GPS status/fix reply subsequently confirmed; user-published `05d6191c`; eight original GPS checks not run |
+| 10.4a | Android local CLI framing compatibility and diagnostic cleanup | Approved | Cleanup target acceptance 7/7; user-published `05d6191c` |
+| 10.5 | Fractional timezone and custom BLE name | Medium | Build and saved custom BLE name after cold start confirmed; other target checks pending |
+| 10.5a | Bounded PMU startup recovery after software reboot | High | Implemented; host checks passed; native retest pending |
 | 10.6 | Evaluate telemetry subscriptions | Optional | Proposed |
 | 10.7 | Regression and documentation | Required | Proposed |
 
@@ -86,10 +89,15 @@ The user authorized Stages 10.1–10.4 and the 510-contact side increment in thi
 - `gps period` accepts bounded unsigned decimal seconds or `s/m/h/d` suffix; maximum 86,400 seconds, zero continuous. Like upstream, setting a period also enables saved acquisition; legacy interval setter remains independent. Preserve position source/sharing and existing persistence.
 - Native fix/calendar/quality/freshness protections already cover many baseline validity concerns. Recheck fix type and coordinate bounds at GPSService snapshot acceptance, and configured/running state and strict freshness at TimeService UTC acceptance. Upstream optional stationary fence, satellite/HDOP/stability/jump constraints, time build window, trusted-position dependency, step/drift limits and manual alert acceptance are evaluated but not enabled without a separate mobile-appropriate policy. Preserve time-only GNSS, RTC recovery and phone UTC. No new task, timer, schema, driver, RF or automatic telemetry. Full `GPS_GUARD` equivalence is not claimed. See section 11.
 
-### 10.5–10.6 — Optional follow-on scope
-- Fractional timezone: native DevicePreferences stores integer offsets in NVS. A new representation needs backward-compatible migration and CLI changes; preserve existing preferences.
-- Custom BLE name: consider `get ble.name` / `set ble.name MyWatch` with compatible persistence and existing BLE timing/bonds. Optional buzzer CLI could be adapted to vibration only if agreed.
-- Telemetry subscriptions: evaluate client compatibility with repeater/server telemetry push; not inherited by native telemetry. No implementation until scope agreed.
+### 10.5 — Fractional timezone and custom BLE name
+
+- Exact signed quarter-hour units, UTC−12 through UTC+14 inclusive. Read the six-byte v1 preferences record (signed whole hours) without writing; convert hours to quarters in RAM. On explicit successful preference save, store a versioned 36-byte v2 record on the same key. Retain the PIN, reject malformed records, and keep identity, bond and SD schemas unchanged. Older firmware cannot read v2 after a save: do not downgrade blindly or erase NVS.
+- Local `get tz.offset` / `set tz.offset <decimal-hours>` (e.g. `5.5`, `5.75`, `-3.5`); keep previously allowed remote read-only query and reject remote mutation. No RTC/system UTC, GPS-time, DST or user-owned EEZ display-clock changes.
+- Local `get ble.name`, `set ble.name <name>` and `set ble.name` (reset to the existing `MeshCore Watch-<last-three-public-key-bytes>`). Names are validated UTF-8, max 29 bytes in legacy scan response, with upstream-reserved punctuation/control characters rejected. Empty means default. Readback reports saved effective name; changes apply after reboot. Same BLE address/UUIDs/bonds/security/connection timing, no live advertising restart, no automatic reboot. No remote BLE-name command. No buzzer/vibration change. See section 14.
+
+### 10.6 — Optional telemetry subscriptions
+
+- Evaluate client compatibility with repeater/server telemetry push; not inherited by native telemetry. No implementation until scope agreed.
 
 ### Explicitly out of scope unless separately requested
 
@@ -109,6 +117,7 @@ Record each check as Passed, Failed, Not run or Deferred, with evidence. Host ch
 - [ ] Wrist, touch and buttons; display sleep/wake and accepted BLE timing/light-sleep configuration.
 - [ ] Battery-only cold startup, graceful shutdown, USB/wall charger detection and shutdown veto.
 - [ ] No retired PowerDiag reports or obsolete diagnostics reinstated.
+- [ ] Fractional timezone legacy read/migration, signed fractional readback after reboot; custom/default BLE name advertising and reconnect with existing bond.
 - [ ] Optional feature tests only for approved features actually implemented.
 - [ ] Update documentation, pin, roadmap and this handover; report limitations and remaining risks.
 
@@ -294,3 +303,54 @@ Removed only the `CliDiag` calls from CompanionIdentity.cpp and restored Compani
 Physical GPS checks remain untested. Extract cleanup ZIP over installed 10.4a, run `idf.py build` and `idf.py flash monitor`, reconnect Android and verify `ver`, `board`, `gps`, `gps fix` and absence of CliDiag logs. Native rebuild/retest pending. No publication by assistant.
 
 Cleanup host verification: 50,189 assertions passed with ASan/UBSan using the previous CLI handler/dispatch harness updated to assert zero diagnostic log calls for each frame; nine component source/dependency registration checks passed. This is not a full native build.
+
+## 14. Stage 10.5 implementation record — 2026-12-07
+
+### Prior acceptance and verified baseline
+
+The user reported all seven Stage 10.4a cleanup checks passed: native build, startup, Android `ver`, `board`, `gps`, `gps fix`, and no `CliDiag` messages. The user then published the GPS/CLI changes. GitHub latest commit and tree verified at `05d6191cb4f887eb42a19cd74908b5ea3b370fe3` (`GPS improvements`), with MeshCore gitlink `a2921870ce519bc05db29e1a8aa6d717ba19624c`. The original uploaded archive plus the accepted overlays reconstructed all files needed for this increment. Git blob hashes of all edited baseline files matched the published tree (CRLF-to-LF normalization where necessary); separately checked `DevicePreferences.cpp`, the corrected SX1262 registration, affected component CMake files, Bluetooth hardware/bond/timing source, Stage 10.4a CLI identity handler and sdkconfig files. No GitHub writes by assistant. No source deletion, new dependencies or application version increment.
+
+Of the nine original GPS checks not run, the combined `gps` status/`gps fix` CLI reply check subsequently passed. Still not run: existing smartphone GPS settings, one-shot with configured GPS disabled, physical fix/release, `gps period 5m`/readback, `gps period 0`/off, invalid intervals, GPS sync, combined `gps once -s`. Physical CRC-negative RF tests, a full 510-contact dataset and full optional GPS anti-spoofing remain separately unverified/deferred.
+
+### Completed Stage 10.5 changes
+
+- Compared the exact upstream companion `MyMesh.cpp` at the pinned MeshCore revision: `get tz.offset` formats odd quarters with two decimal places and other offsets with one; `set tz.offset` uses decimal hours within −12 to +14; `get/set ble.name` and bare `set ble.name` use saved naming policy and reboot-to-apply. Native implementation intentionally accepts only exact quarter-hour offsets (all current civil UTC-offset increments), rejects malformed/overflow/out-of-range input instead of rounding or using `atof`, preserves existing remote timezone read but no remote mutation. `DevicePreferences.h`, `NativeCli.h`, `MeshCoreEngine.h`, `EngineMessaging.cpp`, and owner host/boot use explicitly named quarter-hour units. No watch UI local clock or timezone/DST policy is modified; UTC, RTC and GPS time remain unchanged.
+- NVS `meshcore/deviceprefs`: v1 is 6 bytes (version=1, PIN LE32, signed whole-hour offset); v2 is 36 bytes (version=2, same PIN LE32, signed quarter-hour offset, 30-byte NUL-terminated zero-padded UTF-8 custom BLE name). Existing `DevicePreferences.cpp` reads the returned blob length, so v1 and v2 are both accepted by the new codec. Upgrade conversion is read-only at boot; the next explicit successful PIN/timezone/name save writes v2 using the existing commit path. Missing key remains defaults; malformed/unsupported records fail closed. No new namespace/key or migration of identity/SD/bonds. Existing confirmed factory reset saves default preferences, clearing both offset/name. Old binaries cannot read the v2 record; rollback after a save requires a deliberate compatible conversion of just this record or restoring a suitable saved record, not NVS erase.
+- `get ble.name` returns the saved effective name, including the unchanged default `MeshCore Watch-%02X%02X%02X` derived from the last three public-key bytes. Local `set ble.name <name>` saves a validated name, `set ble.name` clears the override. Maximum 29 UTF-8 bytes (existing native legacy scan response limit, not 29 characters); rejects invalid UTF-8, C0/C1/DEL controls, all-space names, upstream reserved characters `[ ] \ : , ? *`, and overlength; no silent truncation. Reuse existing storage-safe/IRQ gates. Apply only at reboot: boot-latched name in `OwnerInternal.h`/`MeshCoreTask.cpp` flows through `MeshCoreCommands.cpp`, `CompanionProtocol.h/.cpp`, `BleTransportAdapter.h/.cpp` to existing Bluetooth configure/registration. Same generated fallback, same consumer, service/characteristic UUIDs, PIN policy, address configuration, bond ledger and connection/advertising timing. No active disconnect/reconfigure, no new task/timer, no new CLI logging. Android name caching or filtering is a physical/client acceptance matter.
+- Updated `docs/ROADMAP.md`, `docs/meshcore/Companion.md`, `docs/meshcore/Storage.md`, `docs/hardware/Bluetooth.md` and this handover. No modifications to hardware Bluetooth source, identity, SD formats, GPS, radio, power, SDK, submodules or EEZ application. No files to delete. Native firmware identification and protocol v14 remain unchanged.
+
+### Actual host verification and limits
+
+C++17 with `-Wall -Wextra -Werror -pedantic -fsanitize=address,undefined` compiled and linked the actual preference-storage and BLE adapter translation units with actual headers and CLI parser, modeled NVS/Bluetooth and small SDK/identity/crypto stubs. Also compiled the exact extracted changed owner setters/CLI callback, companion startup, owner activation and boot-latching statements against modeled owner dependencies. Passed 86,532 assertions (48,649 codec and legacy migration; 7,124 parser/formatting/remote permissions; 124 owner and NVS; 42 adapter; 59 boot-path/reboot checks; 30,534 randomized checks over 10,000 seeded iterations). Exhaustive signed legacy offset bytes, all 105 supported quarter-hour offsets and varied PINs/names, malformed records/UTF-8, invalid decimal values, reflected prefixes, NVS failed-write/commit handling, storage/IRQ rejection, cross-preference preservation, unchanged live name, simulated reboot/default restoration and same UUIDs verified. Host NVS failure behavior is a model, not proof of ESP-IDF failure atomicity or real bond survival. The tests do not compile complete NativeEngine, owner, or companion protocol translation units; only the named extracted functions plus actual linked storage and adapter units. No ESP-IDF 6.1.1 toolchain or watch/phone in the assistant environment. Local archived upstream source may be older than target; no full MeshCore dependency build was attempted.
+
+CMake configure/generate with a mocked `idf_component_register` used ten actual component CMake files, checked nonempty source lists, existing paths, selected dependencies, corrected `SX1262.cpp` registration, and `MAX_CONTACTS=510` propagated by MeshCorePort. This is a registration/configuration check, not an ESP-IDF firmware link. All unchanged CMake files retained. No actual target build, NVS upgrade/reboot, advertising scan or physical bond/reconnect verified yet. The same host harness and mock CMake configuration were repeated against a fresh reconstruction of the accepted baseline with the Stage 10.5 ZIP extracted: 86,532 assertions and ten registrations passed again. All 17 repository-relative ZIP entries were verified byte-for-byte, with a successful CRC/integrity check. After this confirmation only the handover wording was updated; the final archive source bytes are identical to the tested delivery. No temporary CliDiag logging, hardware source or CMake changes in the overlay. Temporary host harness remains outside the firmware tree.
+
+### Install and target acceptance
+
+1. Before flashing, optionally record current `get tz.offset`, existing BLE advertising name, node name and contact/channel counts. If rollback is important, retain a suitable secure backup of the existing NVS/preferences (do not share keys/PIN or erase/format).
+2. Extract Stage 10.5 ZIP into the existing checkout at `05d6191c`. Normal `idf.py build`, then `idf.py flash monitor`; no fullclean, submodule change, NVS erase or SD formatting necessary. Verify old integer offset readback and original generated BLE name without changing a preference, identity, contacts/channels and existing bond/PIN.
+3. Authenticated local Android CLI: `set tz.offset 5.5`, `get tz.offset` (> 5.5), `set tz.offset 5.75`, `get tz.offset` (> 5.75), `set tz.offset -3.5`, `get tz.offset` (> -3.5), invalid `set tz.offset 14.25` and `set tz.offset 5.76` rejected without changes. Restore original offset at end if desired. Verify persisted fractional value after reboot. No expected change to watch clock's separate CET/CEST conversion.
+4. `get ble.name`, `set ble.name MeshCore Watch-Test`, `get ble.name` (saved name immediately). Confirm no disconnection on save. Reboot normally (`reboot` if lifecycle preflight allows); confirm actual advertised name (not only saved CLI name), reconnect using existing bond, verify name/offset/PIN/contacts/channels. Android may cache the old name or apply client filters; do not remove bonds or factory-reset just to refresh it. Then `set ble.name`, reboot and verify original generated name and reconnect. If using a different custom name, choose a valid name within 29 UTF-8 bytes.
+5. Regression: `ver`, `board`, `gps`, `gps fix`, private/channel TX/RX and ACK, BLE disconnect/reconnect, display sleep/wake and battery/USB. Authorized remote RF CLI can still read `get tz.offset` but cannot set it or access BLE-name commands; test if suitable peer. Report actual Passed/Failed/Not run. Physical GPS checks remain pending from 10.4. User publishes after acceptance; 10.6 remains optional and unimplemented, 10.7 required.
+
+
+## 15. Stage 10.5a implementation record — 2026-12-07
+
+Baseline remains published `05d6191cb4f887eb42a19cd74908b5ea3b370fe3` with the delivered Stage 10.5 overlay applied locally; Stage 10.5 is not published. The user reported after setting the custom BLE name and rebooting that startup aborted at `AXP2101.cpp:369` (`write(0x42, 0)`, timeout/invalid response), then at line 350 (chip ID mismatch). The log proves the failure precedes MeshCore and BLE initialization. A hardware power cycle restored normal startup and the changed Bluetooth name. The exact electrical cause, including whether reboot interrupted I2C, is unconfirmed. User authorized Stage 10.5a; do not treat remaining Stage 10.5 checks as passed.
+
+### Source changes and safety decisions
+
+- Verified the original PMU driver Git blob (`634e445c3c2d8ea58d2a50081b304b4869580b04`) against published baseline. Verified board, hardware layer, MeshCoreLifecycle and PMU CMake against published blobs (normalizing CRLF where necessary).
+- `hardware/AXP2101/AXP2101.cpp` and private `hardware/AXP2101/StartupRecovery.h`: at most three critical initialization attempts, startup-only ESP-IDF I2C bus reset between recoverable failures, 50/100 ms backoff, chip ID gate before any writes on every attempt. ESP-IDF 6.1.1 documents `i2c_master_bus_reset()`. Existing write/RMW helpers unchanged; no normal-operation retry or reset added. All original startup register masks/voltages and W1C policy retained; verify key timing/cutoff and IRQ enables before arming GPIO. Key-policy failure now stops startup after retries instead of only logging. Read back 0x40/0x42 in addition to original 0x41. Optional fuel gauge attempted once per boot; do not replay raw sequential data-port writes.
+- Persistent/non-retryable PMU errors or PMU startup GPIO errors stop Main in a suspended state, with initial System no-light-sleep guard retained and Startup barrier unreleased; no automatic reboot from this driver path, no new task. This intentionally sacrifices application startup if critical PMU configuration cannot be established. Hardware cutoff availability depends on actual PMU state. Other board/peripheral failure paths and runtime PMU behavior are unchanged.
+- Reviewed existing CLI reboot lifecycle: storage flush, radio stop, response drain and BLE stop before `esp_restart()`. No changes to that path without evidence of a fault there. No new polling, NVS/schema change, settings reset, SDK/config change, application version increment or CMake change. No changes to Stage 10.5 timezone/BLE-name code, bonds, EEZ, GPS or Stage 9.6 power policies.
+
+### Actual verification
+
+C++17 host build of the complete modified AXP2101.cpp with actual private startup helper, existing key/sleep/refresh/power-off helpers and public API; mock I2C register device, GPIO, FreeRTOS, NVS, scheduler and events. `-Wall -Wextra -Werror -pedantic -fsanitize=address,undefined`. Passed 114 independent simulated startup scenarios and 20,649 assertions: fault injection at each of 44 normal critical configuration I2C transactions (timeout before effect and invalid response after possible effect); wrong/missing chip ID; persistent and transient IRQ enable/readback errors; key-policy readback failure; recovery on last attempt; repeated failure, failed bus resets, non-retryable arguments; registration/mutex/GPIO failures; gauge-marker/missing-model failure; USB/battery and invalid initial sample; zero new runtime resets. Verified correct rail masks, key timing, IRQ ownership, no writes without verified chip ID, no retries after exhaustion, no subsequent IRQ setup on critical failure. Main suspend is modeled by an exception in the mock, not physical watchdog behavior. No intentional electrical fault injection on device.
+
+Existing Stage 10.5 host regression suite passed 86,532 assertions (preferences migration, CLI, BLE adapter, boot-latched naming). CMake mock registration/configure checked 13 real component CMake files, including AXP2101/board/hardware plus corrected SX1262 and 510 contacts. These are host and configuration checks, not native ESP-IDF compile/link or physical bus recovery tests. Full target acceptance is pending. No source deletions.
+
+### Install and target acceptance
+
+Extract the Stage 10.5a delta on top of existing Stage 10.5. Run `idf.py build`, then `idf.py flash monitor`; no NVS erase, SD format or preference rollback. Test normal cold startup and several authenticated local CLI `reboot` operations with idle mesh, USB connected and battery only. If recovery occurs, monitor should show `AXP2101: Startup attempt ...` then normal initialization; on exhaustion it should show one `Startup stopped ...` and no repeated abort/reboot from this PMU path. If startup stops, disconnect USB and try hardware power cycle. Send relevant monitor output. Verify saved BLE name and pairing reconnect, original identity/contact/channel dataset, fractional timezone, messaging, display sleep/wake, charger detection, USB shutdown veto and ordinary battery-only graceful shutdown. Do not publish until acceptance; user publishes both Stage 10.5 and 10.5a when satisfied. Stage 10.6 optional; Stage 10.7 remains required. Physical GPS and negative CRC cases remain recorded as untested.

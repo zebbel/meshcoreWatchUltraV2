@@ -66,6 +66,7 @@ namespace meshcore::owner {
             CompanionProtocol companion;
             storage::DevicePreferences prefs{};
             uint32_t boot_pin=0;
+            char boot_ble_name[storage::ble_name_capacity]{};
             bool lifecycle_pending=false; // written under state lock; owner reads
             bool bond_record_attempted=false;
             uint32_t bond_record_generation=0;
