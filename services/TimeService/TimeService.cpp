@@ -102,7 +102,9 @@ namespace {
     }
     bool use_gps(const gps::Snapshot &s,int64_t now){
         const auto &u=s.utc;
-        if(!u.available || !u.current || u.received_at_us<0 || u.received_at_us>now || now-u.received_at_us>gps::freshness_us || u.received_at_us<=last_gps_sample || !in_range(u.unix_seconds) || u.nanoseconds>=1000000000U || u.accuracy_ns>100000000U || (u.confirmation_available && (!u.confirmed_date || !u.confirmed_time))) return false;
+        // Accept UTC only from the configured, running receiver generation.
+        // Time-only fixes remain valid; no position dependency or fixed-node fence.
+        if(s.state!=gps::State::running || !s.configured || !u.available || !u.current || u.received_at_us<0 || u.received_at_us>now || now-u.received_at_us>=gps::freshness_us || u.received_at_us<=last_gps_sample || !in_range(u.unix_seconds) || u.nanoseconds>=1000000000U || u.accuracy_ns>100000000U || (u.confirmation_available && (!u.confirmed_date || !u.confirmed_time))) return false;
         if(!external(int64_t(u.unix_seconds)*second+u.nanoseconds/1000+now-u.received_at_us,Source::gps)) return false;
         last_gps_sample=u.received_at_us; opportunistic_used=true;
         return true;

@@ -17,6 +17,30 @@ P -->|Eligible position only| M["MeshCore platform callback"]
 
 Periodic acquisition releases on valid fix or 120 s timeout, then schedules next attempt. Continuous holds until disable/reconfiguration/fault. Continuous fault retry 300 s; release retry 5 s. Current receiver data freshness is 3 s. Periodic cache lifetime is two configured intervals (default interval when zero); continuous requires live fix. Preserve original timestamp and accuracy. Boot-local cache; no automatic RF send. Shutdown suspends ownership without changing saved/temporary intent; new one-shot/continuous requests are rejected while suspended. Runtime config mailbox may still accept configuration, without starting acquisition during the hold.
 
+## Authenticated local companion CLI (Stage 10.4)
+
+These commands use the existing owner-to-Main platform bridge; they do not call the GNSS driver from the companion task. Replies describing queued work acknowledge admission, not a completed fix or clock correction. Remote RF CLI remains restricted, including read-only GPS status/fix, and does not receive these callbacks. Reading a fix on the authenticated local phone does not enable position sharing, change source or emit an RF packet.
+
+| Command | Behavior |
+| --- | --- |
+| `gps` | Saved on/off and period, applied service phase, receiver power/consumer count, fix state/age, temporary request and pending-config indication. The receiver can be on with configured position acquisition off because TimeService owns a separate request. |
+| `gps fix` | Current live or eligible cached coordinates (six decimal places), satellite count and cached age. No valid fix: report phase or stale age without stale coordinates. Local inspection is independent of sharing permission. |
+| `gps once` | Coalesced one-shot position acquisition, including when configured off. Does not change saved settings; returns `OK - position acquisition queued`. Existing 120 s timeout/release policy. |
+| `gps once -s` | Queue position acquisition and independent TimeService sync. Existing named receiver ownership is shared. If only position is admitted, report partial admission explicitly. |
+| `gps sync` | Queue independent TimeService GPS synchronization. Does not change saved position acquisition or sharing. |
+| `gps period` | Read saved interval in seconds (`0 (continuous)` for zero). |
+| `gps period <duration>` | Strict unsigned decimal seconds or suffix `s`, `m`, `h`, `d`, up to 86,400 seconds inclusive. Set interval and enable saved acquisition in one existing owner settings operation. Zero enables continuous mode. Examples: `gps period 5m`, `gps period 1h`, `gps period 1d`. |
+| `gps on` / `gps off` | Existing saved acquisition toggle; temporary UI/one-shot and independent time ownership remain separate. |
+| `get gps`, `get gps.interval`, `set gps.interval <seconds>` | Existing aliases retained. The legacy interval setter still accepts decimal seconds only and does not enable acquisition. |
+
+Settings use the existing dirty-save lifecycle. Smartphone v14 custom variables `gps`, `gps_interval`, `gps_source` and the older source-selection alias are unchanged; there is no schema or wire-layout change. Local replies retain the existing optional three-byte CLI prefix. `gps once`, `gps once -s` and `gps sync` use the existing shutdown-aware mailboxes; no extra worker, polling or periodic RF transmission.
+
+### Position protection and upstream comparison
+
+The native UBX NAV-PVT decoder already checks the position fix type, `gnssFixOK`, `invalidLlh`, coordinate bounds and frame checksum/length. Stage 10.4 additionally rechecks fix type and coordinate bounds at the GPSService snapshot boundary, along with existing running/configured/current and monotonic freshness checks. An invalid observation does not overwrite the retained fix or complete a position acquisition. The original periodic cache expiry and independent sharing/source gates remain unchanged.
+
+Upstream v1.19.0 `GpsGuard.h` is optional (`GPS_GUARD`). Its reference fence, HDOP/satellite thresholds, stable-fix count and jump-speed policy are not silently enabled on this mobile watch. They require a separate mobile-appropriate policy and hardware validation. These native validity checks are not a complete anti-spoofing guard. See [TimeService](TimeService.md) and the [Stage 10 handover](../../MESHCORE_V1_19_UPDATE_HANDOVER.md) for the corresponding time-policy decision. `gps guard`, `gps fence`, `gps ref`, configurable `gps firstfix`, `gps fix_stats` and `gps diag` are outside the approved increment; existing timeout and diagnostics stay unchanged.
+
 ## API
 
 | Signature | Contract / calling context |

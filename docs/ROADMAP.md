@@ -1,4 +1,4 @@
-> **Current status (7 December 2026):** Stage 9.6 target cleanup accepted and user-published. Stage 10.1 upstream MeshCore v1.19.0 integration accepted (11/11 checks); Stage 10.2 message/CLI compatibility accepted (16/16 user-reported checks) and centralized 510-contact capacity user-published at `c1b4bbc4e9ededacfc38d04cb7f86c514e067a98`. Stage 10.3 native SX1262 CRC-presence gate implemented and simulated host checks passed; target verification pending. See [Stage 10 handover](../MESHCORE_V1_19_UPDATE_HANDOVER.md) for current scope, evidence, and install/test instructions. No new release authorized; no electrical savings measured.
+> **Current status (7 December 2026):** Stage 9.6 accepted and user-published. Stage 10.1 MeshCore v1.19.0 integration accepted (11/11); Stage 10.2 message/CLI compatibility accepted (16/16 user-reported) and centralized 510-contact capacity user-published at `c1b4bbc4`. Stage 10.3 CRC protection accepted (13/13), CMake source registration corrected and user-published at `38c12def888aabb45c00b5ea5859868cccbd5c53`; specialized CRC-negative RF tests remain unverified. Stage 10.4 GPS CLI/native validity changes implemented; six basic target checks passed, nine GPS checks not run. Android local CLI confirmed working after Stage 10.4a; temporary diagnostics removed in cleanup, rebuild/retest pending. See [Stage 10 handover](../MESHCORE_V1_19_UPDATE_HANDOVER.md). No new release authorized; no electrical savings measured.
 
 # Development roadmap
 
@@ -22,8 +22,9 @@
 | 10.1 | MeshCore v1.19.0 integration and peer mapping — target accepted; user-published `4efa380c` |
 | 10.2 | UTF-8/padding, ACK and CLI compatibility — target accepted; user-published `c1b4bbc4` |
 | 10.2a | Centralized 510-contact capacity — user-published `c1b4bbc4`; full-capacity test not separately verified |
-| 10.3 | Native SX1262 CRC-presence verification — implemented; host simulation passed; target verification pending |
-| 10.4–10.6 | GPS CLI, fractional timezone/custom BLE name, telemetry evaluation — proposed; not started |
+| 10.3 | Native SX1262 CRC-presence verification — accepted 13/13; corrected source registration; user-published `38c12def`; negative RF cases unverified |
+| 10.4 | Local GPS CLI, native validity checks and upstream optional guard evaluation — implemented; host checks passed; basic target regression passed; Android CLI working; cleanup rebuild/retest pending |
+| 10.5–10.6 | Fractional timezone/custom BLE name, telemetry evaluation — proposed; not started |
 | 10.7 | Final selected-scope regression and documentation — pending |
 
 See [current documentation](README.md), [WatchUI specification](WATCH_UI_STAGE8.md), [display performance history](history/DisplayPerformance.md) and [validation](history/Validation.md). The following earlier milestone narratives retain historical decisions and evidence.

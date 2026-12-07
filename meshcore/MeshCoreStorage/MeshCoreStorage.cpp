@@ -94,7 +94,7 @@ namespace meshcore::storage {
             release_sd(esp_timer_get_time());
         }
         status_.last_error=err;
-        if(err==ESP_OK && status_.cleanup_error==ESP_OK){ ++status_.batches_succeeded; ESP_LOGI(tag,"Batch saved; dirty=0x%02x",unsigned(status_.dirty_files)); }
+        if(err==ESP_OK && status_.cleanup_error==ESP_OK) ++status_.batches_succeeded;
         else ESP_LOGW(tag,"Batch incomplete: io=%s cleanup=%s dirty=0x%02x",esp_err_to_name(err),esp_err_to_name(status_.cleanup_error),unsigned(status_.dirty_files));
         if(status_.dirty_files || request_held_) status_.next_write_us=next_deadline(esp_timer_get_time());
         else status_.next_write_us=-1;

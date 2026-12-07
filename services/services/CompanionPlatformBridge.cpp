@@ -50,9 +50,44 @@ namespace companion_platform {
             return {true,fix.altitude_valid,fix.latitude_e7/10,fix.longitude_e7/10,
                     fix.altitude_valid?fix.altitude_msl_mm:0};
         }
+        esp_err_t gps_status(meshcore::GpsCliStatus &out){
+            namespace gps=services::gps_service;
+            using Status=meshcore::GpsCliStatus;
+            const auto s=gps::get_status();
+            if(!s.initialized)return ESP_ERR_INVALID_STATE;
+            Status result{};
+            result.enabled=s.config.enabled;result.interval_seconds=s.config.interval_seconds;
+            result.powered=s.powered;result.power_known=s.power_known;
+            result.position_requested=s.position_requested;result.continuous_requested=s.continuous_requested;
+            result.active_consumers=s.active_consumers;
+            switch(s.phase){
+                case gps::Phase::disabled:result.phase=Status::Phase::disabled;break;
+                case gps::Phase::waiting:result.phase=Status::Phase::waiting;break;
+                case gps::Phase::acquiring:result.phase=Status::Phase::acquiring;break;
+                case gps::Phase::tracking:result.phase=Status::Phase::tracking;break;
+                case gps::Phase::releasing:result.phase=Status::Phase::releasing;break;
+            }
+            const auto &p=s.position;
+            switch(p.state){
+                case gps::PositionState::unavailable:result.fix=Status::Fix::unavailable;break;
+                case gps::PositionState::live:result.fix=Status::Fix::live;break;
+                case gps::PositionState::cached:result.fix=Status::Fix::cached;break;
+                case gps::PositionState::stale:result.fix=Status::Fix::stale;break;
+            }
+            result.satellites=p.satellites;result.age_us=p.age_us;
+            // Never provide stale coordinates in the CLI bridge. The existing
+            // select_position() path remains separately permission-gated.
+            if(result.fix==Status::Fix::live||result.fix==Status::Fix::cached){
+                result.latitude_e7=p.latitude_e7;result.longitude_e7=p.longitude_e7;
+            }
+            out=result;return ESP_OK;
+        }
         bool temperature(float &out){return hardware::mcu_temperature::read_celsius(out)==ESP_OK;}
     }
-    meshcore::CompanionPlatform callbacks(){return {clock::read_utc,request,result,battery,position,temperature,services::power_service::request_shutdown};}
+    meshcore::CompanionPlatform callbacks(){
+        return {clock::read_utc,request,result,battery,position,temperature,services::power_service::request_shutdown,
+            gps_status,services::gps_service::request_position,clock::request_sync};
+    }
     void before_time_service(){
         portENTER_CRITICAL(&lock);
         const bool start=pending&&!running;

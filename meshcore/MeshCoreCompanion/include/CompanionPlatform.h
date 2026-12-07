@@ -1,6 +1,7 @@
 #pragma once
 #include "esp_err.h"
 #include "MeshCoreData.h"
+#include "GpsCliStatus.h"
 #include <stdint.h>
 
 namespace meshcore {
@@ -20,6 +21,11 @@ namespace meshcore {
         CompanionPosition (*position)(const NodeSettings &settings) = nullptr;
         bool (*temperature_c)(float &) = nullptr;
         esp_err_t (*request_shutdown)() = nullptr; // confirmed local command; asynchronous admission
+        // Authenticated local CLI only. Status is a cached copy; requests enqueue
+        // work in the existing Main-owned services and never access hardware here.
+        esp_err_t (*gps_status)(GpsCliStatus &) = nullptr;
+        esp_err_t (*request_gps_position)() = nullptr;
+        esp_err_t (*request_gps_sync)() = nullptr;
     };
     // For ordinary adverts and export, require sharing for both sources. The
     // authenticated local APP_START reply alone may read configured manual

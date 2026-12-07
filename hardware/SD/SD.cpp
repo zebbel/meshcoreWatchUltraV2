@@ -126,7 +126,10 @@ namespace hardware::sd {
         esp_err_t power_off(){
             auto err=idle_cs(true);
             if(err==ESP_OK) err=axp2101::set_power(axp2101::Rail::sd,false);
-            if(err==ESP_OK){ vTaskDelay(ticks(2)); state.store(State::off); ESP_LOGI(tag,"Power disabled"); }
+            if(err==ESP_OK){
+                vTaskDelay(ticks(2)); state.store(State::off);
+                //ESP_LOGI(tag,"Power disabled");
+            }
             else fatal_cleanup(err);
             return err;
         }
@@ -136,7 +139,7 @@ namespace hardware::sd {
             auto err=idle_cs(false);
             if(err==ESP_OK) err=axp2101::set_power(axp2101::Rail::sd,true);
             if(err==ESP_OK){
-                ESP_LOGI(tag,"Power enabled");
+                //ESP_LOGI(tag,"Power enabled");
                 vTaskDelay(ticks(15));
                 sdmmc_host_t host=SDSPI_HOST_DEFAULT();
                 host.slot=board::spi_host();
@@ -157,9 +160,7 @@ namespace hardware::sd {
                 return cleanup==ESP_OK ? err : cleanup;
             }
             state.store(State::mounted);
-            ESP_LOGI(tag,"Mounted %s, %llu bytes, serial %08lx",mount_point,
-                static_cast<unsigned long long>(uint64_t(card->csd.capacity)*card->csd.sector_size),
-                static_cast<unsigned long>(card->cid.serial));
+            //ESP_LOGI(tag,"Mounted %s, %llu bytes, serial %08lx",mount_point, static_cast<unsigned long long>(uint64_t(card->csd.capacity)*card->csd.sector_size), static_cast<unsigned long>(card->cid.serial));
             return ESP_OK;
         }
         esp_err_t unmount_card(){
@@ -171,7 +172,7 @@ namespace hardware::sd {
             err=esp_vfs_fat_sdcard_unmount(mount_point,card);
             card=nullptr; // Do not retry using a potentially freed SDK pointer.
             if(err!=ESP_OK){ fatal_cleanup(err); return err; }
-            ESP_LOGI(tag,"Card unmounted");
+            //ESP_LOGI(tag,"Card unmounted");
             return power_off();
         }
     }
@@ -202,7 +203,7 @@ namespace hardware::sd {
             }
         } else if(state.load()!=State::mounted) return ESP_ERR_INVALID_STATE;
         std::strcpy(consumers[slot],name);
-        ESP_LOGI(tag,"%s requested SD; active consumers: %u",name,static_cast<unsigned>(count()));
+        //ESP_LOGI(tag,"%s requested SD; active consumers: %u",name,static_cast<unsigned>(count()));
         return ESP_OK;
     }
     esp_err_t release(const char *name){
@@ -215,11 +216,11 @@ namespace hardware::sd {
             Bus bus(ticks(wait_ms));
             if(bus.error!=ESP_OK) return bus.error; // Ownership unchanged.
             consumers[slot][0]=0;
-            ESP_LOGI(tag,"%s released SD; active consumers: 0",name);
+            //ESP_LOGI(tag,"%s released SD; active consumers: 0",name);
             return unmount_card(); // Request consumed even on cleanup failure.
         }
         consumers[slot][0]=0;
-        ESP_LOGI(tag,"%s released SD; active consumers: %u",name,static_cast<unsigned>(count()));
+        //ESP_LOGI(tag,"%s released SD; active consumers: %u",name,static_cast<unsigned>(count()));
         return ESP_OK;
     }
     bool has_request(const char *name){ if(!valid(name)) return false; Guard guard; return guard.held && find(name)>=0; }

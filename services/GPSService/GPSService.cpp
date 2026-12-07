@@ -35,7 +35,13 @@ namespace {
     void increment(uint32_t &value){if(value<UINT32_MAX)++value;}
     bool fresh(const gps::Snapshot &s,int64_t now){
         const auto &p=s.position;
-        return s.state==gps::State::running && s.configured && p.available && p.current &&
+        // The UBX decoder already validates the fix and coordinates. Recheck
+        // the cached driver snapshot at this trust boundary; invalid samples
+        // cannot replace an eligible observation or complete an acquisition.
+        const bool position_fix=p.fix==gps::FixType::fix_2d||p.fix==gps::FixType::fix_3d||p.fix==gps::FixType::combined;
+        return s.state==gps::State::running && s.configured && p.available && p.current && position_fix &&
+               p.latitude_e7>=-900000000 && p.latitude_e7<=900000000 &&
+               p.longitude_e7>=-1800000000 && p.longitude_e7<=1800000000 &&
                p.received_at_us>=0 && p.received_at_us<=now && now-p.received_at_us<gps::freshness_us;
     }
     bool usable(PositionState s){return s==PositionState::live || s==PositionState::cached;}

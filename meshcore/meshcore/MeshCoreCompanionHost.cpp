@@ -67,6 +67,10 @@ namespace meshcore::owner {
             ctx.tz=[](void *,int tz){return owner_set_tz(tz);};
             ctx.reboot=[](void *){return owner_reboot();};
             ctx.power_off=[](void *){return owner_power_off();};
+            // Only the authenticated local companion binds these callbacks.
+            ctx.gps_status=platform.gps_status;
+            ctx.request_gps_position=platform.request_gps_position;
+            ctx.request_gps_sync=platform.request_gps_sync;
             return cli::run(ctx,command,reply,cap);
         }
         CompanionHost make_host(){

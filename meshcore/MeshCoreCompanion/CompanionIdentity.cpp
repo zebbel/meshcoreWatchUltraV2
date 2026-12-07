@@ -67,9 +67,15 @@ namespace meshcore {
                 if(!h.factory_reset){code(15);break;}
                 signing_.clear();result(h.factory_reset());break;
             case 66: {
-                if(!cli::safe_input(reinterpret_cast<const char*>(p+1),n-1)){error(illegal_arg);break;}
+                // Local BLE CLI permits one optional trailing NUL. Keep the
+                // strict remote CLI validator unchanged and reject embedded NULs.
+                size_t text_len=n-1;
+                if(text_len && p[n-1]==0)--text_len;
+                if(!cli::safe_input(reinterpret_cast<const char*>(p+1),text_len)){
+                    error(illegal_arg);break;
+                }
                 if(!h.run_cli){error(unsupported);break;}
-                char command[sizeof(input_.data)]{};std::memcpy(command,p+1,n-1);
+                char command[sizeof(input_.data)]{};std::memcpy(command,p+1,text_len);
                 const auto len=h.run_cli(command,reinterpret_cast<char*>(o+1),sizeof(output_.data)-1);
                 meshcore_port::crypto::wipe(command,sizeof(command));
                 if(len>=sizeof(output_.data)-1){error(bad_state);break;}

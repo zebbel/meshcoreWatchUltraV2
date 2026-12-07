@@ -2,6 +2,7 @@
 #include "MeshCoreData.h"
 #include "SettingsPolicy.h"
 #include "DevicePreferences.h"
+#include "GpsCliStatus.h"
 #include <cstring>
 #include <cstdio>
 #include <cstdlib>
@@ -21,6 +22,9 @@ struct Context {
     esp_err_t (*tz)(void *,int)=nullptr;
     esp_err_t (*reboot)(void *)=nullptr;
     esp_err_t (*power_off)(void *)=nullptr;
+    esp_err_t (*gps_status)(GpsCliStatus &)=nullptr;
+    esp_err_t (*request_gps_position)()=nullptr;
+    esp_err_t (*request_gps_sync)()=nullptr;
 };
 inline bool number(const char *s,double &v){
     if(!s||!*s)return false;
@@ -36,6 +40,47 @@ inline bool radio_args(const char *s,RadioConfig &r){
     r.frequency_hz=uint32_t(std::llround(v[0]*1000000));r.bandwidth_hz=uint32_t(std::llround(v[1]*1000));r.spreading_factor=uint8_t(v[2]);r.coding_rate=uint8_t(v[3]);return true;
 }
 inline bool safe_input(const char *s,size_t n){if(!s||n<2||n>257)return false;for(size_t i=0;i<n;++i)if(static_cast<unsigned char>(s[i])<32||s[i]==127)return false;return true;}
+inline bool gps_fix_usable(const GpsCliStatus &s){
+    using Fix=GpsCliStatus::Fix;
+    return (s.fix==Fix::live||s.fix==Fix::cached)&&s.age_us>=0&&
+        s.latitude_e7>=-900000000&&s.latitude_e7<=900000000&&
+        s.longitude_e7>=-1800000000&&s.longitude_e7<=1800000000;
+}
+inline const char *gps_phase(GpsCliStatus::Phase phase){
+    using Phase=GpsCliStatus::Phase;
+    switch(phase){
+        case Phase::disabled:return "disabled";
+        case Phase::waiting:return "waiting";
+        case Phase::acquiring:return "acquiring";
+        case Phase::tracking:return "tracking";
+        case Phase::releasing:return "releasing";
+    }
+    return "unknown";
+}
+inline void format_gps_status(const NodeSettings &saved,const GpsCliStatus &s,char *out,size_t cap){
+    using Fix=GpsCliStatus::Fix;
+    char mode[32]{},fix[48]{};
+    if(saved.gps_interval_seconds==0)std::snprintf(mode,sizeof(mode),"continuous");
+    else std::snprintf(mode,sizeof(mode),"periodic (%lus)",static_cast<unsigned long>(saved.gps_interval_seconds));
+    if(gps_fix_usable(s))std::snprintf(fix,sizeof(fix),"%s fix, %u sats %llus ago",s.fix==Fix::live?"live":"cached",
+        unsigned(s.satellites),static_cast<unsigned long long>(s.age_us/1000000));
+    else std::snprintf(fix,sizeof(fix),"%s",s.fix==Fix::stale?"stale fix":"no fix");
+    const bool pending=s.enabled!=saved.gps_enabled||s.interval_seconds!=saved.gps_interval_seconds;
+    const char *power=!s.power_known?"unknown":s.powered?"on":"off";
+    const char *temporary=s.continuous_requested?", temporary continuous":s.position_requested?", one-shot":"";
+    std::snprintf(out,cap,"> %s, %s, rx %s (%u), %s, %s%s%s",saved.gps_enabled?"on":"off",gps_phase(s.phase),
+        power,unsigned(s.active_consumers),fix,mode,temporary,pending?", config pending":"");
+}
+inline void format_gps_fix(const GpsCliStatus &s,char *out,size_t cap){
+    using Fix=GpsCliStatus::Fix;
+    if(gps_fix_usable(s)){
+        const auto age=static_cast<unsigned long long>(s.age_us/1000000);
+        if(s.fix==Fix::live)std::snprintf(out,cap,"> Fix (%u sat): %.6f, %.6f",unsigned(s.satellites),s.latitude_e7/1e7,s.longitude_e7/1e7);
+        else std::snprintf(out,cap,"> Fix %llus ago (%u sat, cached): %.6f, %.6f",age,unsigned(s.satellites),s.latitude_e7/1e7,s.longitude_e7/1e7);
+    }else if(s.fix==Fix::stale&&s.age_us>=0){
+        std::snprintf(out,cap,"> No fix (stale, %llus ago)",static_cast<unsigned long long>(s.age_us/1000000));
+    }else std::snprintf(out,cap,"> No fix (%s)",gps_phase(s.phase));
+}
 inline size_t run(Context ctx,const char *input,char *out,size_t cap){
     if(!input||!out||cap<4)return 0;
     char *const original=out;out[0]=0;while(*input==' ')++input;
@@ -60,6 +105,40 @@ inline size_t run(Context ctx,const char *input,char *out,size_t cap){
     else if(is("get tz.offset"))std::snprintf(out,cap,"> %d",ctx.timezone);
     else if((p=arg("set name "))){const size_t len=std::strlen(p);if(!len||len>=sizeof(s.node_name))say("Error, invalid name");else {std::memset(s.node_name,0,sizeof(s.node_name));std::memcpy(s.node_name,p,len);apply();}}
     else if(ctx.remote){say("Error: restricted");}
+    // Keep every GPS command behind the existing RF remote restriction. A
+    // local authenticated phone can inspect its own fix even with sharing off;
+    // this does not change location source/sharing or emit any mesh packet.
+    else if(is("gps")||is("gps fix")){
+        GpsCliStatus status{};
+        if(!ctx.gps_status)say("Error, gps provider not found");
+        else if(ctx.gps_status(status)!=ESP_OK)say("Error, gps unavailable or busy");
+        else if(is("gps"))format_gps_status(s,status,out,cap);
+        else format_gps_fix(status,out,cap);
+    }
+    else if(is("gps once")||is("gps once -s")){
+        const bool sync=is("gps once -s");
+        if(!ctx.request_gps_position||(sync&&!ctx.request_gps_sync))say("Error, gps provider not found");
+        else if(ctx.request_gps_position()!=ESP_OK)say("Error, gps unavailable or busy");
+        else if(!sync)say("OK - position acquisition queued");
+        else if(ctx.request_gps_sync()!=ESP_OK)say("Position queued; error, time sync unavailable or busy");
+        else say("OK - position acquisition and time sync queued");
+    }
+    else if(is("gps sync")){
+        if(!ctx.request_gps_sync)say("Error, gps provider not found");
+        else say(ctx.request_gps_sync()==ESP_OK?"OK - time sync queued":"Error, time sync unavailable or busy");
+    }
+    else if(is("gps period")){
+        if(s.gps_interval_seconds==0)say("> 0 (continuous)");
+        else std::snprintf(out,cap,"> %lu",static_cast<unsigned long>(s.gps_interval_seconds));
+    }
+    else if((p=arg("gps period "))){
+        uint32_t interval=0;
+        if(storage::parse_gps_period(p,std::strlen(p),interval)){
+            // Match upstream: setting a period also enables saved acquisition.
+            // Apply both settings atomically through the existing owner path.
+            s.gps_interval_seconds=interval;s.gps_enabled=true;apply();
+        }else say("Error, invalid gps period");
+    }
     else if(is("get gps"))std::snprintf(out,cap,"> %s",s.gps_enabled?"on":"off");
     else if(is("get gps.interval"))std::snprintf(out,cap,"> %lu",static_cast<unsigned long>(s.gps_interval_seconds));
     else if(is("gps on")||is("gps off")){s.gps_enabled=is("gps on");apply();}
