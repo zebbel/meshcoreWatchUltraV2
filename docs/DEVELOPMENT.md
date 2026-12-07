@@ -8,7 +8,7 @@ Use LilyGO T-Watch Ultra / ESP32-S3, ESP-IDF **6.1.1**, existing [sdkconfig](../
 
 | Dependency | Pinned version |
 | --- | --- |
-| [MeshCore upstream](https://github.com/meshcore-dev/MeshCore/tree/75b04ef06def54b348400cb1b138afb6749ffd4f) | `75b04ef06def54b348400cb1b138afb6749ffd4f` |
+| [MeshCore upstream](https://github.com/meshcore-dev/MeshCore/tree/a2921870ce519bc05db29e1a8aa6d717ba19624c) | `a2921870ce519bc05db29e1a8aa6d717ba19624c` |
 | [Monocypher](https://github.com/LoupVaillant/Monocypher/tree/0d85f98c9d9b0227e42cf795cb527dff372b40a4) | `0d85f98c9d9b0227e42cf795cb527dff372b40a4` |
 | [Bosch BHI2xy SensorAPI](https://github.com/boschsensortec/BHI2xy_SensorAPI/tree/177681d120ac42760c9f19505697ccd5c7103e87) | `177681d120ac42760c9f19505697ccd5c7103e87` |
 | ESP-IDF Component Manager `espressif/esp_lcd_co5300` | 2.2.0 |
@@ -81,6 +81,10 @@ The archived overlay deliberately does not replace the large saved `sdkconfig`. 
 The normal ESP-IDF reconfigure discards obsolete `CONFIG_MESHCORE_POWER_DIAGNOSTICS`, `CONFIG_MESHCORE_POWER_SDK_PROFILING` and `CONFIG_MESHCORE_POWER_TEST_IDLE_TICKS` (or remove their old lines in the saved file). Retain `CONFIG_MESHCORE_PM_FAST_PATH=y`, `CONFIG_PM_SLP_IRAM_OPT=y`, `CONFIG_PM_RTOS_IDLE_OPT=y`, `CONFIG_ESP_TIMER_IN_IRAM=y`, `CONFIG_FREERTOS_HZ=100`, `CONFIG_FREERTOS_IDLE_TIME_BEFORE_SLEEP=2`, `CONFIG_PM_ENABLE=y`, tickless idle and USB protection. Do not delete/regenerate the entire saved config, erase NVS, or change SDK defaults unrelated to power. Updated `sdkconfig.defaults` covers fresh checkouts. Source compile checks detect retained profiling or missing accepted production flags.
 
 After the one-time source deletion and saved configuration edit, use the normal `idf.py build` and `idf.py flash monitor`. If a stale CMake cache still references removed files, run `idf.py fullclean`, then normal build/flash (no flash erase). Verify the `System: Production PM: 100 Hz, 20 ms idle threshold, SDK IRAM fast path enabled, profiling disabled` startup line and absence of `PowerDiag` startup/session/BOOT reports. Check normal startup, USB disconnect/reconnect, wall charger, send/receive, smartphone contact list/reconnect, wrist/touch/buttons, graceful battery-only cold-start shutdown and charging veto. No long battery tests or new current measurement required. Review Git diff including the seven deletions and regenerated saved `sdkconfig`; upload only after target verification. No alternate test build, test sources, patch scripts or release are delivered.
+
+## Stage 10.1 dependency update
+
+See [Stage 10 handover](../MESHCORE_V1_19_UPDATE_HANDOVER.md) for the exact local gitlink update, verification steps and pending target acceptance. The pin above applies after that update; no other dependency pin changes.
 
 ## Acceptance policy
 

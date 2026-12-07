@@ -1,7 +1,7 @@
 # MeshCoreWatch Ultra V2 — Stage 10: MeshCore v1.19.0 update
 
 **Handover date:** 2026-12-06  
-**Status:** Source-level assessment complete; implementation not started or authorized by this document.  
+**Status (2026-12-07):** Stage 10.1 source overlay prepared and focused host check passed; local gitlink update, native build and watch acceptance pending.  
 **Repository:** [zebbel/meshcoreWatchUltraV2](https://github.com/zebbel/meshcoreWatchUltraV2), branch `main`  
 **Release/publication:** Not authorized.
 
@@ -45,7 +45,7 @@ This is the previous assessment's proposed roadmap, not a user-approved implemen
 
 | Stage | Objective | Priority | Status |
 |---|---|---|---|
-| 10.1 | Update submodule and align native peer-search mapping | High | Proposed |
+| 10.1 | Update submodule and align native peer-search mapping | High | Overlay ready; local pin/build/watch tests pending |
 | 10.2 | Validate text security, ACK routing and CLI reply buffers | High | Proposed |
 | 10.3 | Native SX1262 CRC-presence verification | High | Proposed |
 | 10.4 | New GPS CLI functionality | Medium | Proposed |
@@ -125,3 +125,39 @@ After each increment, update this document with exact baseline/target commits, a
 ## 7. Evidence and limitations
 
 This handover consolidates the previous source-level assessment supplied by the user and the Stage 9.6 user-confirmed test results. Release metadata, commit count and source-level findings are carried forward from that assessment, not independently revalidated during handover creation. No Stage 10 code change, build, hardware test or publication has been performed. The exact full watch baseline SHA and current HEAD must be verified before implementation.
+
+
+## 8. Stage 10.1 implementation record — 2026-12-07
+
+Verified GitHub HEAD `916d4b34b30eae84d0b20bb3dabc68c55cb4fade`; its gitlink remains `75b04ef06def54b348400cb1b138afb6749ffd4f`. Uploaded EngineReceive.cpp Git blob matches HEAD (`684f38c6d13517ca62ce5f24f1f764f61b7ccbd1`). Upstream comparison confirmed 293 commits and target tag `companion-v1.19.0` identical to `a2921870ce519bc05db29e1a8aa6d717ba19624c`.
+
+Changed `meshcore/MeshCoreEngine/EngineReceive.cpp`: use upstream `ContactInfo::isEmptySlot()` when mirroring ordered peer candidates. Preserve populated transient slots, permanent and self-key authorization, ordering and cap. Clear authorization metadata and return zero on candidate count mismatch. `docs/DEVELOPMENT.md` records intended new dependency pin. No data schema, SDK, UI, power or application version changes. No files to delete. Source comparison of BaseChatMesh, Dispatcher header and Identity changes found additive virtual hooks, a diagnostic flag and platform-specific crypto fix; UTF-8 header is header-only. Full compilation/API audit is not complete. Stage 10.2–10.7 remain pending.
+
+Focused C++17 host check compiled the actual modified search function with modeled owner/upstream APIs and UBSan: passed empty slots, zero-prefix and collisions, transient authorization, self exclusion, reset, candidate limit and count mismatch. This is not a full native engine or RF test. No ESP-IDF toolchain or direct Git network access in assistant environment; no actual new submodule checkout or full build performed.
+
+### Install and verify locally
+
+Extract the Stage 10.1 overlay at the project root. Use the existing Git checkout, not the uploaded source archive. First inspect root status and submodule cleanliness, including ignored files. Stop if unexpected local modifications or conflicts exist; preserve user work. Then run the following in a PowerShell ESP-IDF terminal, from project root, stopping on any command failure:
+
+```powershell
+git status --short
+git ls-files --stage -- third_party/MeshCore
+git -C third_party/MeshCore status --short --untracked-files=all --ignored=matching
+git -C third_party/MeshCore fetch origin refs/tags/companion-v1.19.0
+git -C third_party/MeshCore rev-parse 'FETCH_HEAD^{commit}'
+```
+
+The last output must be `a2921870ce519bc05db29e1a8aa6d717ba19624c`. Only if clean and verified, continue:
+
+```powershell
+git -C third_party/MeshCore checkout --detach a2921870ce519bc05db29e1a8aa6d717ba19624c
+git add -- third_party/MeshCore
+git ls-files --stage -- third_party/MeshCore
+idf.py reconfigure
+idf.py build
+idf.py flash monitor
+```
+
+Staging the gitlink is necessary because EnsureSubmodules.cmake follows the Git index. Verify mode 160000 and exact new SHA in the index before building. No commit/push is required for testing. Do not erase NVS or format SD. Check ordinary startup, BLE reconnect/contact list, private/channel messaging in both directions, delivery/ACK, and anonymous response if test peer available; confirm existing power/display and shutdown behavior. Send actual build errors or target results. The assistant does not publish; user updates GitHub after stage acceptance. If rollback is needed and the submodule is clean, checkout the previous exact SHA, stage the old gitlink and restore only the three overlay files from the original baseline after preserving any edits. Do not reset unrelated work.
+
+Next: complete Stage 10.1 native build and acceptance, then Stage 10.2 text/ACK/CLI validation.

@@ -80,11 +80,12 @@ namespace meshcore::engine {
     int NativeEngine::Chat::searchPeersByHash(const uint8_t *hash){
         const int count=BaseChatMesh::searchPeersByHash(hash);
         std::memset(peer_valid_,0,sizeof(peer_valid_));std::memset(peer_keys_,0,sizeof(peer_keys_));
-        // Mirror only the upstream search ordering, not its crypto or storage.
+        // Mirror v1.19.0 ordering, including the all-zero public-key exclusion.
+        // Populated transient slots still consume a candidate index even if unauthorized.
         // Reserved slots are valid only for the current transmitted anonymous request.
         ContactInfo c{};int match=0;
         for(int i=0;i<getTotalContactSlots() && match<count && match<MAX_SEARCH_RESULTS;++i){
-            if(getContactByIdx(i,c) && c.id.isHashMatch(hash)){
+            if(getContactByIdx(i,c) && !c.isEmptySlot() && c.id.isHashMatch(hash)){
                 const bool permanent=c.type>=ADV_TYPE_CHAT&&c.type<=ADV_TYPE_SENSOR;
                 const auto &pending=owner_.advanced_;
                 const bool temporary=c.type==ADV_TYPE_NONE&&owner_.transient_.matches(c.id.pub_key)&&
@@ -93,7 +94,13 @@ namespace meshcore::engine {
                 std::memcpy(peer_keys_[match],c.id.pub_key,32);++match;
             }
         }
-        meshcore_port::crypto::wipe(&c,sizeof(c));return count;
+        meshcore_port::crypto::wipe(&c,sizeof(c));
+        // Fail closed if the mirrored candidate count ever diverges.
+        if(match!=count){
+            std::memset(peer_valid_,0,sizeof(peer_valid_));std::memset(peer_keys_,0,sizeof(peer_keys_));
+            return 0;
+        }
+        return count;
     }
     void NativeEngine::Chat::getPeerSharedSecret(uint8_t *dest,int i){
         // Keep inactive reserved-slot keys out of the real ECDH operation. The callback
