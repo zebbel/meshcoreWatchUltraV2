@@ -2,7 +2,7 @@
 
 [History](README.md) · [Current architecture](../ARCHITECTURE.md)
 
-**Baseline:** [`ac206a8d4c77d1401f24616ac5170b930ec51e45`](https://github.com/zebbel/meshcoreWatchUltraV2/tree/ac206a8d4c77d1401f24616ac5170b930ec51e45), user-published after Stage 7. The user accepted Stage 7 for development and explicitly declined further testing. Stage 8 is the next user-owned watch application milestone. No new firmware tests or release authorized by this documentation change.
+**Historical Stage 7 baseline:** [`ac206a8d4c77d1401f24616ac5170b930ec51e45`](https://github.com/zebbel/meshcoreWatchUltraV2/tree/ac206a8d4c77d1401f24616ac5170b930ec51e45), user-published after Stage 7. The user accepted Stage 7 for development and explicitly declined further testing. Stage 8 is the next user-owned watch application milestone. Historical status only; see the current Stage 10.7 validation record below.
 
 | Stage | Development status | Evidence / qualification |
 | --- | --- | --- |
@@ -111,3 +111,53 @@ User log: 2026-12-04 18:03:53, ESP-IDF 6.1.1, `d7adbf3-dirty`, ELF `1d94d8af8`; 
 ### Stage 8.7 framework closeout
 
 See [regression and cleanup](../watch_ui/Regression.md) and [living specification](../WATCH_UI_STAGE8.md). Actual owner and model host regression after local candidate removal of the comment-only source: 8,207 model assertions; 274 default-owner assertions/31 wait checkpoints; 150 independent-owner assertions/13 checkpoints; strict C++17/UBSan passed. Mocked hardware/RTOS/LVGL, no native ESP-IDF toolchain here. No new runtime behavior, release or GitHub publication by assistant. Native cleanup rebuild and user publication pending; Stage 8.8 reference application follows, then Stage 9 measurement.
+
+
+## Stage 10.7 final regression (7 December 2026)
+
+**Baseline:** `78129ddf770861697f8d8234c309270e7ace37af`; pinned MeshCore `a2921870ce519bc05db29e1a8aa6d717ba19624c`, ESP-IDF 6.1.1, LVGL 9.5.0, companion protocol v14. Host regression and documentation complete; final physical acceptance pending. See [handover section 17](../../MESHCORE_V1_19_UPDATE_HANDOVER.md#17-stage-107-final-regression-and-documentation--2026-12-07). No production source changed. Five fresh host suites passed 191,702 assertions under ASan/UBSan; 13 mock CMake registration checks passed. Full native build not run here. The published 10.6 tree omitted the three host test files; they are re-delivered unchanged. For Linux/WSL, `python3 tests/host/telemetry_subscriptions.py` reruns the delivered telemetry suite.
+
+### Final practical target gate
+
+Run `git ls-files --stage -- third_party/MeshCore` and `git -C third_party/MeshCore rev-parse HEAD`; both must report the pinned commit (index mode 160000). Check for unexpected local changes before building. Extract the 10.7 overlay into the existing checkout; run `idf.py build`, then `idf.py flash monitor` for a fresh target test if needed. No NVS erase, SD formatting, fullclean or dependency update required. Record each row Passed / Failed / Not run / Deferred, with evidence. Restore user settings after any temporary changes. All rows below start Not run **for this final pass**, even where earlier evidence exists.
+
+| ID | Practical test | Previous evidence | Final pass |
+|---|---|---|---|
+| R01 | Native build and normal startup; pinned dependency, no unexpected CMake/config changes | 10.5a build/startup passed | Not run |
+| R02 | Existing identity, contact/channel counts, settings and bond preserved | 10.5a contacts/channels and bond passed | Not run |
+| R03 | Android BLE connect, contact list, disconnect/reconnect without new pairing | 10.1 / 10.5a passed | Not run |
+| R04 | Private messages TX/RX and ACK/delivery status | 10.1/10.2/10.5a ordinary messaging passed | Not run |
+| R05 | Channel messages TX/RX; German text and emoji | Earlier messaging passed; explicit multilingual edge evidence limited | Not run |
+| R06 | `ver`, `board`, `get name`, `gps`, `gps fix` return sensible replies | 10.4a cleanup passed | Not run |
+| R07 | Current timezone and BLE name readback/persistence; watch clock unaffected | 10.5a persistence passed | Not run |
+| R08 | Software reboot with USB and battery; BLE reconnect | 10.5a five USB + five battery passed | Not run |
+| R09 | Display sleep/wake, wrist, touch and buttons | 9.6 accepted; 10.5a display passed | Not run |
+| R10 | Normal messaging while on battery, display asleep/wake | Earlier ordinary regression passed | Not run |
+| R11 | USB plug/unplug and standalone charger detection | 10.5a passed | Not run |
+| R12 | Normal battery-only graceful shutdown; shutdown veto on USB | 10.5a passed | Not run |
+| R13 | No retired `PowerDiag` or `CliDiag` reports; ordinary logs retained | 9.6 accepted and 10.4a cleanup passed | Not run |
+
+### Specialized acceptance / explicit deferral register
+
+Use a suitable controlled test setup; never risk existing identity, contacts, bonding or power safety just to exercise a destructive or fault case. An unavailable setup is a reason to record Not run or request a deferral, not a pass. Physical GPS time sync may change the clock; verify correct UTC first and restore settings after testing.
+
+| ID | Outstanding case | Status |
+|---|---|---|
+| S01 | Full 510-contact dataset and phone list sync (use test data/backups) | Not separately verified on hardware |
+| S02 | Peer hash collisions, empty slots, transient anonymous response authorization; direct/flood ACK retry | Historical focused host/ordinary tests; special physical cases not separately established |
+| S03 | Malformed UTF-8/padding, short and maximum CLI frames on actual transport | Historical host and general target acceptance; special target evidence incomplete |
+| S04 | Valid CRC reception, invalid CRC and CRC-absent RF rejection using appropriate test sender | Ordinary RF accepted; negative cases host-only |
+| S05 | Existing phone GPS custom-variable settings | Not run |
+| S06 | `gps once` while configured GPS disabled | Not run |
+| S07 | Physical GPS fix and release after one-shot | Not run |
+| S08 | `gps period 5m` and readback | Not run |
+| S09 | `gps period 0` / `gps off` and restore previous mode | Not run |
+| S10 | Invalid GPS intervals rejected | Not run on target |
+| S11 | `gps sync` with valid GNSS UTC | Not run |
+| S12 | Combined `gps once -s` | Not run |
+| S13 | Legacy integer timezone migration, signed fractional setters and invalid offsets | Host verified; physical persistence confirmed, detailed cases not separately reported |
+| S14 | Live BLE-name save without disconnect, reset to generated default after reboot, reconnect with existing bond; remote mutation rejected | Host verified; custom name/persistence confirmed, remaining detailed cases not separately reported |
+| S15 | Compatible client/repeater subscribe, update, unsubscribe, expiry, scoped/direct RF, BLE reconnect | Host verified; physical interoperability not run |
+| S16 | Electrical I2C fault injection and exhausted recovery behavior | Simulated only; no intentional fault injection on user's watch required |
+
+Full optional GPS_GUARD policy was not enabled (outside selected implementation); independent electrical power measurements previously declined. These are not new mandatory feature implementations. Older firmware cannot read v2 device preferences after save; do not downgrade blindly. The original PMU I2C electrical cause remains unknown, despite ten successful reboot tests. Complete final practical tests and explicitly agree disposition of specialized untested cases before closing Stage 10. No release or GitHub publication by assistant.
