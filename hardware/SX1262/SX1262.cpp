@@ -21,6 +21,9 @@ namespace hardware::sx1262 {
         constexpr uint16_t cad_done = 0x0080, cad_detected = 0x0100, timeout_irq = 0x0200;
         constexpr uint16_t rx_mask = rx_done | header_error | crc_error | timeout_irq;
         constexpr uint16_t normal_mask = rx_mask | tx_done;
+        // LoRa explicit RX header CRC-present flag (not the configured TX CRC).
+        constexpr uint16_t rx_header_crc_register = 0x076b;
+        constexpr uint8_t rx_header_crc_mask = 0x10;
         constexpr size_t transfer_size = 260;
         // Target-tested SPI timing: 4 MHz produced invalid control responses.
         constexpr int spi_clock_hz = 1000000;
@@ -195,9 +198,27 @@ namespace hardware::sx1262 {
             ESP_LOGI(tag, "Continuous RX recovered");
             return ESP_OK;
         }
+        // Called only for a completed RX after freezing the radio in standby.
+        // In explicit header mode a transmitter may omit the payload CRC even
+        // when our own packet parameters enable it. A clear CRC-error IRQ alone
+        // is therefore insufficient. Require a positive header indication.
+        esp_err_t require_rx_payload_crc(){
+            const uint8_t cmd[] = {0x1d, uint8_t(rx_header_crc_register >> 8),
+                uint8_t(rx_header_crc_register), 0, 0};
+            uint8_t rx[sizeof(cmd)]{};
+            const auto err = transfer(cmd, rx, sizeof(cmd));
+            if(err != ESP_OK) return err;
+            // ReadRegister: status in the address-following dummy byte,
+            // then register data. Never trust data from an invalid reply.
+            const uint8_t mode = rx[3] & 0x70;
+            if((mode != 0x20 && mode != 0x30) || command_failed(rx[3])) return ESP_ERR_INVALID_RESPONSE;
+            return (rx[4] & rx_header_crc_mask) ? ESP_OK : ESP_ERR_INVALID_CRC;
+        }
         esp_err_t read_packet(Packet &packet){
+            auto err = require_rx_payload_crc();
+            if(err != ESP_OK) return err;
             const uint8_t buf_cmd[] = {0x13, 0, 0, 0}; uint8_t buf[4]{};
-            auto err = transfer(buf_cmd, buf, sizeof(buf_cmd));
+            err = transfer(buf_cmd, buf, sizeof(buf_cmd));
             if(err != ESP_OK) return err;
             if(!valid_mode(buf[1]) || command_failed(buf[1]) || !buf[2]){
                 return ESP_ERR_INVALID_RESPONSE;
@@ -448,10 +469,21 @@ namespace hardware::sx1262 {
         // Freeze packet buffer before reading; resume continuous RX afterwards.
         err=standby(); if(err!=ESP_OK) return fault(err);
         Packet next{};
-        if(flags & crc_error) err=ESP_ERR_INVALID_CRC;
-        else if(flags & header_error) err=ESP_ERR_INVALID_RESPONSE;
-        else if(flags & timeout_irq) err=ESP_ERR_TIMEOUT;
-        else err=read_packet(next);
+        if(!(flags & (crc_error | header_error | timeout_irq))){
+            // A terminal error can latch between the initial IRQ read and
+            // standby. Recheck a candidate packet with RX now frozen, before
+            // trusting its header or buffer. Initial errors stay rejected.
+            err=get_irq(flags);
+            if(err==ESP_OK && ((flags & (tx_done | cad_done | cad_detected)) || !(flags & rx_done)))
+                err=ESP_ERR_INVALID_RESPONSE;
+        }
+        if(err==ESP_OK){
+            if(flags & crc_error) err=ESP_ERR_INVALID_CRC;
+            else if(flags & header_error) err=ESP_ERR_INVALID_RESPONSE;
+            else if(flags & timeout_irq) err=ESP_ERR_TIMEOUT;
+            else if(flags & rx_done) err=read_packet(next);
+            else err=ESP_ERR_INVALID_RESPONSE;
+        }
         const auto restore=resume_rx(); if(restore!=ESP_OK) return restore;
         if(err==ESP_OK && next.length){ packet=next; available=true; }
         return err;

@@ -1,4 +1,4 @@
-> **Current status (6 December 2026):** Published baseline `7b04bd3d3abc08f94733c8e0b9f21c3270fa7e17` includes native-verified shutdown safety, BLE interval policy and SDK IRAM fast path. Stage 9.4 functionally accepted; Stage 9.6 cleanup implemented, target verification pending. Charging and disconnected advertising investigations skipped by user. No electrical savings measured or new release authorized.
+> **Current status (7 December 2026):** Stage 9.6 target cleanup accepted and user-published. Stage 10.1 upstream MeshCore v1.19.0 integration accepted (11/11 checks); Stage 10.2 message/CLI compatibility accepted (16/16 user-reported checks) and centralized 510-contact capacity user-published at `c1b4bbc4e9ededacfc38d04cb7f86c514e067a98`. Stage 10.3 native SX1262 CRC-presence gate implemented and simulated host checks passed; target verification pending. See [Stage 10 handover](../MESHCORE_V1_19_UPDATE_HANDOVER.md) for current scope, evidence, and install/test instructions. No new release authorized; no electrical savings measured.
 
 # Development roadmap
 
@@ -18,7 +18,13 @@
 | 9.2b | Slow charging investigation — skipped by user; charging now works normally |
 | 9.3 | Optimize unnecessary wake-ups — 9.3.1 BLE interval optimization passed and published; 9.3.2 disconnected advertising skipped by user |
 | 9.4 | Optimize CPU active time — SDK PM/idle IRAM fast path; native measurement, functional acceptance and publication complete |
-| 9.6 | Cleanup, documentation and regression — implemented; target verification pending |
+| 9.6 | Cleanup, documentation and regression — user-confirmed target acceptance and publication |
+| 10.1 | MeshCore v1.19.0 integration and peer mapping — target accepted; user-published `4efa380c` |
+| 10.2 | UTF-8/padding, ACK and CLI compatibility — target accepted; user-published `c1b4bbc4` |
+| 10.2a | Centralized 510-contact capacity — user-published `c1b4bbc4`; full-capacity test not separately verified |
+| 10.3 | Native SX1262 CRC-presence verification — implemented; host simulation passed; target verification pending |
+| 10.4–10.6 | GPS CLI, fractional timezone/custom BLE name, telemetry evaluation — proposed; not started |
+| 10.7 | Final selected-scope regression and documentation — pending |
 
 See [current documentation](README.md), [WatchUI specification](WATCH_UI_STAGE8.md), [display performance history](history/DisplayPerformance.md) and [validation](history/Validation.md). The following earlier milestone narratives retain historical decisions and evidence.
 

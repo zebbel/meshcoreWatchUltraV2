@@ -1,7 +1,7 @@
 # MeshCoreWatch Ultra V2 — Stage 10: MeshCore v1.19.0 update
 
 **Handover date:** 2026-12-06  
-**Status (2026-12-07):** Stage 10.1 passed all 11 user target checks and is user-published at `4efa380cb269722871535164c6a6d22a2d25b6b5`. Stage 10.2 source overlay implemented and host checks passed; native build/watch acceptance and publication pending.  
+**Status (2026-12-07):** Stage 10.1 passed 11/11 and Stage 10.2 passed 16/16 user-reported target checks. Stage 10.2 and centralized 510-contact capacity are user-published at `c1b4bbc4e9ededacfc38d04cb7f86c514e067a98`. Stage 10.3 native CRC-presence gate implemented; simulated host checks passed; native build/watch acceptance and publication pending.  
 **Repository:** [zebbel/meshcoreWatchUltraV2](https://github.com/zebbel/meshcoreWatchUltraV2), branch `main`  
 **Release/publication:** Not authorized.
 
@@ -13,8 +13,9 @@ Update the native MeshCore dependency and integrate applicable reliability/secur
 |---|---|
 | Pre-update watch production commit | `b4007151` (historical previous assessment) |
 | Stage 10.2 starting GitHub baseline | `4efa380cb269722871535164c6a6d22a2d25b6b5` (verified HEAD after user publication of 10.1) |
+| Stage 10.3 starting GitHub baseline | `c1b4bbc4e9ededacfc38d04cb7f86c514e067a98` (verified HEAD after 10.2 and contact-capacity publication) |
 | Previous MeshCore pin | `75b04ef06def54b348400cb1b138afb6749ffd4f` |
-| Current MeshCore gitlink | `a2921870ce519bc05db29e1a8aa6d717ba19624c` (verified at Stage 10.2 baseline) |
+| Current MeshCore gitlink | `a2921870ce519bc05db29e1a8aa6d717ba19624c` (verified at Stage 10.3 baseline) |
 | Target MeshCore release | `companion-v1.19.0`, reported released 2026-12-03 |
 | Target commit | `a2921870ce519bc05db29e1a8aa6d717ba19624c` |
 | Upstream commits since pin | 293 (previous assessment) |
@@ -43,13 +44,14 @@ Preserve 100 Hz tick rate, two idle ticks (20 ms), 80–240 MHz DFS, accepted SD
 
 ## 3. Stage 10 roadmap
 
-The user authorized Stage 10.1 and Stage 10.2 in this development chat, with complete changed/new files delivered in ZIP for local build and watch testing. The user publishes each accepted stage; subsequent stages remain proposals until agreed. Stage 10.7 is required to close the selected scope.
+The user authorized Stages 10.1–10.3 and the 510-contact side increment in this development chat, with complete changed/new files delivered in ZIP for local build and watch testing. The user publishes each accepted stage; subsequent stages remain proposals until agreed. Stage 10.7 is required to close the selected scope.
 
 | Stage | Objective | Priority | Status |
 |---|---|---|---|
 | 10.1 | Update submodule and align native peer-search mapping | High | 11/11 target checks passed; user-published `4efa380c` |
-| 10.2 | Validate text security, ACK routing and CLI reply buffers | High | Source implemented; host checks passed; target acceptance pending |
-| 10.3 | Native SX1262 CRC-presence verification | High | Proposed |
+| 10.2 | Validate text security, ACK routing and CLI reply buffers | High | 16/16 target checks reported passed; user-published `c1b4bbc4` |
+| 10.2a | Centralized 510-contact capacity | Approved | User-published `c1b4bbc4`; full 510-contact dataset not separately verified |
+| 10.3 | Native SX1262 CRC-presence verification | High | Source implemented; simulated host checks passed; native acceptance pending |
 | 10.4 | New GPS CLI functionality | Medium | Proposed |
 | 10.5 | Fractional timezone and custom BLE name | Medium | Proposed |
 | 10.6 | Evaluate telemetry subscriptions | Optional | Proposed |
@@ -75,7 +77,7 @@ The user authorized Stage 10.1 and Stage 10.2 in this development chat, with com
 
 - [PR #3739](https://github.com/meshcore-dev/MeshCore/pull/3739): reject received LoRa packets whose header indicates no payload CRC.
 - Native SX1262 currently enables CRC and checks CRC-error IRQ, but prior review found no explicit check that received packets contain CRC. Review `hardware/SX1262/SX1262.cpp`, native radio adapter and error reporting.
-- Implement the equivalent native protection using verified SX1262 behavior, not RadioLib code. Test valid CRC, invalid CRC and absent CRC; verify rejected frames never reach the protocol engine and normal RX/TX continues. Exact register/API approach remains to be verified before implementation.
+- Implement the equivalent native protection using verified SX1262 behavior, not RadioLib code. Test valid CRC, invalid CRC and absent CRC; verify rejected frames never reach the protocol engine and normal RX/TX continues. Implemented as native register `0x076B` bit 4 verification with validated SPI status and post-standby IRQ recheck; see section 10 for implementation, simulation and target gates.
 
 ### 10.4–10.6 — Optional follow-on scope
 
@@ -193,3 +195,34 @@ Extract the Stage 10.2 ZIP in the existing project root based on `4efa380c`; ver
 5. Confirm no new `PowerDiag`, BLE power settings and ordinary messaging unaffected. Report failures/logs; do not publish before acceptance. User publishes after acceptance and assistant updates next handover from verified HEAD.
 
 Stage 10.2 source ZIP is not a release. No commit/push/merge by assistant. No native test results yet; no Stage 10.3 driver change included.
+
+
+### Stage 10.2/10.2a target acceptance and publication
+
+On 7 December 2026 the user reported PASSED for all 16 Stage 10.2 checks: native build, boot, BLE/contact list, private and channel send/receive, German characters, emoji, multiline text, private ACK, BLE reconnect, display sleep/wake, battery/USB, remote CLI, reflected prefix, signed messages and flood-path ACK retry (the latter four were marked conditional in the supplied checklist). These are user-reported functional results; no separate detailed RF trace, maximum-length reply, or malformed-frame injection evidence was provided. The user then confirmed GitHub updated. Verified `main` HEAD `c1b4bbc4e9ededacfc38d04cb7f86c514e067a98` (`Text security, ACK and CLI`) and unchanged MeshCore gitlink `a2921870ce519bc05db29e1a8aa6d717ba19624c`. This supersedes historical pending status above.
+
+Side increment 10.2a: user requested 510 contacts within v14 rather than a 1000-contact workaround. Verified current `MeshCoreStorageConfig.h` defines `max_contacts = 510` and statically requires an even value from 2 through 510; `MeshCorePort/CMakeLists.txt` derives the upstream compile definition from that value. No protocol capacity workaround; v14 encodes 510 as 255. Ordinary contact-list operation was reported passed in Stage 10.2; full 510-contact database and measured memory use remain unverified. Keep these changes in all subsequent stages.
+
+## 10. Stage 10.3 implementation record — 2026-12-07
+
+Baseline: `c1b4bbc4e9ededacfc38d04cb7f86c514e067a98`. MeshCore dependency remains `a2921870ce519bc05db29e1a8aa6d717ba19624c` (v1.19.0), protocol v14. The uploaded source archive and existing overlays were used as working copies; the Git blob hashes of all four files changed in this increment, plus the driver public header, `RadioAdapter.cpp` and port CMake file, match the verified GitHub baseline after normalization of line endings where needed. Current capacity 510 and its CMake linkage separately verified in the published source. User explicitly authorized this stage; publication remains the user's action after acceptance.
+
+### Changed files and implementation
+
+- `hardware/SX1262/SX1262.cpp`: native CRC presence gate on completed explicit-header LoRa receive. Verified upstream [PR #3739](https://github.com/meshcore-dev/MeshCore/pull/3739) rejects payloads where the header specifies no CRC. The register address `0x076B` and bit 4 are corroborated by [RadioHead SX126x definitions](https://github.com/mcauser/RadioHead/blob/master/RH_SX126x.h) and the [RadioLib SX126x accessor](https://github.com/jgromes/RadioLib/blob/master/src/modules/SX126x/SX126x.cpp). Semtech SX1261/2 data sheet §13.2.2, table 13-25 specifies the `ReadRegister` SPI transaction. No RadioLib dependency or copied radio implementation.
+- Before reading the RX buffer, recheck IRQ flags after the existing standby transition for a previously clean RX candidate. Reject new terminal errors, missing RX_DONE or inconsistent IRQ results. Read the received CRC flag with existing native transfer/lock/BUSY handling, verify standby and command status, then reject absent CRC with `ESP_ERR_INVALID_CRC`. SPI failure and invalid reply fail closed. Existing CRC-error/header-error/timeout rejection remains. Only verified successful reads can set `available=true`, after successful RX restoration. `RadioAdapter` already increments its error count, records `last_error` and returns zero bytes on an error, so no adapter change was needed. No new counter, log spam, public API, packet schema, task, timer, IRQ mask or polling mode.
+- `docs/hardware/SX1262.md`, `docs/ROADMAP.md`, and this handover document updated. Only the four complete changed files are delivered; no source deletions, dependency update, SDK configuration edit, data migration, EEZ/application change or application version increment. All other firmware paths are unchanged. Existing continuous RX/standby/buffer design is retained. The candidate path now performs two additional SPI reads (frozen IRQ and CRC register); actual power/time and behavior with closely spaced packets have not been measured. Valid CRC indicates physical-layer integrity checking, not sender authentication; existing MeshCore validation is still required.
+
+### Actual host verification
+
+C++17 built the complete edited `SX1262.cpp` and unchanged native `RadioAdapter.cpp` using the actual public headers and mocked ESP-IDF, GPIO, SPI, board and peripheral functions. The local adapter used the earlier uploaded upstream `Dispatcher.h` (the target header comparison showed only an additive diagnostic flag); no claim of full v1.19.0 target compilation. GCC with `-Wall -Wextra -Werror -Wno-unused-parameter -fsanitize=address,undefined` passed **2,354 assertions**, including all 256 possible CRC-register bytes; correct address, transfer layout, status byte and bit; present/absent CRC; CRC-error IRQ, header error and timeout; unexpected/missing RX_DONE after standby; terminal error latched during standby transition; SPI and invalid-status replies; buffer not read on rejection; unchanged output and no accepted RX accounting on rejection; IRQ drained and RX resumed; maximum 255-byte packet; signal preservation; valid receive after rejection; existing final CAD, TX completion and RX after TX; and no delivery when RX restoration fails. Idle receive performs no SPI. These are modeled-device checks, not physical RF or timing tests. The temporary host harness is not shipped or installed in firmware. ESP-IDF is not available in the assistant environment.
+
+### Install and target acceptance
+
+Extract the Stage 10.3 ZIP over the existing local checkout at `c1b4bbc4e9ededacfc38d04cb7f86c514e067a98`. No files need deleting. Do not update submodules, erase flash/NVS or format SD. Use the usual `idf.py build`, then `idf.py flash monitor`.
+
+1. Native build/startup, smartphone BLE/contact list, reception of ordinary MeshCore advertisements and private/channel messages, outgoing messages and ACKs, normal repeated RX/TX. Verify valid packets still work after an extended display-off interval on battery and after reconnect. Confirm display wake and normal battery/USB behavior. Report actual results and any errors/logs.
+2. If a separate controlled radio test fixture is available, exercise a normal explicit-header CRC-enabled test packet, a comparable no-CRC test packet, and a deliberately corrupted CRC-enabled test packet. Use only owned test radios within authorized RF settings; do not modify the watch's production TX CRC. Confirm the valid packet is received, the two invalid cases are not delivered to MeshCore/raw log, and normal valid reception resumes after each rejection. Existing `RadioStatus.receive_errors`/`last_error` may be inspected through the existing status API or available companion statistics; do not add a permanent diagnostic task. An absent-CRC packet that never reaches the receiver is not sufficient proof of the new gate; use a fixture that confirms the receive/error outcome. If no suitable fixture is available, record the two negative RF tests as not run/deferred rather than claim physical verification.
+3. No new release or publication by assistant. After ordinary native acceptance and explicit recording of any deferred specialized RF checks, the user decides whether to publish. Next stage 10.4 GPS CLI requires agreed scope; do not start it automatically.
+
+Stage 10.3 implementation and host checks complete; native build, hardware acceptance, specialized CRC RF checks and user publication pending.
