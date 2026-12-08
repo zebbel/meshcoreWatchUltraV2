@@ -43,21 +43,6 @@ Resume invalidates the root and clears the previous full-screen identity. A prio
 
 The owner acquires `ESP_PM_CPU_FREQ_MAX` during service/full refresh, through final drain, then releases it. The system ceiling is 240 MHz, minimum 80 MHz. Lock create/acquire failure falls back with a warning; release failure is fatal to avoid leaking a PM lock. The root CMakeLists applies private `-O2` to the pinned LVGL component after project configuration; other components, SDK configuration and assertions are unchanged. No custom build arguments or cache options. Neither rendering mode nor CPU boost has a legacy A/B switch. No new task, periodic tick or independent wake mechanism.
 
-## Diagnostics
+## Operational logging
 
-The standard build logs initialization, mode (`dirty` for screen-sized PARTIAL, `partial` for small-buffer fallback), allocation warnings and faults. Routine per-refresh INFO timing is disabled. For a deliberate performance measurement, set `log_refresh_timings = true` in [LvglPort.cpp](../../watch_ui/LvglPort/LvglPort.cpp), build/flash normally, and restore false afterward. Driver counters remain available; when disabled the port skips diagnostic clock sampling, statistics snapshots and first-flush timestamping. There is no separate test firmware. When enabled the report occurs only after a pass submits pixels, never on an idle or asleep pass.
-
-| Field | Meaning |
-| --- | --- |
-| `wall` | Elapsed service/full refresh through final DMA completion, excluding log output. |
-| `lvgl_other` | Wall minus measured copy, conversion, submit, blocking drain and TE waits; includes rendering, other LVGL work and scheduling. |
-| `copy`, `convert` | PSRAM-to-scratch copy; native-order byte swap (normally zero with LVGL). |
-| `submit`, `wait` | SDK submission and blocking drain times. |
-| `inflight<=` | Submission-to-drain elapsed sum, including overlapping work; not wire-only time or additive to wall. |
-| `transfers`, `bytes` | Successful color submissions and payload bytes in the pass. Full screen: 411,640 B, normally 21 submissions; a 40-row band: 32,800 B, one submission. |
-| `te_wait`, `te_edges`, `te_timeouts` | TE wait elapsed and edge/timeout deltas. Only complete visible synchronous frames wait. |
-| `mode`, `cpu`, `boost` | Buffer capacity mode, CPU frequency snapshots and lock acquisition result. |
-| `before_flush`, `flush_phase` | Time to first validated flush; remaining elapsed time through final DMA completion. Later band rendering, TE and scheduling can be included in the latter. |
-| `screen` | Active LVGL screen pointer, not a stable screen ID. |
-
-See [CO5300](../hardware/CO5300.md) for QSPI settings and TE fallback; [display performance history](../history/DisplayPerformance.md) for actual watch measurements. Do not treat timing as a physical power measurement. The test Main logo remains in the user-owned EEZ export; no SD image loader is planned until a real application requirement arises.
+The standard build logs initialization, mode (`dirty` for screen-sized PARTIAL, `partial` for small-buffer fallback), allocation warnings and faults. Stage 11 removes retired refresh profiling and driver timing counters. Rendering, TE synchronization, DMA completion, fallback and CPU boost locks remain unchanged. See [CO5300](../hardware/CO5300.md) and [display performance history](../history/DisplayPerformance.md) for historical measurements. No SD image loader is planned until a real application requirement arises.

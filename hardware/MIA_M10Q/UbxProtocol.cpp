@@ -3,9 +3,7 @@
 
 namespace hardware::gps::detail {
 namespace {
-    uint16_t u16(const uint8_t *p) {
-        return static_cast<uint16_t>(p[0] | (static_cast<uint16_t>(p[1]) << 8));
-    }
+    uint16_t u16(const uint8_t *p) { return static_cast<uint16_t>(p[0] | (static_cast<uint16_t>(p[1]) << 8)); }
     uint32_t u32(const uint8_t *p) {
         return static_cast<uint32_t>(p[0]) | (static_cast<uint32_t>(p[1]) << 8) |
                (static_cast<uint32_t>(p[2]) << 16) | (static_cast<uint32_t>(p[3]) << 24);

@@ -42,7 +42,6 @@ L -->|No| M
 | `bool is_available()` | Probe card detect and latch observed removal. |
 | `esp_err_t is_inserted(bool &inserted)` | Physical card detect read. |
 | `esp_err_t get_card_info(CardInfo &info)` | Get card metadata; check result. |
-| `void log_consumers()` | Diagnostic named-owner logging. |
 | `explicit Session(const char *consumer, uint32_t timeout_ms = 10000)` | Acquire exclusive filesystem interval; requires existing request. |
 | `~Session()` | RAII close; all FILE*/DIR* must be closed first. |
 | `bool Session::ok() const` | Whether session lock acquired. |

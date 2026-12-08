@@ -69,7 +69,7 @@ The existing native engine uses full-key authorization for matching pending requ
 
 #### Verification
 
-Host regression suite (Linux/WSL, Python 3 and GCC C++17): `python3 tests/host/telemetry_subscriptions.py`. Actual selected native source functions and headers are compiled with simulated dependencies under ASan/UBSan; 39,535 assertions passed. Does not verify BLE encryption, RF routing, repeater implementation or Android UI. For physical acceptance, use a compatible client that can send command 50 and consume unsolicited 0x8C frames; verify subscribe, sensor-change push, normal requests/messaging concurrently with pushes, unsubscribe and expiry, BLE reconnect without replay, and direct/scoped-flood cases if available. If no such client or repeater is available, mark this optional physical test deferred. The official Android client has not been verified to expose subscriptions. See [handover](../../MESHCORE_V1_19_UPDATE_HANDOVER.md) for precise test scope.
+Historical Stage 10.6 verification covered selected native command/response handling (39,535 assertions). This does not verify physical BLE/RF or client/repeater interoperability. No host tests, runners or SDK stubs are retained or required.
 
 
-Stage 10.7 re-delivers the three host telemetry regression files because the verified Stage 10.6 published tree (`78129dd`) contains the documentation but not `tests/host/`. The same suite passed 39,535 assertions again on the reconstructed baseline. This does not establish physical Android/repeater interoperability; see [final validation](../history/Validation.md#stage-107-final-regression-7-december-2026).
+Stage 10.7 documentation is user-published at `e98a667`, with no host test files. Physical Android/repeater interoperability remains unconfirmed. Stage 11 preserves protocol v14 and consolidates equivalent wire and dispatch helpers; native acceptance pending.

@@ -220,18 +220,14 @@ namespace hardware::sx1262 {
             const uint8_t buf_cmd[] = {0x13, 0, 0, 0}; uint8_t buf[4]{};
             err = transfer(buf_cmd, buf, sizeof(buf_cmd));
             if(err != ESP_OK) return err;
-            if(!valid_mode(buf[1]) || command_failed(buf[1]) || !buf[2]){
-                return ESP_ERR_INVALID_RESPONSE;
-            }
+            if(!valid_mode(buf[1]) || command_failed(buf[1]) || !buf[2]){ return ESP_ERR_INVALID_RESPONSE; }
             uint8_t cmd[transfer_size] = {0x1e, buf[3], 0}; uint8_t rx[transfer_size]{};
             err = transfer(cmd, rx, size_t(buf[2]) + 3);
             if(err != ESP_OK) return err;
             const uint8_t stat_cmd[] = {0x14, 0, 0, 0, 0}; uint8_t stat[5]{};
             err = transfer(stat_cmd, stat, sizeof(stat_cmd));
             if(err != ESP_OK) return err;
-            if(!valid_mode(stat[1]) || command_failed(stat[1])){
-                return ESP_ERR_INVALID_RESPONSE;
-            }
+            if(!valid_mode(stat[1]) || command_failed(stat[1])){ return ESP_ERR_INVALID_RESPONSE; }
             packet.length = buf[2];
             memcpy(packet.data, rx + 3, packet.length);
             packet.rssi_dbm = -float(stat[2]) / 2.0f;

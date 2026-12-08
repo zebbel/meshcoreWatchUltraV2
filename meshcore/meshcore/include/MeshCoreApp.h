@@ -108,7 +108,6 @@ namespace meshcore {
     // Conversation order and pages are newest insertion first, not sender UTC.
     // A stale revision returns false; empty valid pages return true with written=0.
     // All copies are bounded; caller owns the output buffers (maximum 16 messages).
-    constexpr size_t message_page_capacity=16;
     MessageInboxStatus get_inbox_status();
     bool get_conversation(size_t index,uint32_t revision,ConversationInfo &out);
     bool get_message(uint64_t message_id,MessageInfo &out);

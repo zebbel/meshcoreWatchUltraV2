@@ -1,4 +1,5 @@
 #include "OwnerInternal.h"
+#include "SettingsPolicy.h"
 namespace meshcore::owner {
         esp_err_t activate_companion(CompanionOperation op){
             runtime->engine.discard_discovery();

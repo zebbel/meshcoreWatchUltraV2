@@ -22,10 +22,7 @@ lv_mem_pool_t lv_mem_add_pool(void *mem, size_t bytes)
 
 void lv_mem_remove_pool(lv_mem_pool_t pool) { (void)pool; }
 
-void *lv_malloc_core(size_t size)
-{
-    return size ? heap_caps_malloc(size, LVGL_CAPS) : NULL;
-}
+void *lv_malloc_core(size_t size) { return size ? heap_caps_malloc(size, LVGL_CAPS) : NULL; }
 
 void *lv_realloc_core(void *p, size_t new_size)
 {

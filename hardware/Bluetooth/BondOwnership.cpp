@@ -59,7 +59,8 @@ esp_err_t remember_exclusive_bond(const char *consumer,uint32_t generation){
     uint16_t conn=no_connection;uint32_t link_generation=0;
     {
         Guard g;if(!g.held)return ESP_ERR_TIMEOUT;
-        auto *s=find(consumer);if(!s||!s->active||!s->subscribed||!status.authenticated||!status.encrypted||connection==no_connection||s->session_generation!=generation)return ESP_ERR_INVALID_STATE;
+        auto *s=find(consumer);
+        if(!s||!s->active||!s->subscribed||!status.authenticated||!status.encrypted||connection==no_connection||s->session_generation!=generation)return ESP_ERR_INVALID_STATE;
         for(auto &slot:slots)if(slot.name[0]&& &slot!=s)return ESP_ERR_NOT_SUPPORTED;
         conn=connection;link_generation=status.connection_generation;
     }
@@ -67,7 +68,8 @@ esp_err_t remember_exclusive_bond(const char *consumer,uint32_t generation){
     ble_gap_conn_desc d{};if(ble_gap_conn_find(conn,&d)!=0||!d.sec_state.bonded||!d.sec_state.authenticated||!d.sec_state.encrypted)return ESP_ERR_INVALID_STATE;
     {
         Guard g;if(!g.held)return ESP_ERR_TIMEOUT;
-        auto *s=find(consumer);if(!s||s->session_generation!=generation||connection!=conn||status.connection_generation!=link_generation||!status.authenticated)return ESP_ERR_INVALID_STATE;
+        auto *s=find(consumer);
+        if(!s||s->session_generation!=generation||connection!=conn||status.connection_generation!=link_generation||!status.authenticated)return ESP_ERR_INVALID_STATE;
     }
     char owner[max_name_length+1]{};auto e=load_owner(owner);if(e!=ESP_OK)return e;
     if(!exclusive_scope(owner,consumer))return ESP_ERR_NOT_SUPPORTED;

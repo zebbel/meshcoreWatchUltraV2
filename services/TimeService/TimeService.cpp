@@ -42,6 +42,12 @@ namespace {
         state.valid=true; state.source=source; state.last_sync_utc=static_cast<uint32_t>(t.tv_sec); state.last_error=ESP_OK;
         return true;
     }
+    bool valid_wall_time(int64_t t){return t>=0 && t/second>=rtc::min_utc && t/second<=rtc::max_utc;}
+    void write_rtc(int64_t t){
+        state.rtc_error=valid_wall_time(t)?rtc::write_utc(static_cast<uint32_t>(t/second)):ESP_FAIL;
+        state.rtc_write_pending=state.rtc_error!=ESP_OK;
+        state.rtc_valid=!state.rtc_write_pending;
+    }
     void rtc_check(){
         if(!rtc::is_available()) state.rtc_error=rtc::init();
         state.rtc_available=rtc::is_available();
@@ -51,11 +57,7 @@ namespace {
         // Never let an old RTC overwrite a newer accepted external time after a failed write.
         if(state.rtc_write_pending && state.valid && state.rtc_available){
             const auto t=wall_us();
-            if(t>=0 && t/second>=rtc::min_utc && t/second<=rtc::max_utc){
-                state.rtc_error=rtc::write_utc(static_cast<uint32_t>(t/second));
-                state.rtc_valid=state.rtc_error==ESP_OK;
-                state.rtc_write_pending=!state.rtc_valid;
-            }
+            if(valid_wall_time(t)) write_rtc(t);
         } else if(state.rtc_valid){
             const auto t=wall_us();
             if(!state.valid || t<0 || std::llabs(int64_t(value)*second-t)>2*second){
@@ -83,10 +85,7 @@ namespace {
         if(!rtc::is_available()) state.rtc_error=rtc::init();
         state.rtc_available=rtc::is_available();
         if(state.rtc_available){
-            const auto t=wall_us();
-            state.rtc_error=(t>=0 && t/second>=rtc::min_utc && t/second<=rtc::max_utc) ? rtc::write_utc(static_cast<uint32_t>(t/second)) : ESP_FAIL;
-            state.rtc_write_pending=state.rtc_error!=ESP_OK;
-            state.rtc_valid=!state.rtc_write_pending;
+            write_rtc(wall_us());
         } else state.rtc_valid=false;
         stop_gps();
         state.next_sync_us=scheduler::now_us()+sync_period;
@@ -120,7 +119,7 @@ Status get_status(){portENTER_CRITICAL(&lock); auto s=published; portEXIT_CRITIC
 bool is_valid(){return get_status().valid;}
 esp_err_t read_utc(uint32_t &seconds){
     if(!is_valid()) return ESP_ERR_INVALID_STATE;
-    const auto t=wall_us(); if(t<0 || t/second<rtc::min_utc || t/second>rtc::max_utc) return ESP_ERR_INVALID_STATE;
+    const auto t=wall_us(); if(!valid_wall_time(t)) return ESP_ERR_INVALID_STATE;
     seconds=static_cast<uint32_t>(t/second); return ESP_OK;
 }
 uint32_t now_utc(){uint32_t t=0; read_utc(t); return t;}

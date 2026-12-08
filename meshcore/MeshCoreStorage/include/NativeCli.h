@@ -1,5 +1,6 @@
 #pragma once
 #include "MeshCoreData.h"
+#include "NativeIdentity.h"
 #include "SettingsPolicy.h"
 #include "DevicePreferences.h"
 #include "GpsCliStatus.h"
@@ -61,9 +62,17 @@ inline bool radio_args(const char *s,RadioConfig &r){
         if(end==s||errno||!std::isfinite(v[i])||*end!=(i==3?'\0':','))return false;
         s=end+(i!=3);}
     if(v[0]<150||v[0]>2500||v[1]<7||v[1]>500||v[2]<5||v[2]>12||v[3]<5||v[3]>8||std::floor(v[2])!=v[2]||std::floor(v[3])!=v[3])return false;
-    r.frequency_hz=uint32_t(std::llround(v[0]*1000000));r.bandwidth_hz=uint32_t(std::llround(v[1]*1000));r.spreading_factor=uint8_t(v[2]);r.coding_rate=uint8_t(v[3]);return true;
+    r.frequency_hz=uint32_t(std::llround(v[0]*1000000));
+    r.bandwidth_hz=uint32_t(std::llround(v[1]*1000));
+    r.spreading_factor=uint8_t(v[2]);
+    r.coding_rate=uint8_t(v[3]);
+    return true;
 }
-inline bool safe_input(const char *s,size_t n){if(!s||n<2||n>257)return false;for(size_t i=0;i<n;++i)if(static_cast<unsigned char>(s[i])<32||s[i]==127)return false;return true;}
+inline bool safe_input(const char *s,size_t n) {
+    if(!s||n<2||n>257)return false;
+    for(size_t i=0;i<n;++i)if(static_cast<unsigned char>(s[i])<32||s[i]==127)return false;
+    return true;
+}
 inline bool gps_fix_usable(const GpsCliStatus &s){
     using Fix=GpsCliStatus::Fix;
     return (s.fix==Fix::live||s.fix==Fix::cached)&&s.age_us>=0&&
@@ -84,11 +93,11 @@ inline const char *gps_phase(GpsCliStatus::Phase phase){
 inline void format_gps_status(const NodeSettings &saved,const GpsCliStatus &s,char *out,size_t cap){
     using Fix=GpsCliStatus::Fix;
     char mode[32]{},fix[48]{};
-    if(saved.gps_interval_seconds==0)std::snprintf(mode,sizeof(mode),"continuous");
+    if(saved.gps_interval_seconds==0)std::strcpy(mode,"continuous");
     else std::snprintf(mode,sizeof(mode),"periodic (%lus)",static_cast<unsigned long>(saved.gps_interval_seconds));
     if(gps_fix_usable(s))std::snprintf(fix,sizeof(fix),"%s fix, %u sats %llus ago",s.fix==Fix::live?"live":"cached",
         unsigned(s.satellites),static_cast<unsigned long long>(s.age_us/1000000));
-    else std::snprintf(fix,sizeof(fix),"%s",s.fix==Fix::stale?"stale fix":"no fix");
+    else std::strcpy(fix,s.fix==Fix::stale?"stale fix":"no fix");
     const bool pending=s.enabled!=saved.gps_enabled||s.interval_seconds!=saved.gps_interval_seconds;
     const char *power=!s.power_known?"unknown":s.powered?"on":"off";
     const char *temporary=s.continuous_requested?", temporary continuous":s.position_requested?", one-shot":"";
@@ -113,9 +122,15 @@ inline size_t run(Context ctx,const char *input,char *out,size_t cap){
     auto is=[&](const char *s){return std::strcmp(input,s)==0;};
     auto arg=[&](const char *s)->const char *{const auto n=std::strlen(s);return std::strncmp(input,s,n)==0?input+n:nullptr;};
     auto apply=[&](){const auto e=ctx.apply?ctx.apply(ctx.user,ctx.settings):ESP_ERR_NOT_SUPPORTED;say(e==ESP_OK?"OK":e==ESP_ERR_INVALID_ARG?"Error, invalid value":"Error, unavailable or busy");};
+    auto set_integer=[&](const char *text,int low,int high,auto &field){
+        int value=0;
+        if(!integer(text,low,high,value)){say("Error, invalid value");return;}
+        field=value;
+        apply();
+    };
     auto &s=ctx.settings;const char *p=nullptr;double d=0;int i=0;
-    if(is("board"))say("LilyGO T-Watch Ultra");
-    else if(is("ver"))std::snprintf(out,cap,"native-v2/4.6.6 (Build: %s)",__DATE__);
+    if(is("board"))say(board_identification);
+    else if(is("ver"))std::snprintf(out,cap,"%s (Build: %s)",firmware_identification,__DATE__);
     else if(is("get name"))std::snprintf(out,cap,"> %s",s.node_name);
     else if(is("get radio"))std::snprintf(out,cap,"> %.3f,%.3f,%u,%u",double(s.radio.frequency_hz)/1000000,double(s.radio.bandwidth_hz)/1000,unsigned(s.radio.spreading_factor),unsigned(s.radio.coding_rate));
     else if(is("get freq"))std::snprintf(out,cap,"> %.3f",double(s.radio.frequency_hz)/1000000);
@@ -172,13 +187,17 @@ inline size_t run(Context ctx,const char *input,char *out,size_t cap){
         else say("Error, invalid value");
     }
     else if((p=arg("set radio "))){if(radio_args(p,s.radio))apply();else say("Error, invalid radio params");}
-    else if((p=arg("set tx "))){if(integer(p,-128,127,i)){s.radio.tx_power_dbm=int8_t(i);apply();}else say("Error, invalid value");}
+    else if((p=arg("set tx ")))set_integer(p,-128,127,s.radio.tx_power_dbm);
     else if((p=arg("set af "))){if(number(p,d)&&d>=0&&d<=9){s.airtime_factor_milli=uint32_t(std::llround(d*1000));apply();}else say("Error, invalid value");}
     else if((p=arg("set dutycycle "))){if(number(p,d)&&d>=1&&d<=100){s.airtime_factor_milli=uint32_t(std::llround((100/d-1)*1000));apply();}else say("Error, invalid value");}
     else if((p=arg("set rxdelay "))){if(number(p,d)&&d>=0&&d<=double(storage::max_rx_delay_milli)/1000){s.rx_delay_milli=uint32_t(std::llround(d*1000));apply();}else say("Error, invalid value");}
-    else if((p=arg("set path.hash.mode "))){if(integer(p,0,2,i)){s.path_hash_mode=uint8_t(i);apply();}else say("Error, invalid value");}
-    else if((p=arg("set multi.acks "))){if(integer(p,0,255,i)){s.multi_acks=uint8_t(i);apply();}else say("Error, invalid value");}
-    else if((p=arg("set cad "))){if(!std::strcmp(p,"on")||!std::strcmp(p,"off")){s.cad_enabled=*p=='o'&&p[1]=='n';apply();}else say("Error, invalid value");}
+    else if((p=arg("set path.hash.mode ")))set_integer(p,0,2,s.path_hash_mode);
+    else if((p=arg("set multi.acks ")))set_integer(p,0,255,s.multi_acks);
+    else if((p=arg("set cad "))){
+        const bool on=std::strcmp(p,"on")==0;
+        if(on||std::strcmp(p,"off")==0){s.cad_enabled=on;apply();}
+        else say("Error, invalid value");
+    }
     else if((p=arg("set pin "))){say(integer(p,0,999999,i)&&storage::valid_pin(uint32_t(i))&&ctx.pin&&ctx.pin(ctx.user,uint32_t(i))==ESP_OK?"OK - reboot to apply":"Error, invalid PIN or storage unavailable");}
     else if((p=arg("set tz.offset "))){say(parse_timezone_quarters(p,i)&&ctx.tz&&ctx.tz(ctx.user,i)==ESP_OK?"OK":"Error, invalid timezone or storage unavailable");}
     else if(is("get ble.name")){

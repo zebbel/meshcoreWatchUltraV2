@@ -1,4 +1,5 @@
 #include "EngineInternal.h"
+#include "ScopeTransportCode.h"
 namespace meshcore::engine {
     using namespace internal;
     void NativeEngine::Chat::sendFloodScoped(const ContactInfo &,mesh::Packet *p,uint32_t delay){owner_.scoped_flood(p,delay);}

@@ -1,4 +1,5 @@
 #include "EngineInternal.h"
+#include "AdvancedFrames.h"
 namespace meshcore::engine {
     using namespace internal;
     AdvancedConnection *NativeEngine::connection(const uint8_t *key){
@@ -60,13 +61,14 @@ namespace meshcore::engine {
             // The upstream interval is also our retry interval, capped by expiry.
             c.ping=now+int64_t(c.interval_ms)*1000;
             if(c.packet || !radio_.status().available || peer->out_path_len==OUT_PATH_UNKNOWN || !safe_tuning() || !pool_.getFreeCount() || !clock_.getCurrentTime())continue;
-            uint8_t data[9]{};advanced_put32(data,clock_.getCurrentTimeUnique());data[4]=REQ_TYPE_KEEP_ALIVE;advanced_put32(data+5,peer->sync_since);
+            uint8_t data[9]{};native_wire::put32(data,clock_.getCurrentTimeUnique());data[4]=REQ_TYPE_KEEP_ALIVE;native_wire::put32(data+5,peer->sync_since);
             if(lock_)lock_();
             auto *packet=chat_->createDatagram(PAYLOAD_TYPE_REQ,peer->id,peer->getSharedSecret(chat_->self_id),data,sizeof(data));
             if(publish_unlock_)publish_unlock_();
             if(!packet)continue;
             uint32_t ack=0;mesh::Utils::sha256(reinterpret_cast<uint8_t *>(&ack),4,data,sizeof(data),chat_->self_id.pub_key,32);
-            bool conflict=!ack||tracker_.token_conflict(ack,0);for(const auto &other:connections_)if(&other!=&c&&other.interval_ms&&other.ack==ack)conflict=true;
+            bool conflict=!ack||tracker_.token_conflict(ack,0);
+            for(const auto &other:connections_)if(&other!=&c&&other.interval_ms&&other.ack==ack)conflict=true;
             if(conflict){pool_.free(packet);continue;}
             const int before=pool_.getOutboundTotal();chat_->sendDirect(packet,peer->out_path,peer->out_path_len);
             if(pool_.getOutboundTotal()!=before+1||packet->getRawLength()>MAX_TRANS_UNIT){cancel_new_outbound(before);continue;}
@@ -123,7 +125,7 @@ namespace meshcore::engine {
             if(n<=10||n-10>MAX_PACKET_PAYLOAD-9)return ESP_ERR_INVALID_ARG;
             const size_t path_len=n-10,step=size_t(1)<<(p[9]&3);
             if(path_len%step || path_len/step>=64 || path_len+(path_len/step)+13>sizeof(AdvancedFrame::bytes))return ESP_ERR_INVALID_ARG;
-            tag=advanced_u32(p+1);auth=advanced_u32(p+5);
+            tag=native_wire::get32(p+1);auth=native_wire::get32(p+5);
             auto *packet=chat_->createTrace(tag,auth,p[9]);if(!packet)return ESP_ERR_NO_MEM;
             chat_->sendDirect(packet,p+10,uint8_t(path_len));
             timeout=500+(6*radio_.getEstAirtimeFor(packet->getRawLength())+250)*(path_len/step+1);sent=MSG_SEND_SENT_DIRECT;
@@ -150,7 +152,7 @@ namespace meshcore::engine {
                 peer=transient_.allocate(*chat_,key,clock_.getCurrentTime());if(!peer)return ESP_ERR_NO_MEM;
             }
             if(lock_)lock_();
-            if(cmd==26){char password[16]{};std::memcpy(password,data,len);sent=chat_->sendLogin(*peer,password,timeout);meshcore_port::crypto::wipe(password,sizeof(password));tag=advanced_u32(key);}
+            if(cmd==26){char password[16]{};std::memcpy(password,data,len);sent=chat_->sendLogin(*peer,password,timeout);meshcore_port::crypto::wipe(password,sizeof(password));tag=native_wire::get32(key);}
             else if(cmd==27||cmd==39)sent=chat_->sendRequest(*peer,uint8_t(cmd==27?REQ_TYPE_GET_STATUS:3),tag,timeout);
             else if(cmd==50)sent=chat_->sendRequest(*peer,data,uint8_t(len),tag,timeout);
             else if(cmd==57)sent=chat_->sendAnonReq(*peer,data,uint8_t(len),tag,timeout);
@@ -167,16 +169,16 @@ namespace meshcore::engine {
         advanced_.command=cmd;std::memcpy(advanced_.key,key,32);advanced_.session=session;advanced_.tag=tag;advanced_.auth=auth;
         if(cmd==36){advanced_.trace_flags=p[9];advanced_.trace_size=uint8_t(n-10);std::memcpy(advanced_.trace_path,p+10,n-10);}
         advanced_.deadline=now+int64_t(timeout)*1000;advanced_.packet=packet;next_service_us_=now;++status_.advanced_queued;
-        o[0]=6;o[1]=sent==MSG_SEND_SENT_FLOOD;advanced_put32(o+2,tag);advanced_put32(o+6,timeout);out.length=10;return ESP_OK;
+        o[0]=6;o[1]=sent==MSG_SEND_SENT_FLOOD;native_wire::put32(o+2,tag);native_wire::put32(o+6,timeout);out.length=10;return ESP_OK;
     }
     void NativeEngine::advanced_response(const ContactInfo &peer,const uint8_t *data,size_t len){
         if(!data||len<5||len>MAX_PACKET_PAYLOAD)return;
-        const int64_t now=esp_timer_get_time();const auto tag=advanced_u32(data);
+        const int64_t now=esp_timer_get_time();const auto tag=native_wire::get32(data);
         const bool temporary=peer.type==ADV_TYPE_NONE;
         if(temporary&&!transient_response_allowed(peer.id.pub_key,tag,now))return;
         if(!advanced_.matches(peer.id.pub_key,tag,now)||advanced_.command==52){
             if(!temporary&&unsolicited_allowed(advanced_,peer.id.pub_key,tag)&&
-                !(advanced_result_.length>=6&&advanced_result_.bytes[0]==0x8c&&advanced_u32(advanced_result_.bytes+2)==tag))data_push_.push_response(data,len);
+                !(advanced_result_.length>=6&&advanced_result_.bytes[0]==0x8c&&native_wire::get32(advanced_result_.bytes+2)==tag))data_push_.push_response(data,len);
             return;
         }
         const auto cmd=advanced_.command;

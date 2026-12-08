@@ -1,4 +1,4 @@
-# PowerService — coordinated shutdown and diagnostics
+# PowerService — coordinated shutdown
 
 [Services](README.md) · [Header](../../services/PowerService/include/PowerService.h) · [Source](../../services/PowerService/PowerService.cpp) · [PMU](../hardware/AXP2101.md) · [WatchUI](../watch_ui/WatchUI.md)
 
@@ -53,8 +53,6 @@ Wait up to 30 s for MeshCore safe preparation. Native reception can continue dur
 | `esp_err_t request_shutdown()` | Task-context explicit confirmed action; ESP_OK accepted only. Refuses unsafe/duplicate request with ESP_ERR_INVALID_STATE. |
 | `Status get_status()` | Task-safe value copy; read confirmation_sequence and transaction/phase/errors. |
 | `void report_ui(uint32_t transaction, bool suspended, esp_err_t result)` | WatchUI owner acknowledgement for exact transaction; no synchronous Main/LVGL call. |
-| `Diagnostics get_diagnostics()` | On-demand battery, shutdown and memory snapshot; not a current/residency measurement. |
-| `esp_err_t dump_pm_locks(FILE *stream)` | On-demand SDK power lock dump to caller stream; do not call from ISR or every UI tick. |
 
 `Phase : uint8_t`: idle, draining, quiescing, poweroff_wait, recovering, failed.
 
@@ -68,16 +66,9 @@ Wait up to 30 s for MeshCore safe preparation. Native reception can continue dur
 | `error, recovery_error` | Original failure and recovery result. |
 | `usb_connects, usb_disconnects, invalid_power_samples` | Observed power transition/validity counters. |
 
-### Diagnostics
+### Operational status
 
-| Field(s) | Meaning |
-| --- | --- |
-| `shutdown` | Status snapshot. |
-| `battery_valid, battery_present, vbus, charging` | Cached power validity and state; `vbus` is the normal charger indication. USB transition counters track this normal indication, not physical cable events. |
-| `external_power_possible` | Conservative safety indication, meaningful with `battery_valid`. |
-| `voltage_valid, percentage_valid, voltage_mv, percentage` | Validity and battery measurements. |
-| `battery_sample_us` | Monotonic sample time. |
-| `internal_free, internal_largest, psram_free` | Bytes of current heap and largest internal block. |
+Stage 11 removes the retired on-demand diagnostic snapshot and PM-lock dump. Cached shutdown status, real power checks, safety counters and fault logs remain available.
 
 ## Application use
 

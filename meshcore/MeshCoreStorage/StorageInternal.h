@@ -1,5 +1,6 @@
 #pragma once
 #include "MeshCoreStorage.h"
+#include "NativeWire.h"
 #include "SettingsPolicy.h"
 #include "CryptoSupport.h"
 #include <cstring>
@@ -46,7 +47,7 @@ namespace meshcore::storage::internal {
         inline void normalize_name(char (&name)[32]){ const size_t n=std::strlen(name); std::memset(name+n,0,sizeof(name)-n); }
         inline void normalize_contact(ContactRecord &c){
             normalize_name(c.name);
-            const size_t n = c.out_path_len==0xff ? 0 : size_t((c.out_path_len>>6)+1)*(c.out_path_len&63);
+            const size_t n = c.out_path_len==0xff ? 0 : native_wire::path_size(c.out_path_len);
             std::memset(c.out_path+n,0,sizeof(c.out_path)-n);
         }
         struct SecretChannel {

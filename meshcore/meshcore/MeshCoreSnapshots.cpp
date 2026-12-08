@@ -1,4 +1,5 @@
 #include "OwnerInternal.h"
+#include "EventBus.h"
 #include <array>
 namespace meshcore::owner {
         ApplicationEventStatus application_events{}; // protected by state mutex

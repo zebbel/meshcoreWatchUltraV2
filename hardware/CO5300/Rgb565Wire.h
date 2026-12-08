@@ -30,9 +30,4 @@ inline void swap_rgb565_wire(uint8_t *dst, size_t count)
     (void)dst; (void)count;
 #endif
 }
-inline void copy_rgb565_wire(uint8_t *dst, const uint16_t *src, size_t count)
-{
-    memcpy(dst, src, count * sizeof(uint16_t));
-    swap_rgb565_wire(dst, count);
-}
 }

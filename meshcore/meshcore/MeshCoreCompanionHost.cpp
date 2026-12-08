@@ -1,4 +1,5 @@
 #include "OwnerInternal.h"
+#include "NativeCli.h"
 namespace meshcore::owner {
         esp_err_t owner_advert(bool flood){
             const auto &s=runtime->store.settings();
@@ -31,8 +32,21 @@ namespace meshcore::owner {
         }
         esp_err_t owner_settings(const NodeSettings &s){detail::DataCommand d{};d.operation=DataOperation::settings;d.settings=s;return dispatch_data(d);}
         esp_err_t owner_upsert(const ContactRecord &c){detail::DataCommand d{};d.operation=DataOperation::upsert_contact;d.contact=c;return dispatch_data(d);}
-        esp_err_t owner_delete(const uint8_t *key){detail::DataCommand d{};d.operation=DataOperation::delete_contact;std::memcpy(d.contact.public_key,key,32);return dispatch_data(d);}
-        esp_err_t owner_channel(size_t i,const ChannelConfig &c){detail::DataCommand d{};d.operation=DataOperation::set_channel;d.index=i;d.channel=c;const auto err=dispatch_data(d);meshcore_port::crypto::wipe(&d.channel,sizeof(d.channel));return err;}
+        esp_err_t owner_delete(const uint8_t *key) {
+            detail::DataCommand d{};
+            d.operation=DataOperation::delete_contact;
+            std::memcpy(d.contact.public_key,key,32);
+            return dispatch_data(d);
+        }
+        esp_err_t owner_channel(size_t i,const ChannelConfig &c) {
+            detail::DataCommand d{};
+            d.operation=DataOperation::set_channel;
+            d.index=i;
+            d.channel=c;
+            const auto err=dispatch_data(d);
+            meshcore_port::crypto::wipe(&d.channel,sizeof(d.channel));
+            return err;
+        }
         esp_err_t owner_scope(const storage::ScopeConfig &scope){
             const auto now=scheduler::now_us();take_state();
             const auto err=runtime->store.set_scope(scope,now);
@@ -47,28 +61,31 @@ namespace meshcore::owner {
         }
         bool owner_export_identity(uint8_t *out){return out&&identity_snapshot.valid&&runtime->identity.writeTo(out,64)==64;}
         uint32_t owner_pin(){return runtime->prefs.pin;}
+        namespace {
+            template<class Update>
+            esp_err_t update_preferences(Update update, bool apply_timezone=false){
+                if(!runtime->engine.storage_safe()||runtime->radio.irq_pending()) return ESP_ERR_INVALID_STATE;
+                auto next=runtime->prefs;
+                const auto err=update(next)?storage::save_device_preferences(next):ESP_ERR_INVALID_ARG;
+                if(err==ESP_OK){
+                    runtime->prefs=next;
+                    if(apply_timezone) runtime->engine.set_cli_timezone_quarters(next.timezone_quarters);
+                }
+                meshcore_port::crypto::wipe(&next,sizeof(next));
+                return err;
+            }
+        }
         esp_err_t owner_set_pin(uint32_t pin){
-            if(!runtime->engine.storage_safe()||runtime->radio.irq_pending())return ESP_ERR_INVALID_STATE;
-            auto next=runtime->prefs;next.pin=pin;const auto err=storage::save_device_preferences(next);
-            if(err==ESP_OK)runtime->prefs=next;
-            meshcore_port::crypto::wipe(&next,sizeof(next));return err;
+            return update_preferences([pin](auto &next){next.pin=pin;return true;});
         }
         esp_err_t owner_set_tz(int tz){
-            if(!storage::valid_timezone_quarters(tz))return ESP_ERR_INVALID_ARG;
-            if(!runtime->engine.storage_safe()||runtime->radio.irq_pending())return ESP_ERR_INVALID_STATE;
-            auto next=runtime->prefs;next.timezone_quarters=int8_t(tz);const auto err=storage::save_device_preferences(next);
-            if(err==ESP_OK){runtime->prefs=next;runtime->engine.set_cli_timezone_quarters(next.timezone_quarters);}
-            meshcore_port::crypto::wipe(&next,sizeof(next));return err;
+            if(!storage::valid_timezone_quarters(tz)) return ESP_ERR_INVALID_ARG;
+            return update_preferences([tz](auto &next){next.timezone_quarters=int8_t(tz);return true;},true);
         }
         esp_err_t owner_set_ble_name(const char *name){
-            if(!storage::valid_ble_name(name))return ESP_ERR_INVALID_ARG;
-            if(!runtime->engine.storage_safe()||runtime->radio.irq_pending())return ESP_ERR_INVALID_STATE;
-            auto next=runtime->prefs;
-            if(!storage::assign_ble_name(next.ble_name,name)){meshcore_port::crypto::wipe(&next,sizeof(next));return ESP_ERR_INVALID_ARG;}
-            const auto err=storage::save_device_preferences(next);
-            if(err==ESP_OK)runtime->prefs=next;
+            if(!storage::valid_ble_name(name)) return ESP_ERR_INVALID_ARG;
             // Deliberately do not change the boot-latched name or active transport.
-            meshcore_port::crypto::wipe(&next,sizeof(next));return err;
+            return update_preferences([name](auto &next){return storage::assign_ble_name(next.ble_name,name);});
         }
         size_t owner_cli(const char *command,char *reply,size_t cap){
             cli::Context ctx{runtime->store.settings()};ctx.timezone_quarters=runtime->prefs.timezone_quarters;

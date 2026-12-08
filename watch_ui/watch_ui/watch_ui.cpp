@@ -46,19 +46,10 @@ constexpr unsigned touch_capacity = 16;
 constexpr unsigned touch_budget = 2;
 std::atomic<uint32_t> source_mask{15};
 std::atomic<uint32_t> boot_threshold{600};
-std::atomic<bool> wrist_diagnostics{false};
 input_detail::BootClassifier boot_classifier; // Main only
 bool source_on(input::Source source) {
     return (source_mask.load(std::memory_order_acquire) & (1U << static_cast<unsigned>(source))) != 0;
 }
-void log_motion(const motion::Status &m) {
-    ESP_LOGI("Wrist", "state=%u requested=0x%x active=0x%x supported=0x%x generation=%lu wrist=%lu at_us=%lld fifo_overflows=%lu malformed=%lu drops=%lu error=%s",
-             unsigned(m.state), unsigned(m.requested), unsigned(m.active), unsigned(m.supported),
-             static_cast<unsigned long>(m.generation), static_cast<unsigned long>(m.wrist_sequence),
-             static_cast<long long>(m.wrist_at_us), static_cast<unsigned long>(m.fifo_overflows),
-             static_cast<unsigned long>(m.malformed_reports), static_cast<unsigned long>(m.dropped_events), esp_err_to_name(m.last_error));
-}
-
 // Main is the only producer; WatchUI the only consumer. No allocation, I/O,
 // LVGL calls or notifications under this short internal-memory critical section.
 struct Inputs {
@@ -99,17 +90,6 @@ Inputs read_inputs(hardware::axp2101::BatteryState &battery, motion::Status &mot
     if (classification == input_detail::BootClassifier::Result::Long)
         ::events::publish(::events::BootLongPressed{});
     if (boot_classifier.deadline() != never) scheduler::request_deadline(boot_classifier.deadline());
-    // Diagnostic logging only for real changes, or the first pass after enable.
-    static bool logged=false;
-    static motion::Status last{};
-    if (wrist_diagnostics.load(std::memory_order_acquire)) {
-        if (!logged || motion_status.wrist_sequence != last.wrist_sequence || motion_status.state != last.state ||
-            motion_status.requested != last.requested || motion_status.active != last.active ||
-            motion_status.supported != last.supported || motion_status.generation != last.generation ||
-            motion_status.dropped_events != last.dropped_events || motion_status.last_error != last.last_error ||
-            motion_status.fifo_overflows != last.fifo_overflows || motion_status.malformed_reports != last.malformed_reports) log_motion(motion_status);
-        last=motion_status; logged=true;
-    } else logged=false;
     return in;
 }
 bool finger_changed(const touch::Status &a, const touch::Status &b) {
@@ -118,9 +98,12 @@ bool finger_changed(const touch::Status &a, const touch::Status &b) {
            a.dropped_events != b.dropped_events || a.last_error != b.last_error;
 }
 Batch take_batch(bool drain_all=false) {
+    Batch b{};
     portENTER_CRITICAL(&bridge_lock);
-    Batch b = pending;
+    b.latest = pending.latest;
+    b.overflow = pending.overflow;
     b.count = drain_all ? pending.count : std::min(pending.count, touch_budget);
+    for (unsigned i=0; i<b.count; ++i) b.reports[i] = pending.reports[i];
     for (unsigned i=b.count; i<pending.count; ++i) pending.reports[i-b.count] = pending.reports[i];
     pending.count -= b.count;
     b.more = pending.count != 0;
@@ -844,14 +827,6 @@ namespace input {
     esp_err_t set_boot_long_press_ms(uint32_t value) {
         if (!commands_allowed()) return ESP_ERR_INVALID_STATE;
         boot_threshold.store(value,std::memory_order_release); scheduler::wake(); return ESP_OK;
-    }
-    esp_err_t set_wrist_diagnostics(bool value) {
-        if (!is_owner_task()) return ESP_ERR_INVALID_STATE;
-        wrist_diagnostics.store(value,std::memory_order_release); scheduler::wake(); return ESP_OK;
-    }
-    esp_err_t log_wrist_status() {
-        if (!is_owner_task()) return ESP_ERR_INVALID_STATE;
-        log_motion(motion::get_status()); return ESP_OK;
     }
     esp_err_t set_touch_wake_enabled(bool enabled) {
         if (!commands_allowed()) return ESP_ERR_INVALID_STATE;

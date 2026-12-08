@@ -1,4 +1,6 @@
 #include "CompanionWire.h"
+#include <algorithm>
+#include "CryptoSupport.h"
 namespace meshcore {
     using namespace companion::wire;
     void CompanionProtocol::contact_frame(const ContactRecord &c){
@@ -31,9 +33,9 @@ namespace meshcore {
         }
         contacts_active_=false;code(4);put32(output_.data+1,most_recent_);output_.length=5;
     }
-    void CompanionProtocol::handle_contacts(CompanionHost &h,[[maybe_unused]] int64_t now){
-        [[maybe_unused]] const auto *p=input_.data;[[maybe_unused]] const size_t n=input_.length;
-        [[maybe_unused]] auto settings=h.store.settings();[[maybe_unused]] auto *o=output_.data;
+    void CompanionProtocol::handle_contacts(CompanionHost &h){
+        const auto *p=input_.data;const size_t n=input_.length;
+        auto *o=output_.data;
         switch(p[0]){
             case 4: // GET_CONTACTS (optional since)
                 if(n!=1&&n!=5){error(illegal_arg);break;}
@@ -68,8 +70,8 @@ namespace meshcore {
                 if(!h.advert_path){error(unsupported);break;}
                 AdvertPath path{};
                 if(!h.advert_path(p+2,path)){error(not_found);break;}
-                const size_t len=size_t((path.path_len>>6)+1)*(path.path_len&63);
-                if((path.path_len>>6)==3||len>sizeof(path.path)){error(bad_state);break;}
+                size_t len=0;
+                if(!native_wire::path_bytes(path.path_len,len,sizeof(path.path))){error(bad_state);break;}
                 code(22);put32(o+1,path.received_utc);o[5]=path.path_len;std::memcpy(o+6,path.path,len);
                 output_.length=uint16_t(6+len);break;
             }

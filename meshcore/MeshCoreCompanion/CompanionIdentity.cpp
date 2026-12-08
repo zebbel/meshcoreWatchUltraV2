@@ -1,9 +1,15 @@
 #include "CompanionWire.h"
+#include "DevicePreferences.h"
+#include <cstdlib>
+#include "esp_heap_caps.h"
+#include "ProtocolInfo.h"
+#include "NativeCli.h"
+#include "CryptoSupport.h"
 namespace meshcore {
     using namespace companion::wire;
-    void CompanionProtocol::handle_identity(CompanionHost &h,[[maybe_unused]] int64_t now){
-        [[maybe_unused]] const auto *p=input_.data;[[maybe_unused]] const size_t n=input_.length;
-        [[maybe_unused]] auto settings=h.store.settings();[[maybe_unused]] auto *o=output_.data;
+    void CompanionProtocol::handle_identity(CompanionHost &h,int64_t now){
+        const auto *p=input_.data;const size_t n=input_.length;
+        const auto &settings=h.store.settings();auto *o=output_.data;
         switch(p[0]){
             case 1: { // APP_START, compatible SELF_INFO layout
                 if(n<8){error(illegal_arg);break;}
@@ -24,7 +30,7 @@ namespace meshcore {
                 if(n<2){error(illegal_arg);break;}
                 app_target_version_=p[1];
                 output_.length=uint16_t(companion::device_info(settings,h.configured_pin?h.configured_pin():0,
-                    __DATE__,"LilyGO T-Watch Ultra",companion::firmware_identification,o,sizeof(output_.data)));
+                    __DATE__,board_identification,companion::firmware_identification,o,sizeof(output_.data)));
                 if(!output_.length)error(bad_state);
                 break;
             case 19: // controlled reboot; acknowledge before teardown

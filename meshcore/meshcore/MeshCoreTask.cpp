@@ -1,4 +1,14 @@
 #include "OwnerInternal.h"
+#include <limits>
+#include "freertos/FreeRTOS.h"
+#include "freertos/semphr.h"
+#include "freertos/task.h"
+#include "esp_attr.h"
+#include "Startup.h"
+#include <cstdlib>
+#include <new>
+#include "esp_heap_caps.h"
+#include "MeshIdentityStore.h"
 namespace meshcore {
     namespace owner {
         constexpr size_t stack_bytes = 16 * 1024;
@@ -298,10 +308,17 @@ namespace meshcore {
             take_state();const bool ok=status.state==State::ready && status.runtime_ready && runtime && runtime->engine.message(id,out);give_state();return ok;
         }
         bool conversation_snapshot(size_t index,uint32_t revision,ConversationInfo &out){
-            take_state();const bool ok=status.state==State::ready && status.runtime_ready && runtime && runtime->engine.conversation(index,revision,out);give_state();return ok;
+            take_state();
+            const bool ok=status.state==State::ready && status.runtime_ready && runtime && runtime->engine.conversation(index,revision,out);
+            give_state();
+            return ok;
         }
         bool messages_snapshot(const ConversationId &id,uint64_t before,MessageInfo *out,size_t cap,uint32_t revision,size_t &written){
-            written=0;take_state();const bool ok=status.state==State::ready && status.runtime_ready && runtime && runtime->engine.messages(id,before,out,cap,revision,written);give_state();return ok;
+            written=0;
+            take_state();
+            const bool ok=status.state==State::ready && status.runtime_ready && runtime && runtime->engine.messages(id,before,out,cap,revision,written);
+            give_state();
+            return ok;
         }
         IdentityInfo identity_info(){
             take_state(); const auto copy=identity_snapshot; give_state(); return copy;

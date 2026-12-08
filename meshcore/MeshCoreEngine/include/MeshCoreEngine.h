@@ -70,7 +70,6 @@ namespace meshcore::engine {
         bool mark_conversation_read(const ConversationId &id){return inbox_.mark_conversation_read(id);}
         void reset_new_message_counter(){inbox_.reset_new_counter();}
         bool set_retention_locked(uint32_t seconds){return inbox_.set_retention(seconds);}
-        bool mark_companion_synced_locked(uint64_t id){return inbox_.mark_synced(id);}
         bool pop_received_notice_locked(uint64_t &id){return inbox_.pop_received_notice(id);}
         void received_event_dropped_locked(){inbox_.received_event_dropped();}
         void changed_event_dropped_locked(){inbox_.changed_event_dropped();}
@@ -114,9 +113,7 @@ namespace meshcore::engine {
             void setCADEnabled(bool enabled) override { radio_.setCADEnabled(enabled); }
             bool isInRecvMode() const override { return radio_.isInRecvMode(); }
             bool isReceiving() override { return radio_.isReceiving(); }
-            float getLastRSSI() const override {
-                return radio_.getLastRSSI();
-            }
+            float getLastRSSI() const override { return radio_.getLastRSSI(); }
             float getLastSNR() const override;
         private:
             RadioAdapter &radio_;

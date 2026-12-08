@@ -37,9 +37,7 @@ namespace hardware::rtc {
         esp_err_t read(uint8_t reg, uint8_t *data, size_t n){
             return i2c_master_transmit_receive(device, &reg, 1, data, n, timeout_ms);
         }
-        esp_err_t write(const uint8_t *data, size_t n){
-            return i2c_master_transmit(device, data, n, timeout_ms);
-        }
+        esp_err_t write(const uint8_t *data, size_t n){ return i2c_master_transmit(device, data, n, timeout_ms); }
         esp_err_t set_control(uint8_t value){
             const uint8_t data[] = {control, value};
             return write(data, sizeof(data));

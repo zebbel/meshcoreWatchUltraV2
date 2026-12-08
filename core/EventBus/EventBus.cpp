@@ -35,9 +35,7 @@ namespace events {
         Subscription next_id = 1;
         bool dispatching = false;
 
-        bool is_owner(){
-            return ready.load(std::memory_order_acquire) && xTaskGetCurrentTaskHandle() == owner;
-        }
+        bool is_owner(){ return ready.load(std::memory_order_acquire) && xTaskGetCurrentTaskHandle() == owner; }
 
         bool pop(Event &event){
             portENTER_CRITICAL(&queue_lock);

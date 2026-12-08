@@ -1,4 +1,6 @@
 #include "CompanionWire.h"
+#include "CryptoSupport.h"
+#include "MessageSyncFrame.h"
 namespace meshcore {
     using namespace companion::wire;
     bool CompanionProtocol::confirmation_frame(CompanionHost &host){
@@ -30,9 +32,9 @@ namespace meshcore {
         if(!waiting_latch_.should_notify(companion::sync_id(candidate),candidate.latest_received_id))return false;
         code(0x83);push_output_=true;waiting_response_=true;return true;
     }
-    void CompanionProtocol::handle_messaging(CompanionHost &h,[[maybe_unused]] int64_t now){
-        [[maybe_unused]] const auto *p=input_.data;[[maybe_unused]] const size_t n=input_.length;
-        [[maybe_unused]] auto settings=h.store.settings();[[maybe_unused]] auto *o=output_.data;
+    void CompanionProtocol::handle_messaging(CompanionHost &h){
+        const auto *p=input_.data;const size_t n=input_.length;
+        auto *o=output_.data;
         switch(p[0]){
             case 2: { // SEND_TXT_MSG: type, retry, timestamp, 6-byte prefix, text
                 if(n<14){error(illegal_arg);break;}

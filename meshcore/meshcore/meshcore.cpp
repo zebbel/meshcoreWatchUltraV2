@@ -27,8 +27,18 @@ namespace meshcore {
     IdentityInfo get_identity(){ return detail::identity_info(); }
     StorageStatus get_storage_status(){ return detail::storage_status(); }
     bool get_settings(NodeSettings &settings){ return detail::settings_snapshot(settings); }
-    esp_err_t set_settings(const NodeSettings &settings){ detail::DataCommand command{}; command.operation=DataOperation::settings; command.settings=settings; return detail::submit_data(command); }
-    esp_err_t upsert_contact(const ContactRecord &contact){ detail::DataCommand command{}; command.operation=DataOperation::upsert_contact; command.contact=contact; return detail::submit_data(command); }
+    esp_err_t set_settings(const NodeSettings &settings) {
+        detail::DataCommand command{};
+        command.operation=DataOperation::settings;
+        command.settings=settings;
+        return detail::submit_data(command);
+    }
+    esp_err_t upsert_contact(const ContactRecord &contact) {
+        detail::DataCommand command{};
+        command.operation=DataOperation::upsert_contact;
+        command.contact=contact;
+        return detail::submit_data(command);
+    }
     esp_err_t delete_contact(const uint8_t public_key[32]){
         if(!public_key) return ESP_ERR_INVALID_ARG;
         detail::DataCommand command{}; command.operation=DataOperation::delete_contact;
@@ -38,7 +48,12 @@ namespace meshcore {
         detail::DataCommand command{}; command.operation=DataOperation::set_channel; command.index=index; command.channel=channel;
         const auto err=detail::submit_data(command); meshcore_port::crypto::wipe(command.channel.secret,sizeof(command.channel.secret)); return err;
     }
-    esp_err_t delete_channel(size_t index){ detail::DataCommand command{}; command.operation=DataOperation::delete_channel; command.index=index; return detail::submit_data(command); }
+    esp_err_t delete_channel(size_t index) {
+        detail::DataCommand command{};
+        command.operation=DataOperation::delete_channel;
+        command.index=index;
+        return detail::submit_data(command);
+    }
     bool get_contact(size_t index,uint32_t revision,ContactRecord &contact){ return detail::contact_snapshot(index,revision,contact); }
     bool get_channel(size_t index,uint32_t revision,ChannelInfo &channel){ return detail::channel_snapshot(index,revision,channel); }
     MessageInboxStatus get_inbox_status(){return detail::inbox_status();}

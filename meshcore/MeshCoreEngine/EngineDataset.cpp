@@ -82,7 +82,7 @@ namespace meshcore::engine {
         push_discovery({is_new?DiscoveryKind::discovered:DiscoveryKind::stored,record});
         if(!mesh::Packet::isValidPathLen(len) || !path)return;
         AdvertPath p{};std::memcpy(p.public_key,c.id.pub_key,32);p.path_len=len;
-        const size_t n=size_t((len>>6)+1)*(len&63);std::memcpy(p.path,path,n);
+        const size_t n=native_wire::path_size(len);std::memcpy(p.path,path,n);
         p.received_us=esp_timer_get_time();p.received_utc=c.lastmod;p.advert_timestamp=c.last_advert_timestamp;
         p.rssi_dbm=received_rssi_;p.snr_db=received_snr_;paths_.put(p);
     }
@@ -136,7 +136,7 @@ namespace meshcore::engine {
         if(!advert_data_valid(app,app_len))return ESP_ERR_INVALID_ARG;
         mesh::Identity id;std::memcpy(id.pub_key,pkt.payload,32);
         if(chat_->self_id.matches(id.pub_key))return ESP_ERR_INVALID_ARG;
-        const auto stamp=advanced_u32(pkt.payload+32);if(!stamp)return ESP_ERR_INVALID_ARG;
+        const auto stamp=native_wire::get32(pkt.payload+32);if(!stamp)return ESP_ERR_INVALID_ARG;
         uint8_t signed_data[36+MAX_ADVERT_DATA_SIZE]{};std::memcpy(signed_data,pkt.payload,36);std::memcpy(signed_data+36,app,app_len);
         if(!id.verify(pkt.payload+36,signed_data,36+app_len))return ESP_ERR_INVALID_ARG;
         const auto utc=clock_.getCurrentTime();

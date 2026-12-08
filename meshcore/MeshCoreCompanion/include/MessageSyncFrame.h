@@ -1,5 +1,6 @@
 #pragma once
 #include "MeshCoreMessage.h"
+#include "NativeWire.h"
 #include "MeshCoreStorageConfig.h"
 #include <algorithm>
 #include <cmath>
@@ -14,19 +15,19 @@ namespace meshcore::companion {
             const auto &r=candidate.cli;
             if(!out||(r.id&(cli_id_mask|binary_id_mask))!=cli_id_mask||(r.type!=1&&r.type!=3)||
                 !r.length||r.length>cli_record_text_limit(r.type)||std::memchr(r.text,0,r.length)||r.text[r.length]!=0||
-                (r.path_len!=0xff&&((r.path_len>>6)==3||size_t(r.path_len&63)*((r.path_len>>6)+1)>64)))return 0;
+                !native_wire::valid_stored_path(r.path_len))return 0;
             const size_t header=1+(app_version>=3?3:0)+6+2+4;
             if(cap<header+r.length)return 0;
             size_t i=0;out[i++]=app_version>=3?16:7;
             if(app_version>=3){out[i++]=uint8_t(r.snr_q4);out[i++]=0;out[i++]=0;}
             std::memcpy(out+i,r.peer,6);i+=6;out[i++]=r.path_len;out[i++]=r.type;
-            for(unsigned b=0;b<4;++b)out[i++]=uint8_t(r.sender_timestamp>>(8*b));
+            native_wire::put32(out+i,r.sender_timestamp);i+=4;
             std::memcpy(out+i,r.text,r.length);return i+r.length;
         }
         if(candidate.binary.id){
             const auto &b=candidate.binary;
             if(!out || b.length>binary_payload_max || candidate.channel_slot>=storage_config::max_channels || cap<size_t(9+b.length) || !(b.id&binary_id_mask))return 0;
-            if(b.path_len!=0xff && ((b.path_len>>6)==3 || size_t(b.path_len&63)*((b.path_len>>6)+1)>64))return 0;
+            if(!native_wire::valid_stored_path(b.path_len))return 0;
             out[0]=27;out[1]=uint8_t(b.snr_q4);out[2]=out[3]=0;out[4]=candidate.channel_slot;out[5]=b.path_len;
             out[6]=uint8_t(b.type);out[7]=uint8_t(b.type>>8);out[8]=b.length;
             std::memcpy(out+9,b.payload,b.length);return 9+b.length;
@@ -36,7 +37,7 @@ namespace meshcore::companion {
         const bool channel=r.kind==MessageKind::channel,signed_dm=r.kind==MessageKind::signed_direct;
         if(!channel && !signed_dm && r.kind!=MessageKind::direct)return 0;
         if(channel && candidate.channel_slot>=storage_config::max_channels)return 0;
-        if(r.path_len!=0xff && ((r.path_len>>6)==3 || size_t(r.path_len&63)*((r.path_len>>6)+1)>sizeof(r.path)))return 0;
+        if(!native_wire::valid_stored_path(r.path_len,sizeof(r.path)))return 0;
         const auto *end=static_cast<const char *>(std::memchr(r.text,0,sizeof(r.text)));
         if(!end || end==r.text)return 0;
         const size_t n=size_t(end-r.text),header=1+(app_version>=3?3:0)+(channel?1:6)+2+4+(signed_dm?4:0);
@@ -50,7 +51,7 @@ namespace meshcore::companion {
         if(channel)out[i++]=candidate.channel_slot;
         else{std::memcpy(out+i,r.conversation,6);i+=6;}
         out[i++]=r.path_len;out[i++]=signed_dm?2:0;
-        for(unsigned b=0;b<4;++b)out[i++]=uint8_t(r.sender_timestamp>>(8*b));
+        native_wire::put32(out+i,r.sender_timestamp);i+=4;
         if(signed_dm){std::memcpy(out+i,r.signed_sender_prefix,4);i+=4;}
         std::memcpy(out+i,r.text,n);return i+n;
     }

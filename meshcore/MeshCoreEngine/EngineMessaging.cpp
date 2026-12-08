@@ -1,4 +1,7 @@
 #include "EngineInternal.h"
+#include "CliPacket.h"
+#include "MessageValidation.h"
+#include "NativeCli.h"
 #include <cstdio>
 namespace meshcore::engine {
     using namespace internal;
@@ -210,7 +213,9 @@ namespace meshcore::engine {
             }
         }
         MessageRecord r{};r.kind=MessageKind::channel;r.outgoing=true;r.watch_read=true;r.companion_synced=true;r.watch_originated=local;
-        channel_id(ch.channel,r.conversation);copy_text(r.conversation_name,sizeof(r.conversation_name),ch.name);copy_text(r.sender_name,sizeof(r.sender_name),s.node_name);
+        channel_id(ch.channel,r.conversation);
+        copy_text(r.conversation_name,sizeof(r.conversation_name),ch.name);
+        copy_text(r.sender_name,sizeof(r.sender_name),s.node_name);
         std::memcpy(r.text,s.node_name,prefix-2);std::memcpy(r.text+prefix-2,": ",2);std::memcpy(r.text+prefix,text,len);
         r.sender_timestamp=timestamp;r.local_utc=clock_.getCurrentTime();r.local_us=esp_timer_get_time();
         const int before=pool_.getOutboundTotal();

@@ -1,9 +1,13 @@
 #include "CompanionWire.h"
+#include "SettingsPolicy.h"
+#include <cstdio>
+#include <algorithm>
+#include "CryptoSupport.h"
 namespace meshcore {
     using namespace companion::wire;
-    void CompanionProtocol::handle_settings(CompanionHost &h,[[maybe_unused]] int64_t now){
-        [[maybe_unused]] const auto *p=input_.data;[[maybe_unused]] const size_t n=input_.length;
-        [[maybe_unused]] auto settings=h.store.settings();[[maybe_unused]] auto *o=output_.data;
+    void CompanionProtocol::handle_settings(CompanionHost &h,int64_t now){
+        const auto *p=input_.data;const size_t n=input_.length;
+        auto settings=h.store.settings();auto *o=output_.data;
         switch(p[0]){
             case 5: { // GET_DEVICE_TIME
                 uint32_t utc=0;if(n!=1){error(illegal_arg);break;}

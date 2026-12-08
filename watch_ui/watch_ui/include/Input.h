@@ -43,8 +43,4 @@ namespace watch_ui::input {
     GestureSettings get_gesture_settings(); // owner only
     // Derived BOOT classification; zero disables it. POWER remains PMU-owned.
     esp_err_t set_boot_long_press_ms(uint32_t ms);
-    // Opt-in diagnostics on actual wrist sequence/configuration changes only.
-    esp_err_t set_wrist_diagnostics(bool enabled);
-    // One explicit cached status dump; no sensor I/O, no periodic polling.
-    esp_err_t log_wrist_status();
 }

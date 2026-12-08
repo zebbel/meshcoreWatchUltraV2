@@ -7,6 +7,7 @@
 namespace meshcore {
     // Volatile public message copies. No SD message format.
     constexpr size_t message_text_max=160;
+    constexpr size_t message_page_capacity=16;
     enum class MessageKind : uint8_t { direct, signed_direct, channel };
     enum class MessageDelivery : uint8_t { received, queued, transmitted, acknowledged, failed, timed_out };
     struct MessageInfo {

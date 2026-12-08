@@ -11,7 +11,7 @@ namespace meshcore::engine {
     // order independently. IDs are monotonic within a boot, never slot indices.
     class MessageInbox {
     public:
-        static constexpr size_t capacity=1000, page_capacity=16;
+        static constexpr size_t capacity=1000, page_capacity=message_page_capacity;
         static constexpr uint16_t none=UINT16_MAX;
         MessageRecord *find(uint64_t id){
             const auto i=find_slot(id);return i==none?nullptr:&slots_[i].record;
@@ -81,7 +81,11 @@ namespace meshcore::engine {
             MessageInboxStatus s{};s.ready=true;s.revision=revision_;s.count=count_;s.capacity=capacity;
             s.conversation_count=conversation_count_;s.unread_count=unread_;s.unsynced_count=unsynced_;
             s.new_messages=new_messages_;s.evictions=evictions_;s.unsynced_evictions=unsynced_evictions_;s.expired=expired_;
-            s.retention_seconds=retention_seconds_;s.next_expiry_us=deadline_;s.received_event_drops=received_event_drops_;s.changed_event_drops=changed_event_drops_;return s;
+            s.retention_seconds=retention_seconds_;
+            s.next_expiry_us=deadline_;
+            s.received_event_drops=received_event_drops_;
+            s.changed_event_drops=changed_event_drops_;
+            return s;
         }
         static ConversationId conversation_id(const MessageInfo &r){
             ConversationId id{};id.channel=r.kind==MessageKind::channel;std::memcpy(id.key,r.conversation,32);return id;
@@ -181,7 +185,10 @@ namespace meshcore::engine {
             return r.local_us>std::numeric_limits<int64_t>::max()-interval?std::numeric_limits<int64_t>::max():r.local_us+interval;
         }
         void include_deadline(const MessageInfo &r){const auto d=expiry(r);if(deadline_<0 || d<deadline_)deadline_=d;}
-        void recalculate_deadline(){deadline_=-1;for(auto i=oldest_;i!=none;i=slots_[i].newer)if(slots_[i].record.companion_synced)include_deadline(slots_[i].record);}
+        void recalculate_deadline() {
+            deadline_=-1;
+            for(auto i=oldest_;i!=none;i=slots_[i].newer)if(slots_[i].record.companion_synced)include_deadline(slots_[i].record);
+        }
         void remove(uint16_t i,bool update_deadline=true){
             auto &s=slots_[i];auto &c=conversations_[s.conversation];
             const bool earliest=s.record.companion_synced && expiry(s.record)==deadline_;

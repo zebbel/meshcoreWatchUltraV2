@@ -1,20 +1,10 @@
 #pragma once
-#include "ReceiveDelay.h"
-#include "NativeCli.h"
+#include "NativeWire.h"
 #include "MeshCoreEngine.h"
-#include "MessageValidation.h"
-#include "PacketDataQueue.h"
-#include "CliPacket.h"
-#include "AdvancedFrames.h"
-#include "ScopeTransportCode.h"
 #include "CryptoSupport.h"
-#include <SHA256.h>
 #include "esp_timer.h"
-#include "esp_log.h"
 #include <algorithm>
-#include <cmath>
 #include <cstring>
-#include <new>
 namespace meshcore::engine::internal {
         inline constexpr char tag[]="MeshEngine";
         inline constexpr int64_t pending_service_us=20000;
@@ -59,7 +49,7 @@ namespace meshcore::engine::internal {
                 std::memset(end,0,sizeof(out.name)-size_t(end-out.name));
             if(out.out_path_len==0xff)std::memset(out.out_path,0,sizeof(out.out_path));
             else if(mesh::Packet::isValidPathLen(out.out_path_len)){
-                const size_t n=size_t((out.out_path_len>>6)+1)*(out.out_path_len&63);
+                const size_t n=native_wire::path_size(out.out_path_len);
                 std::memset(out.out_path+n,0,sizeof(out.out_path)-n);
             }
             return out;

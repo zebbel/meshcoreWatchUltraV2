@@ -1,4 +1,10 @@
 #include "OwnerInternal.h"
+#include "esp_system.h"
+#include "BluetoothBonds.h"
+#include "ResetIdentity.h"
+#include "ResetJournal.h"
+#include "LifecyclePreparation.h"
+#include "MeshIdentityStore.h"
 namespace meshcore::owner {
         bool owner_lifecycle_pending(){return runtime->lifecycle_pending;}
         void set_lifecycle(bool pending){take_state();runtime->lifecycle_pending=pending;give_state();}

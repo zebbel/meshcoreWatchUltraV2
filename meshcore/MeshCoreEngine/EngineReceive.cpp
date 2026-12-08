@@ -1,4 +1,8 @@
 #include "EngineInternal.h"
+#include <cmath>
+#include "AdvancedFrames.h"
+#include "MessageValidation.h"
+#include "ReceiveDelay.h"
 namespace meshcore::engine {
     using namespace internal;
     int NativeEngine::RadioView::recvRaw(uint8_t *bytes,int size){
@@ -152,9 +156,9 @@ namespace meshcore::engine {
             const auto *c=lookupContactByPubKey(peer_keys_[sender],32);
             if(!c)return;
             if(c->type==ADV_TYPE_NONE){
-                if(owner_.transient_response_allowed(c->id.pub_key,advanced_u32(data),esp_timer_get_time()))
+                if(owner_.transient_response_allowed(c->id.pub_key,native_wire::get32(data),esp_timer_get_time()))
                     owner_.advanced_response(*c,data,len);
-            }else if(owner_.advanced_.command!=52&&owner_.advanced_.matches(c->id.pub_key,advanced_u32(data),esp_timer_get_time())){
+            }else if(owner_.advanced_.command!=52&&owner_.advanced_.matches(c->id.pub_key,native_wire::get32(data),esp_timer_get_time())){
                 begin_contact_mutation(owner_.received_utc_,c->id.pub_key);
                 BaseChatMesh::onPeerDataRecv(p,type,sender,secret,data,len);
                 end_contact_mutation();
@@ -182,13 +186,13 @@ namespace meshcore::engine {
             ((extra_type==PAYLOAD_TYPE_ACK||extra_type==PAYLOAD_TYPE_RESPONSE) && extra_len<4) || !owner_.safe_tuning()){++owner_.status_.messages_rejected;return false;}
         const auto *peer=lookupContactByPubKey(peer_keys_[sender],32);if(!peer)return false;
         if(peer->type==ADV_TYPE_NONE){
-            if(extra_type==PAYLOAD_TYPE_RESPONSE&&extra_len>4&&owner_.transient_response_allowed(peer->id.pub_key,advanced_u32(extra),esp_timer_get_time()))
+            if(extra_type==PAYLOAD_TYPE_RESPONSE&&extra_len>4&&owner_.transient_response_allowed(peer->id.pub_key,native_wire::get32(extra),esp_timer_get_time()))
                 owner_.advanced_response(*peer,extra,extra_len);
             return false; // no permanent route mutation or reciprocal traffic
         }
         if(extra_type==PAYLOAD_TYPE_RESPONSE){
             if(extra_len<=4)return false;
-            if(!owner_.advanced_.matches(peer->id.pub_key,advanced_u32(extra),esp_timer_get_time())){
+            if(!owner_.advanced_.matches(peer->id.pub_key,native_wire::get32(extra),esp_timer_get_time())){
                 owner_.advanced_response(*peer,extra,extra_len);return false;
             }
         }
@@ -197,7 +201,7 @@ namespace meshcore::engine {
     bool NativeEngine::Chat::onContactPathRecv(ContactInfo &from,uint8_t *in_path,uint8_t in_len,uint8_t *out_path,uint8_t out_len,uint8_t extra_type,uint8_t *extra,uint8_t extra_len){
         // Upstream discovery returns both routes without changing the saved route.
         if(extra_type==PAYLOAD_TYPE_RESPONSE&&extra_len>4&&owner_.advanced_.command==52&&
-            owner_.advanced_.matches(from.id.pub_key,advanced_u32(extra),esp_timer_get_time())){
+            owner_.advanced_.matches(from.id.pub_key,native_wire::get32(extra),esp_timer_get_time())){
             if(!mesh::Packet::isValidPathLen(in_len)||!mesh::Packet::isValidPathLen(out_len))return false;
             if(encode_discovered_path(owner_.advanced_.session,from.id.pub_key,out_len,out_path,in_len,in_path,owner_.advanced_result_)){std::memcpy(owner_.advanced_result_peer_,from.id.pub_key,32);owner_.advanced_.clear();++owner_.status_.advanced_completed;}
             return false;

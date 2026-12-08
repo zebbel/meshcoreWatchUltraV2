@@ -65,3 +65,7 @@ The two actual driver/port translation units and the associated headers used for
 | CMake fixture, LVGL C/C++ and unrelated component | Configuration, build and compile-command check | Passed |
 
 The 67 cleaned C++ scenario executions (32 baseline executions separately) passed with no UBSan report. The LCD IO mock also asserted quad mode, queue depth one, the configured clock and no direct PSRAM DMA; wire-order full-frame bytes matched the source exactly. The normal LVGL logs contained no per-refresh timing or blank-reuse INFO lines; the diagnostic build produced timing output. The CMake fixture retained `-Og -O2` for both LVGL languages, with `-Og` only for the unrelated component. The suites cover full-frame native conversion and scratch slot integrity, invalid geometry, allocation failures, submission/drain faults including retained scratch, asynchronous completion, blank wake, dirty band exact counts and nonzero Y, screen changes, TE edge/timeout/setup failure and wake recovery, CPU lock failure and low-memory single/double-buffer fallback. Mock tests do not render actual LVGL pixels or verify physical QSPI timing. Native ESP-IDF toolchain unavailable in the host; full target build, physical regression and Stage 9 power measurements remain pending. No firmware release or GitHub modification has been made by the assistant.
+
+## Stage 11 note
+
+The earlier profiling controls and transfer counters described above are historical; Stage 11 removes them. No new performance or electrical measurement is claimed.

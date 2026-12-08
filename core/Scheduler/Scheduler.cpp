@@ -46,9 +46,7 @@ namespace scheduler {
         signal.store(handle, std::memory_order_release);
     }
 
-    int64_t now_us(){
-        return esp_timer_get_time();
-    }
+    int64_t now_us(){ return esp_timer_get_time(); }
 
     void request_deadline(int64_t deadline_us){
         owner_signal();

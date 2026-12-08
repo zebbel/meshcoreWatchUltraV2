@@ -108,7 +108,7 @@ Historical design and validation: [BHI260AP.md](../BHI260AP.md).
 
 ### Stage 8.5 wrist investigation
 
-The known wrist-wake issue predates Stage 8. Source inspection confirms sensor 67 requested and cached detection sequence path; pinned Bosch header defines separate wake gesture ID 57, not proven equivalent. No sensor algorithm, firmware, rate or IRQ mask changes in the original 8.5 delivery. Optional cached diagnostic logging is available through `input::set_wrist_diagnostics(true)` and `input::log_wrist_status()`; explicit refresh remains the existing mailbox. See [Input](../watch_ui/Input.md). Startup enablement is not proof of detection or CPU wake.
+The known wrist-wake issue predates Stage 8. Source inspection confirms sensor 67 requested and cached detection sequence path; pinned Bosch header defines separate wake gesture ID 57, not proven equivalent. No sensor algorithm, firmware, rate or IRQ mask changes in the original 8.5 delivery. The retired WatchUI wrist diagnostic log APIs were removed in Stage 11; cached status and explicit refresh remain available through the existing driver interface. See [Input](../watch_ui/Input.md). Startup enablement is not proof of detection or CPU wake.
 
 ### Stage 8.5 wrist initialization correction (historical; superseded below)
 

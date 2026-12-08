@@ -15,7 +15,13 @@ inline bool same_bond_peer(const BondPeer &a,const BondPeer &b){return a.type==b
 struct BondLedger {
     size_t count=0;BondPeer peers[bond_capacity]{};
     bool contains(const BondPeer &p)const{for(size_t i=0;i<count;++i)if(same_bond_peer(peers[i],p))return true;return false;}
-    bool add(const BondPeer &p){if(!valid_bond_peer(p))return false;if(contains(p))return true;if(count==bond_capacity)return false;peers[count++]=p;return true;}
+    bool add(const BondPeer &p) {
+        if(!valid_bond_peer(p))return false;
+        if(contains(p))return true;
+        if(count==bond_capacity)return false;
+        peers[count++]=p;
+        return true;
+    }
 };
 constexpr size_t bond_ledger_size=2+7*bond_capacity;
 inline bool encode_bond_ledger(const BondLedger &v,uint8_t *out,size_t n){

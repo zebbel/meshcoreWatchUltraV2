@@ -1,10 +1,11 @@
 #pragma once
 #include "MeshCoreMessage.h"
+#include "NativeWire.h"
 #include "RepositorySlots.h"
 #include <cstring>
 namespace meshcore::engine {
     inline bool cli_type(uint8_t type){return type==1||type==3;}
-    inline bool cli_path(uint8_t len){return len==0xff||((len>>6)<3&&size_t(len&63)*((len>>6)+1)<=64);}
+    inline bool cli_path(uint8_t len){return native_wire::valid_stored_path(len);}
     inline bool valid_cli_record(const CliRecord &r){
         return cli_type(r.type)&&cli_path(r.path_len)&&r.length&&r.length<=cli_record_text_limit(r.type)&&
             !std::memchr(r.text,0,r.length)&&r.text[r.length]==0;

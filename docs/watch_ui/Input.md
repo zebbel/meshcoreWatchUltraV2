@@ -39,8 +39,6 @@ The supplied application does **not** enable gesture recognition or subscription
 | `configure_gestures(const GestureSettings&)` | Latest settings applied at the next owner pass; changing settings cancels pending recognition, not a native pointer action. |
 | `get_gesture_settings()` | Owner-only requested settings; off-owner returns defaults. |
 | `set_boot_long_press_ms(uint32_t ms)` | Change derived BOOT hold threshold; zero disables. Main applies latest value, discards classification if a threshold changes during a hold. |
-| `set_wrist_diagnostics(bool enabled)` | Opt-in cached status logging on Main when wrist/config/error evidence changes; no polling or hardware I/O added. |
-| `log_wrist_status()` | One explicit cached status diagnostic from owner. |
 
 Control functions return `esp_err_t`: accepted `ESP_OK`, invalid enum/settings `ESP_ERR_INVALID_ARG`, wrong owner or unavailable display/ordinary shutdown interlock `ESP_ERR_INVALID_STATE` (wrist request rejection `ESP_FAIL`). Diagnostic logging functions need only the owner task. Touch and wrist hardware changes are asynchronous: inspect `hardware::cst9217::get_status()` or `hardware::bhi260ap::get_status()` for actual applied state/errors. Source gates default enabled; the compatibility offscreen preference is initialized by the application. Button/wrist gating filters future UI enqueues and purges already queued disabled ordinary input; core events still have dispatch-time semantics. Motion feature changes and CPU wake behavior are governed by the underlying driver and PowerService. Subscriptions are separate: subscribe to receive information, not to enable hardware or wake the display. To receive touch or a long gesture while keeping the display dark, retain offscreen scanning and change the default touch-wake decision in `application/DisplayPolicy.cpp`. Calling `display::wake()` or `display::sleep()` remains entirely application policy in normal operation.
 
@@ -91,14 +89,7 @@ The existing Main scheduler receives only an outstanding BOOT hold deadline; the
 
 The driver requests Bosch virtual sensor 67 (wrist tilt) and 52 (step counter). The original pre-8.5 wrist wake failure was resolved by identity remapping and enabling both FIFO interrupt channels; the user confirmed normal battery wrist wake after removing the temporary startup FIFO workaround. Stage 8.6 preserved this configuration and the user confirmed ordinary operation. The pinned Bosch header also lists a separate wake gesture ID 57; that is **not** evidence that it is a compatible substitute. The existing wake policy uses the cached wrist detection sequence, independently of optional queue delivery. A startup enablement log alone does not establish physical detection or IRQ wake, but the separate user-confirmed battery test does establish functional wake in the tested configuration. CPU wake frequency and other IMU axes remain unmeasured.
 
-For optional diagnosis, add this one line in the existing application init, after `policy::init()`:
-
-```cpp
-input::set_wrist_diagnostics(true);
-```
-
-The `Wrist` log includes state, requested/active/supported masks, generation, wrist sequence/time, FIFO overflow/malformed/drop counts and error. The usual `WatchUI: Display awake` log can be compared with the wrist sequence. If sequence advances while dark but display does not wake, investigate policy/bridge/delivery; if it stays unchanged, this does not distinguish absent detections from pending non-drained FIFO. An explicit `hardware::bhi260ap::request_refresh()` plus its existing completion/error and cached counters can help isolate that distinction if physical testing is desired. Do not start a periodic refresh or continuous accelerometer sampling. `input::log_wrist_status()` prints one cached snapshot. Leave diagnostics disabled for normal use. The original 8.5 diagnostics do not modify hardware. The final approved driver cleanup retains firmware, IDs and rates, applies identity remapping and enables both FIFO interrupt channels. The failed startup FIFO workaround is removed. Normal IRQ-driven service runs in Main independently of the application. Remove temporary application refresh/timer code. See [BHI260AP](../hardware/BHI260AP.md) for the diagnostic evidence, user-confirmed battery wake and possible additional CPU wakes (Stage 9 measurement planned).
-
+Stage 11 removes the retired wrist logging switch and reporting function. Inspect cached BHI260AP status and existing event counters instead. An explicit `hardware::bhi260ap::request_refresh()` and its completion/error can help investigate pending FIFO data on the actual watch. Do not start periodic refresh or continuous accelerometer sampling. Identity remapping, both FIFO interrupt channels and normal Main IRQ-driven service remain unchanged. See [BHI260AP](../hardware/BHI260AP.md) for historical evidence.
 
 ## Reconciled activity observer (Stage 8.6)
 

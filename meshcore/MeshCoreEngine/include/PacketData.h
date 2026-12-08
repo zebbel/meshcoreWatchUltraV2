@@ -1,17 +1,17 @@
 #pragma once
 #include "CompanionData.h"
+#include "NativeWire.h"
 #include "AdvancedCompanion.h"
 #include <cstring>
 #include <cmath>
 #include <algorithm>
 namespace meshcore::engine {
     inline int8_t data_signal(float v){return std::isfinite(v)?int8_t(std::max(-128.f,std::min(127.f,v))):0;}
-    inline bool data_path_bytes(uint8_t encoded,size_t &bytes){bytes=size_t((encoded>>6)+1)*(encoded&63);return (encoded>>6)<3&&bytes<=64;}
     // Strict bounds before calling upstream packet parser or path copy.
     inline bool data_envelope(const uint8_t *raw,size_t n){
         if(!raw||n<3||n>255||(raw[0]>>6)!=0)return false;
         const unsigned route=raw[0]&3;const size_t off=(route==0||route==3)?5:1;
-        size_t path=0;if(n<=off||!data_path_bytes(raw[off],path)||n<=off+1+path)return false;
+        size_t path=0;if(n<=off||!native_wire::path_bytes(raw[off],path)||n<=off+1+path)return false;
         return n-off-1-path<=184;
     }
     struct DataCommand {
@@ -23,7 +23,7 @@ namespace meshcore::engine {
         out.cmd=p[0];size_t pos=0,bytes=0;
         switch(p[0]){
             case 25:
-                if(n<6||!data_path_bytes(p[1],bytes)||n<2+bytes+4)return false;
+                if(n<6||!native_wire::path_bytes(p[1],bytes)||n<2+bytes+4)return false;
                 out.path_len=p[1];out.path=p+2;pos=2+bytes;if(n-pos>184)return false;break;
             case 55:
                 if(n<2||n>185||!(p[1]&0x80))return false;
@@ -31,9 +31,9 @@ namespace meshcore::engine {
             case 62:
                 if(n<5)return false;
                 out.channel=p[1];out.path_len=p[2];out.path=p+3;
-                if(out.path_len!=0xff&&!data_path_bytes(out.path_len,bytes))return false;
+                if(out.path_len!=0xff&&!native_wire::path_bytes(out.path_len,bytes))return false;
                 pos=3+bytes;if(n<pos+2)return false;
-                out.type=uint16_t(p[pos])|(uint16_t(p[pos+1])<<8);pos+=2;
+                out.type=native_wire::get16(p+pos);pos+=2;
                 if(!out.type||n-pos>binary_payload_max)return false;
                 break;
             case 65:

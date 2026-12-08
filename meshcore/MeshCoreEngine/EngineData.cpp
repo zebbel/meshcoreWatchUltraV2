@@ -1,4 +1,6 @@
 #include "EngineInternal.h"
+#include "PacketDataQueue.h"
+#include "MessageValidation.h"
 namespace meshcore::engine {
     using namespace internal;
     void NativeEngine::Chat::onGroupDataRecv(mesh::Packet *p,uint8_t type,const mesh::GroupChannel &ch,uint8_t *data,size_t len){

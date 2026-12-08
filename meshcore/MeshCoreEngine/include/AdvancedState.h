@@ -1,9 +1,8 @@
 #pragma once
 #include "AdvancedCompanion.h"
+#include "NativeWire.h"
 #include <cstring>
 namespace meshcore::engine {
-    inline uint32_t advanced_u32(const uint8_t *p){return uint32_t(p[0])|(uint32_t(p[1])<<8)|(uint32_t(p[2])<<16)|(uint32_t(p[3])<<24);}
-    inline void advanced_put32(uint8_t *p,uint32_t v){for(unsigned i=0;i<4;++i)p[i]=uint8_t(v>>(i*8));}
     class SignedAdvertCache {
         struct Entry {uint8_t key[32]{}, bytes[200]{};uint16_t size=0;uint32_t stamp=0;uint64_t order=0;};
         Entry entries_[128]{};uint64_t order_=0;size_t count_=0;

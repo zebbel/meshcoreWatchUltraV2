@@ -1,5 +1,6 @@
 #pragma once
 #include "esp_err.h"
+#include "NativeWire.h"
 #include <cstddef>
 #include <cstdint>
 
@@ -10,11 +11,11 @@ struct ResetJournal { uint32_t card_serial=0; };
 constexpr size_t reset_journal_size=5;
 inline bool encode_reset_journal(const ResetJournal &j,uint8_t *raw,size_t n){
     if(!raw||n!=reset_journal_size)return false;
-    raw[0]=1;for(unsigned i=0;i<4;++i)raw[1+i]=uint8_t(j.card_serial>>(8*i));return true;
+    raw[0]=1;native_wire::put32(raw+1,j.card_serial);return true;
 }
 inline bool decode_reset_journal(const uint8_t *raw,size_t n,ResetJournal &j){
     if(!raw||n!=reset_journal_size||raw[0]!=1)return false;
-    uint32_t v=0;for(unsigned i=0;i<4;++i)v|=uint32_t(raw[1+i])<<(8*i);j.card_serial=v;return true;
+    j.card_serial=native_wire::get32(raw+1);return true;
 }
 esp_err_t read_reset_journal(ResetJournal &j,bool &pending);
 esp_err_t begin_reset(const ResetJournal &j);

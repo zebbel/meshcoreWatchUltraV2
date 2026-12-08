@@ -8,6 +8,9 @@
 #include "esp_log.h"
 #include "esp_pm.h"
 #include "sdkconfig.h"
+#if !CONFIG_PM_ENABLE
+#error "SD requires the production power-management configuration"
+#endif
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 #include "freertos/task.h"
@@ -31,9 +34,7 @@ namespace hardware::sd {
         bool terminal_fault = false;
         size_t depth = 0;
         int session_consumer = -1;
-#if CONFIG_PM_ENABLE
         esp_pm_lock_handle_t pm_lock = nullptr;
-#endif
         TickType_t ticks(uint32_t ms){
             // Round up without overflowing the 32-bit millisecond input.
             const uint64_t n = (uint64_t(ms) * configTICK_RATE_HZ + 999) / 1000;
@@ -87,20 +88,14 @@ namespace hardware::sd {
             return err!=ESP_OK ? err : inserted ? ESP_OK : ESP_ERR_NOT_FOUND;
         }
         esp_err_t acquire_pm(){
-#if CONFIG_PM_ENABLE
             if(!pm_lock){
                 auto err=esp_pm_lock_create(ESP_PM_NO_LIGHT_SLEEP, 0, "sd-active", &pm_lock);
                 if(err!=ESP_OK) return err;
             }
             return esp_pm_lock_acquire(pm_lock);
-#else
-            return ESP_OK;
-#endif
         }
         void release_pm(){
-#if CONFIG_PM_ENABLE
             if(esp_pm_lock_release(pm_lock)!=ESP_OK) std::abort();
-#endif
         }
         // Lock order: SD mutex -> PM lock -> Board gate -> SDK bus lock.
         esp_err_t acquire_bus(TickType_t timeout){
@@ -128,7 +123,6 @@ namespace hardware::sd {
             if(err==ESP_OK) err=axp2101::set_power(axp2101::Rail::sd,false);
             if(err==ESP_OK){
                 vTaskDelay(ticks(2)); state.store(State::off);
-                //ESP_LOGI(tag,"Power disabled");
             }
             else fatal_cleanup(err);
             return err;
@@ -139,7 +133,6 @@ namespace hardware::sd {
             auto err=idle_cs(false);
             if(err==ESP_OK) err=axp2101::set_power(axp2101::Rail::sd,true);
             if(err==ESP_OK){
-                //ESP_LOGI(tag,"Power enabled");
                 vTaskDelay(ticks(15));
                 sdmmc_host_t host=SDSPI_HOST_DEFAULT();
                 host.slot=board::spi_host();
@@ -160,7 +153,6 @@ namespace hardware::sd {
                 return cleanup==ESP_OK ? err : cleanup;
             }
             state.store(State::mounted);
-            //ESP_LOGI(tag,"Mounted %s, %llu bytes, serial %08lx",mount_point, static_cast<unsigned long long>(uint64_t(card->csd.capacity)*card->csd.sector_size), static_cast<unsigned long>(card->cid.serial));
             return ESP_OK;
         }
         esp_err_t unmount_card(){
@@ -172,7 +164,6 @@ namespace hardware::sd {
             err=esp_vfs_fat_sdcard_unmount(mount_point,card);
             card=nullptr; // Do not retry using a potentially freed SDK pointer.
             if(err!=ESP_OK){ fatal_cleanup(err); return err; }
-            //ESP_LOGI(tag,"Card unmounted");
             return power_off();
         }
     }
@@ -203,7 +194,6 @@ namespace hardware::sd {
             }
         } else if(state.load()!=State::mounted) return ESP_ERR_INVALID_STATE;
         std::strcpy(consumers[slot],name);
-        //ESP_LOGI(tag,"%s requested SD; active consumers: %u",name,static_cast<unsigned>(count()));
         return ESP_OK;
     }
     esp_err_t release(const char *name){
@@ -216,11 +206,9 @@ namespace hardware::sd {
             Bus bus(ticks(wait_ms));
             if(bus.error!=ESP_OK) return bus.error; // Ownership unchanged.
             consumers[slot][0]=0;
-            //ESP_LOGI(tag,"%s released SD; active consumers: 0",name);
             return unmount_card(); // Request consumed even on cleanup failure.
         }
         consumers[slot][0]=0;
-        //ESP_LOGI(tag,"%s released SD; active consumers: %u",name,static_cast<unsigned>(count()));
         return ESP_OK;
     }
     bool has_request(const char *name){ if(!valid(name)) return false; Guard guard; return guard.held && find(name)>=0; }
@@ -235,12 +223,6 @@ namespace hardware::sd {
         if(err!=ESP_OK) return err;
         info = {static_cast<uint64_t>(card->csd.capacity) * static_cast<uint64_t>(card->csd.sector_size), static_cast<uint32_t>(card->csd.sector_size), static_cast<uint32_t>(card->cid.serial)};
         return ESP_OK;
-    }
-    void log_consumers(){
-        Guard guard;
-        if(!guard.held) return;
-        ESP_LOGI(tag,"Active consumers: %u",static_cast<unsigned>(count()));
-        for(auto &name:consumers) if(name[0]) ESP_LOGI(tag,"  %s",name);
     }
     Session::Session(const char *name,uint32_t timeout_ms){
         if(!valid(name)){ error_=ESP_ERR_INVALID_ARG; return; }

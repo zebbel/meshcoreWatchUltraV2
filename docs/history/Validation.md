@@ -115,11 +115,11 @@ See [regression and cleanup](../watch_ui/Regression.md) and [living specificatio
 
 ## Stage 10.7 final regression (7 December 2026)
 
-**Baseline:** `78129ddf770861697f8d8234c309270e7ace37af`; pinned MeshCore `a2921870ce519bc05db29e1a8aa6d717ba19624c`, ESP-IDF 6.1.1, LVGL 9.5.0, companion protocol v14. Host regression and documentation complete; final physical acceptance pending. See [handover section 17](../../MESHCORE_V1_19_UPDATE_HANDOVER.md#17-stage-107-final-regression-and-documentation--2026-12-07). No production source changed. Five fresh host suites passed 191,702 assertions under ASan/UBSan; 13 mock CMake registration checks passed. Full native build not run here. The published 10.6 tree omitted the three host test files; they are re-delivered unchanged. For Linux/WSL, `python3 tests/host/telemetry_subscriptions.py` reruns the delivered telemetry suite.
+**Baseline:** `78129ddf770861697f8d8234c309270e7ace37af`; pinned MeshCore `a2921870ce519bc05db29e1a8aa6d717ba19624c`, ESP-IDF 6.1.1, LVGL 9.5.0, companion protocol v14. Host regression and documentation complete; final physical acceptance pending. See [handover section 17](https://github.com/zebbel/meshcoreWatchUltraV2/blob/78129ddf770861697f8d8234c309270e7ace37af/MESHCORE_V1_19_UPDATE_HANDOVER.md#17-stage-107-final-regression-and-documentation--2026-12-07). No production source changed. Five fresh host suites passed 191,702 assertions under ASan/UBSan; 13 mock CMake registration checks passed. Full native build not run here. The published tree omitted the host test files, as requested by the user. Prior host results are historical only; no host test files or simulations are to be delivered or run in future development.
 
 ### Final practical target gate
 
-Run `git ls-files --stage -- third_party/MeshCore` and `git -C third_party/MeshCore rev-parse HEAD`; both must report the pinned commit (index mode 160000). Check for unexpected local changes before building. Extract the 10.7 overlay into the existing checkout; run `idf.py build`, then `idf.py flash monitor` for a fresh target test if needed. No NVS erase, SD formatting, fullclean or dependency update required. Record each row Passed / Failed / Not run / Deferred, with evidence. Restore user settings after any temporary changes. All rows below start Not run **for this final pass**, even where earlier evidence exists.
+Run `git ls-files --stage -- third_party/MeshCore` and `git -C third_party/MeshCore rev-parse HEAD`; both must report the pinned commit (index mode 160000). Check for unexpected local changes before building. The 10.7 documentation was published at `e98a667`; for final target verification, run `idf.py build`, then `idf.py flash monitor` for a fresh target test if needed. No NVS erase, SD formatting, fullclean or dependency update required. Record each row Passed / Failed / Not run / Deferred, with evidence. Restore user settings after any temporary changes. All rows below start Not run **for this final pass**, even where earlier evidence exists.
 
 | ID | Practical test | Previous evidence | Final pass |
 |---|---|---|---|
@@ -161,3 +161,7 @@ Use a suitable controlled test setup; never risk existing identity, contacts, bo
 | S16 | Electrical I2C fault injection and exhausted recovery behavior | Simulated only; no intentional fault injection on user's watch required |
 
 Full optional GPS_GUARD policy was not enabled (outside selected implementation); independent electrical power measurements previously declined. These are not new mandatory feature implementations. Older firmware cannot read v2 device preferences after save; do not downgrade blindly. The original PMU I2C electrical cause remains unknown, despite ten successful reboot tests. Complete final practical tests and explicitly agree disposition of specialized untested cases before closing Stage 10. No release or GitHub publication by assistant.
+
+## Stage 11
+
+See [Stage11Cleanup](Stage11Cleanup.md) for the one-pass source cleanup and current native acceptance gate. No host testing performed or required. Previous unresolved target checks remain unresolved until actual evidence or explicit deferral.

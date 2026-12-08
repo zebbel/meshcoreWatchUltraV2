@@ -1,4 +1,7 @@
 #include "CompanionWire.h"
+#include "ProtocolInfo.h"
+#include "CryptoSupport.h"
+#include "MessageSyncFrame.h"
 namespace meshcore {
     using namespace companion::wire;
     esp_err_t CompanionProtocol::start(const IdentityInfo &identity,BleTransportAdapter::Wake wake,uint32_t pin,const char *configured_name){
@@ -57,17 +60,23 @@ namespace meshcore {
             case 1: case 22: case 19: case 23: case 24: case 33: case 34: case 35: case 37: case 51: case 66:
                 handle_identity(h,now);break;
             case 4: case 9: case 13: case 15: case 30: case 42:
-                handle_contacts(h,now);break;
+                handle_contacts(h);break;
             case 5: case 6: case 8: case 11: case 12: case 14: case 21: case 38: case 40: case 41: case 43: case 58: case 59: case 60: case 61: case 63: case 64:
                 handle_settings(h,now);break;
             case 2: case 3: case 7: case 10: case 31: case 32:
-                handle_messaging(h,now);break;
+                handle_messaging(h);break;
             case 16: case 17: case 18: case 20: case 25: case 26: case 27: case 28: case 29: case 36: case 39: case 50: case 52: case 54: case 55: case 56: case 57: case 62: case 65:
                 handle_advanced(h,now);break;
             default:error(unsupported);break;
         }
     }
     void CompanionProtocol::queue_output(int64_t now){if(output_.length)output_due_=now+response_timeout_us;}
+    void CompanionProtocol::drop_data_push(){
+        ++status_.data_push_dropped;
+        meshcore_port::crypto::wipe(&output_,sizeof(output_));
+        data_push_output_=push_output_=false;
+        output_due_=-1;
+    }
     bool CompanionProtocol::send_output(CompanionHost &host,int64_t now){
         if(!output_.length)return true;
         if(sync_transfer_.id()){
@@ -86,8 +95,8 @@ namespace meshcore {
         // delay a subsequent command. An accepted in-flight frame still uses
         // the existing single-outstanding-frame submission accounting.
         if(data_push_output_ && (now>=output_due_||output_.length+3>status_.mtu)){
-            ++status_.data_push_dropped;meshcore_port::crypto::wipe(&output_,sizeof(output_));
-            data_push_output_=push_output_=false;output_due_=-1;return true;
+            drop_data_push();
+            return true;
         }
         if(now>=output_due_){
             if(push_output_){
@@ -119,8 +128,8 @@ namespace meshcore {
             meshcore_port::crypto::wipe(&output_,sizeof(output_));output_due_=-1;push_output_=false;return false;
         }
         if(data_push_output_){
-            ++status_.data_push_dropped;meshcore_port::crypto::wipe(&output_,sizeof(output_));
-            data_push_output_=push_output_=false;output_due_=-1;return true;
+            drop_data_push();
+            return true;
         }
         // Driver notifies on capacity/session/MTU changes. Preserve response;
         // deadline is also a bounded escape from an unexpected lost wake.

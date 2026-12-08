@@ -1,4 +1,6 @@
 #include "OwnerInternal.h"
+#include "SD.h"
+#include "Bluetooth.h"
 #include "MeshCorePower.h"
 #include "MeshCorePowerInternal.h"
 

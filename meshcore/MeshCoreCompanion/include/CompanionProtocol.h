@@ -87,14 +87,15 @@ namespace meshcore {
         void reset_session();
         void handle(CompanionHost &host, int64_t now);
         void handle_identity(CompanionHost &host,int64_t now);
-        void handle_contacts(CompanionHost &host,int64_t now);
+        void handle_contacts(CompanionHost &host);
         void handle_settings(CompanionHost &host,int64_t now);
-        void handle_messaging(CompanionHost &host,int64_t now);
+        void handle_messaging(CompanionHost &host);
         void handle_advanced(CompanionHost &host,int64_t now);
         void next_contact(CompanionHost &host);
         void contact_frame(const ContactRecord &contact);
         bool discovery_frame(CompanionHost &host);
         bool confirmation_frame(CompanionHost &host);
+        bool copy_push_frame(const AdvancedFrame &frame);
         bool advanced_frame(CompanionHost &host);
         bool data_push_frame(CompanionHost &host);
         void handle_advanced(CompanionHost &host);
@@ -102,6 +103,7 @@ namespace meshcore {
         void error(uint8_t value);
         void result(esp_err_t value);
         void queue_output(int64_t now);
+        void drop_data_push();
         bool send_output(CompanionHost &host,int64_t now);
     };
 }

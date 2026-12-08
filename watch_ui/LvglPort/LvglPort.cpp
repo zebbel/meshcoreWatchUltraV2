@@ -4,10 +4,8 @@
 #include "esp_log.h"
 #include "esp_timer.h"
 #include "esp_pm.h"
-#include "esp_private/esp_clk.h"
 #include <algorithm>
 #include <stddef.h>
-#include <inttypes.h>
 
 #if LVGL_VERSION_MAJOR != 9 || LVGL_VERSION_MINOR != 5 || LVGL_VERSION_PATCH != 0
 #error "LVGL must be exactly 9.5.0 to match EEZ Studio."
@@ -25,8 +23,6 @@ namespace {
     constexpr char tag[] = "LvglPort";
     // Screen-sized PARTIAL storage renders whole page changes in one pass;
     // smaller invalidations are packed dirty bands. Allocation fallback stays.
-    // Detailed per-refresh logging is opt-in for performance investigations.
-    constexpr bool log_refresh_timings = false;
     constexpr size_t stride = panel::width * sizeof(uint16_t);
     constexpr size_t bytes = stride * buffer_rows;
     constexpr size_t frame_bytes = stride * panel::height;
@@ -51,7 +47,6 @@ namespace {
     }
     lv_obj_t *last_full_screen = nullptr;
     esp_pm_lock_handle_t render_lock = nullptr;
-    int64_t first_flush_us = -1;
 
     // Owner-only scope: no lock persists across service passes or suspend.
     // Failure to create/acquire a performance lock is not a display fault.
@@ -72,7 +67,6 @@ namespace {
         }
         RenderBoost(const RenderBoost &) = delete;
         RenderBoost &operator=(const RenderBoost &) = delete;
-        bool held() const { return held_; }
     };
     int pending_y1 = 0, pending_y2 = 0;
     bool full_refresh = false;
@@ -143,7 +137,6 @@ namespace {
                 record_failure(ESP_ERR_INVALID_SIZE);
             } else {
                 const size_t count = static_cast<size_t>(panel::width) * (a->y2 - a->y1 + 1);
-                if (log_refresh_timings && first_flush_us < 0) first_flush_us = esp_timer_get_time();
                 if (full_frame_mode) {
                     // PARTIAL mode supplies a packed dirty band at buffer base;
                     // do not offset the source by y. A full invalidation still
@@ -178,41 +171,9 @@ namespace {
         lv_display_flush_ready(disp);
     }
 
-    // One timing report per service/refresh that submitted pixels. No polling,
-    // no per-strip logging. Inflight is an upper bound (includes render overlap).
-    void report_refresh(const char *kind, int64_t started, const panel::TransferStats &before,
-                        int cpu_start, bool boosted)
-    {
-        if (!log_refresh_timings) return;
-        const auto after = panel::get_transfer_stats();
-        const uint64_t transfers = after.submitted - before.submitted;
-        if (!transfers) return;
-        const uint64_t wall = esp_timer_get_time() - started;
-        const uint64_t convert = after.conversion_us - before.conversion_us;
-        const uint64_t submit = after.submit_us - before.submit_us;
-        const uint64_t wait = after.wait_us - before.wait_us;
-        const uint64_t copy = after.copy_us - before.copy_us;
-        const uint64_t te_wait = after.te_wait_us - before.te_wait_us;
-        const uint64_t driver = copy + convert + submit + wait + te_wait;
-        const uint64_t other = wall > driver ? wall - driver : 0;
-        const uint64_t before_flush = first_flush_us >= started ? first_flush_us - started : 0;
-        const uint64_t flush_phase = wall > before_flush ? wall - before_flush : 0;
-        ESP_LOGI(tag, "%s: wall=%" PRIu64 " us, lvgl_other=%" PRIu64 " us, convert=%" PRIu64
-            " us, copy=%" PRIu64 " us, submit=%" PRIu64 " us, wait=%" PRIu64 " us, inflight<=%" PRIu64
-            " us, transfers=%" PRIu64 ", bytes=%" PRIu64
-            ", te_wait=%" PRIu64 " us, te_edges=%" PRIu64 ", te_timeouts=%" PRIu64
-            ", mode=%s, cpu=%d/%d MHz, boost=%d, before_flush=%" PRIu64 " us, flush_phase=%" PRIu64 " us, screen=%p",
-            kind, wall, other, convert, copy, submit, wait, after.inflight_us - before.inflight_us,
-            transfers, after.bytes - before.bytes, te_wait, after.te_edges - before.te_edges,
-            after.te_timeouts - before.te_timeouts, render_mode_name(),
-            cpu_start, esp_clk_cpu_freq() / 1000000, static_cast<int>(boosted), before_flush,
-            flush_phase, static_cast<void *>(lv_display_get_screen_active(display)));
-    }
-
     esp_err_t ensure_awake()
     {
-        if (!status.initialized || panel::get_status().state != panel::State::awake)
-            return ESP_ERR_INVALID_STATE;
+        if (!status.initialized || panel::get_status().state != panel::State::awake) return ESP_ERR_INVALID_STATE;
         return ESP_OK;
     }
 
@@ -304,10 +265,6 @@ esp_err_t refresh_full()
     if (!status.rendering || ensure_awake() != ESP_OK) return ESP_ERR_INVALID_STATE;
     if (status.last_error != ESP_OK) return finish_render();
     const RenderBoost boost;
-    const int cpu_start = log_refresh_timings ? esp_clk_cpu_freq() / 1000000 : 0;
-    const auto before = log_refresh_timings ? panel::get_transfer_stats() : panel::TransferStats{};
-    const int64_t started = log_refresh_timings ? esp_timer_get_time() : 0;
-    first_flush_us = -1;
     full_refresh = true;
     full_rows = 0;
     const bool may_reuse = full_frame_mode && !panel::get_status().visible &&
@@ -320,7 +277,6 @@ esp_err_t refresh_full()
     if (may_reuse && status.last_error == ESP_OK && full_rows != panel::height) {
         if (last_full_screen == lv_display_get_screen_active(display)) {
             full_rows = panel::height;
-            if (log_refresh_timings) ESP_LOGI(tag, "full: reused completed blank frame; newer dirty bands drained");
         } else {
             lv_obj_invalidate(lv_display_get_screen_active(display));
             lv_refr_now(display);
@@ -330,7 +286,6 @@ esp_err_t refresh_full()
     // validation and before the caller can make the panel visible.
     if (flush_pending) wait_flush(display);
     full_refresh = false;
-    report_refresh("full", started, before, cpu_start, boost.held());
     if (status.last_error == ESP_OK && full_rows != panel::height) record_failure(ESP_ERR_INVALID_STATE);
     return finish_render();
 }
@@ -345,14 +300,9 @@ esp_err_t service(uint32_t &next_ms)
         return status.last_error = ESP_ERR_INVALID_STATE;
     }
     const RenderBoost boost;
-    const int cpu_start = log_refresh_timings ? esp_clk_cpu_freq() / 1000000 : 0;
-    const auto before = log_refresh_timings ? panel::get_transfer_stats() : panel::TransferStats{};
-    const int64_t started = log_refresh_timings ? esp_timer_get_time() : 0;
-    first_flush_us = -1;
     next_ms = lv_timer_handler();
     // Leave no pending DMA across owner passes, sleep, or shutdown.
     if (flush_pending) wait_flush(display);
-    report_refresh("service", started, before, cpu_start, boost.held());
     const esp_err_t err = finish_render();
     if (err != ESP_OK) next_ms = LV_NO_TIMER_READY;
     return err;

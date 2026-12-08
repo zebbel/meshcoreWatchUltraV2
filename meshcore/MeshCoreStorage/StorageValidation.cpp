@@ -1,11 +1,11 @@
 #include "StorageInternal.h"
+#include "NativeWire.h"
 #include "RadioAdapter.h"
 namespace meshcore::storage {
     using namespace internal;
     bool Store::valid_contact(const ContactRecord &c){
-        const unsigned hash_size=(c.out_path_len>>6)+1,count=c.out_path_len&63;
         return std::memchr(c.name,0,sizeof(c.name)) && nonzero(c.public_key,sizeof(c.public_key)) && c.type>=1 && c.type<=4 &&
-            (c.out_path_len==0xff || (hash_size<=3 && hash_size*count<=sizeof(c.out_path)));
+            native_wire::valid_stored_path(c.out_path_len,sizeof(c.out_path));
     }
     bool Store::valid_settings(const NodeSettings &v){
         return valid_target_policy(v) && text_valid(v.node_name) && RadioAdapter::valid_config(v.radio) &&

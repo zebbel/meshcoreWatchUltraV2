@@ -25,7 +25,6 @@ namespace meshcore::engine {
         struct ReceiveSignal { float rssi=0,snr=0; bool valid=false; };
         void record_signal(mesh::Packet *packet,float rssi,float snr);
         ReceiveSignal receive_signal(const mesh::Packet *packet) const;
-        size_t inbound_count() const { return inbound_.count; }
         size_t high_water() const { return high_water_; }
         uint32_t exhaustions() const { return exhaustions_; }
         uint32_t invalid_operations() const { return invalid_operations_; }

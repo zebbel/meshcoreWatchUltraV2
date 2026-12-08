@@ -1,4 +1,5 @@
 #include "EngineInternal.h"
+#include <SHA256.h>
 namespace meshcore::engine {
     using namespace internal;
     void NativeEngine::channel_id(const mesh::GroupChannel &channel,uint8_t out[32]){

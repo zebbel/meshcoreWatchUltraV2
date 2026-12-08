@@ -31,22 +31,6 @@ namespace hardware::co5300 {
         esp_err_t last_error = ESP_OK;
     };
 
-    // Monotonic owner-only counters. Inflight time includes overlap with rendering;
-    // wait_us is the actual time blocked in the SDK drain, not wire time.
-    struct TransferStats {
-        uint64_t submitted = 0;
-        uint64_t bytes = 0;
-        uint64_t conversion_us = 0; // Byte swap only (8.12+).
-        uint64_t copy_us = 0;
-        uint64_t submit_us = 0;
-        uint64_t wait_us = 0;
-        uint64_t inflight_us = 0;
-        uint64_t te_wait_us = 0; // Includes bounded wait before first submission.
-        uint64_t te_edges = 0;
-        uint64_t te_timeouts = 0;
-    };
-    TransferStats get_transfer_stats();
-
     // Exclusive task-context owner. Main initializes before Startup; later the
     // WatchUI task owns all calls, including status. No ISR or concurrent calls.
     // Initializes in controller sleep with ALDO2 retained. On fault, init() is

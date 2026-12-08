@@ -157,7 +157,19 @@ esp_err_t register_transport(const TransportConfig &c){
     Guard g;if(!g.held)return ESP_ERR_TIMEOUT;
     strcpy(free->name,c.consumer);free->uuids=c.uuids;free->wake=c.wake;return ESP_OK;
 }
-esp_err_t unregister_transport(const char *n){LifecycleGuard l;Guard g;if(!l.held||!g.held)return ESP_ERR_TIMEOUT;if(status.state!=State::off)return ESP_ERR_INVALID_STATE;auto *s=find(n);if(!s)return ESP_ERR_NOT_FOUND;s->name[0]=0;s->wake=nullptr;clear_frames(*s);s->failed=s->submitted=0;return ESP_OK;}
+esp_err_t unregister_transport(const char *n) {
+    LifecycleGuard l;
+    Guard g;
+    if(!l.held||!g.held)return ESP_ERR_TIMEOUT;
+    if(status.state!=State::off)return ESP_ERR_INVALID_STATE;
+    auto *s=find(n);
+    if(!s)return ESP_ERR_NOT_FOUND;
+    s->name[0]=0;
+    s->wake=nullptr;
+    clear_frames(*s);
+    s->failed=s->submitted=0;
+    return ESP_OK;
+}
 static TransportStatus transport_status_locked(const char *n){
     TransportStatus out{};auto *s=find(n);if(!s)return out;
     out.registered=true;out.active=s->active;out.ready=ready(*s);
@@ -172,9 +184,47 @@ LinkSnapshot get_link_snapshot(const char *n){
     out.encrypted=status.encrypted;out.authenticated=status.authenticated;
     out.transport=transport_status_locked(n);return out;
 }
-bool receive(const char *n,Frame &f){Guard g;if(!g.held)return false;auto *s=find(n);if(!s||!s->active||!s->rx.count)return false;f=s->rx.front();s->rx.pop();return true;}
-bool receive_for_session(const char *n,uint32_t generation,Frame &f){Guard g;if(!g.held)return false;auto *s=find(n);if(!s||!ready(*s)||s->session_generation!=generation||!s->rx.count)return false;f=s->rx.front();s->rx.pop();return true;}
-esp_err_t send_for_session(const char *n,uint32_t generation,const uint8_t *data,size_t len){if(!data||!len||len>max_frame_size)return ESP_ERR_INVALID_ARG;Guard g;if(!g.held)return ESP_ERR_TIMEOUT;auto *s=find(n);if(!s)return ESP_ERR_NOT_FOUND;if(!ready(*s)||s->session_generation!=generation)return ESP_ERR_INVALID_STATE;if(len+3>status.mtu)return ESP_ERR_INVALID_SIZE;WipedFrame f{};f.length=static_cast<uint16_t>(len);memcpy(f.data,data,len);if(!s->tx.push(f))return ESP_ERR_NO_MEM;kick_tx();return ESP_OK;}
-bool can_send(const char *n,size_t len){Guard g;if(!g.held)return false;auto *s=find(n);return s&&ready(*s)&&len&&len<=max_frame_size&&len+3<=status.mtu&&s->tx.count<queue_capacity;}
-esp_err_t send(const char *n,const uint8_t *data,size_t len){if(!data||!len||len>max_frame_size)return ESP_ERR_INVALID_ARG;Guard g;if(!g.held)return ESP_ERR_TIMEOUT;auto *s=find(n);if(!s)return ESP_ERR_NOT_FOUND;if(!ready(*s))return ESP_ERR_INVALID_STATE;if(len+3>status.mtu)return ESP_ERR_INVALID_SIZE;WipedFrame f{};f.length=static_cast<uint16_t>(len);memcpy(f.data,data,len);if(!s->tx.push(f))return ESP_ERR_NO_MEM;kick_tx();return ESP_OK;}
+bool receive(const char *n,Frame &f) {
+    Guard g;
+    if(!g.held)return false;
+    auto *s=find(n);
+    if(!s||!s->active||!s->rx.count)return false;
+    f=s->rx.front();
+    s->rx.pop();
+    return true;
+}
+bool receive_for_session(const char *n,uint32_t generation,Frame &f) {
+    Guard g;
+    if(!g.held)return false;
+    auto *s=find(n);
+    if(!s||!ready(*s)||s->session_generation!=generation||!s->rx.count)return false;
+    f=s->rx.front();
+    s->rx.pop();
+    return true;
+}
+namespace {
+    esp_err_t send_frame(const char *n,const uint8_t *data,size_t len,bool check_session,uint32_t generation){
+        if(!data||!len||len>max_frame_size) return ESP_ERR_INVALID_ARG;
+        Guard g;
+        if(!g.held) return ESP_ERR_TIMEOUT;
+        auto *s=find(n);
+        if(!s) return ESP_ERR_NOT_FOUND;
+        if(!ready(*s)||(check_session&&s->session_generation!=generation)) return ESP_ERR_INVALID_STATE;
+        if(len+3>status.mtu) return ESP_ERR_INVALID_SIZE;
+        WipedFrame f{};
+        f.length=static_cast<uint16_t>(len);
+        memcpy(f.data,data,len);
+        if(!s->tx.push(f)) return ESP_ERR_NO_MEM;
+        kick_tx();
+        return ESP_OK;
+    }
+}
+esp_err_t send_for_session(const char *n,uint32_t generation,const uint8_t *data,size_t len){return send_frame(n,data,len,true,generation);}
+bool can_send(const char *n,size_t len) {
+    Guard g;
+    if(!g.held)return false;
+    auto *s=find(n);
+    return s&&ready(*s)&&len&&len<=max_frame_size&&len+3<=status.mtu&&s->tx.count<queue_capacity;
+}
+esp_err_t send(const char *n,const uint8_t *data,size_t len){return send_frame(n,data,len,false,0);}
 }

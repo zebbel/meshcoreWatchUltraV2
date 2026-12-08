@@ -24,7 +24,6 @@ namespace hardware::sd {
     bool is_available(); // Probes card detect, latches observed removal.
     esp_err_t is_inserted(bool &inserted);
     esp_err_t get_card_info(CardInfo &info);
-    void log_consumers();
 
     // Exclusive filesystem access; requires explicit existing request.
     // Standard VFS calls only inside a successful session. Close all FILE*/DIR*

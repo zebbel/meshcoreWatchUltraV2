@@ -1,5 +1,6 @@
 #pragma once
 #include "MeshCoreMessage.h"
+#include "NativeWire.h"
 #include <cstring>
 #include <stddef.h>
 #include <stdint.h>
@@ -47,9 +48,8 @@ namespace meshcore::engine {
     }
     inline bool valid_encrypted_path_data(const uint8_t *data,size_t len,uint8_t ack_type,uint8_t response_type=0xff){
         if(!data || len<2)return false;
-        const unsigned mode=data[0]>>6;
-        const size_t bytes=size_t(mode+1)*(data[0]&63);
-        if(mode>=3 || bytes>64 || bytes+2>len)return false;
+        size_t bytes=0;
+        if(!native_wire::path_bytes(data[0],bytes) || bytes+2>len)return false;
         const uint8_t extra=data[1+bytes]&0x0f;
         return extra==0 || ((extra==ack_type || (response_type!=0xff && extra==response_type)) && len>=bytes+2+4);
     }

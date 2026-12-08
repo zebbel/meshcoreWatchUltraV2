@@ -5,36 +5,15 @@
 #include "CommandResults.h"
 #include "RadioAdapter.h"
 #include "RandomAdapter.h"
-#include "MeshIdentityStore.h"
 #include "MeshCoreStorage.h"
 #include "CompanionProtocol.h"
 #include "MeshCoreEngine.h"
-#include "esp_heap_caps.h"
-#include <new>
-#include <cstdlib>
 #include "CryptoSupport.h"
 #include "DevicePreferences.h"
-#include "NativeCli.h"
-#include "LifecyclePreparation.h"
-#include "SettingsPolicy.h"
-#include "ResetJournal.h"
-#include "ResetIdentity.h"
-#include "BluetoothBonds.h"
-#include "Bluetooth.h"
-#include "AXP2101.h"
-#include "SD.h"
-#include "esp_system.h"
 #include <algorithm>
 #include <cstring>
-#include "Startup.h"
 #include "Scheduler.h"
-#include "EventBus.h"
 #include "esp_log.h"
-#include "esp_attr.h"
-#include "freertos/FreeRTOS.h"
-#include "freertos/task.h"
-#include "freertos/semphr.h"
-#include <limits>
 
 namespace meshcore::owner {
         inline constexpr char tag[]="MeshCore";

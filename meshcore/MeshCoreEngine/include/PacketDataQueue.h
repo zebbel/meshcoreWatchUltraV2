@@ -15,7 +15,7 @@ namespace meshcore::engine {
         const int before=pool.getOutboundTotal();
         auto cancel=[&](){while(pool.getOutboundTotal()>before){auto *p=pool.removeOutboundByIdx(before);if(!p)break;chat.releasePacket(p);}};
         uint8_t path[64]{};size_t bytes=0;
-        if(d.path&&d.path_len!=0xff){if(!data_path_bytes(d.path_len,bytes))return ESP_ERR_INVALID_ARG;std::memcpy(path,d.path,bytes);}
+        if(d.path&&d.path_len!=0xff){if(!native_wire::path_bytes(d.path_len,bytes))return ESP_ERR_INVALID_ARG;std::memcpy(path,d.path,bytes);}
         if(d.cmd==62){
             ChannelDetails channel{};
             if(d.channel>=storage_config::max_channels||!chat.getChannel(d.channel,channel)||!channel.name[0]){meshcore_port::crypto::wipe(&channel,sizeof(channel));return ESP_ERR_NOT_FOUND;}

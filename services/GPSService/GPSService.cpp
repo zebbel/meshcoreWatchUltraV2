@@ -100,13 +100,16 @@ namespace {
         const bool changed=status_changed(state,published);
         const bool had_fix=usable(published.position.state), has_fix=usable(state.position.state);
         if(changed)++state.status_revision;
+        const auto status_drops=state.status_event_drops, fix_drops=state.fix_event_drops;
         published=state;portEXIT_CRITICAL(&lock);
         if(changed && !events::publish(events::GpsStatusChanged{state.status_revision}))increment(state.status_event_drops);
         if(had_fix!=has_fix){
             const bool sent=has_fix?events::publish(events::GpsFixAcquired{}):events::publish(events::GpsFixLost{});
             if(!sent)increment(state.fix_event_drops);
         }
-        portENTER_CRITICAL(&lock);published=state;portEXIT_CRITICAL(&lock);
+        if(state.status_event_drops!=status_drops||state.fix_event_drops!=fix_drops){
+            portENTER_CRITICAL(&lock);published=state;portEXIT_CRITICAL(&lock);
+        }
     }
     void schedule(){
         // Observe after release as well as before it: the last owner may have

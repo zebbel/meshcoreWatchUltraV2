@@ -1,5 +1,6 @@
 #pragma once
 #include "StorageInternal.h"
+#include "NativeWire.h"
 #include <cstdio>
 #include <cerrno>
 #include <sys/stat.h>
@@ -26,12 +27,12 @@ namespace meshcore::storage::internal {
                 return error_==ESP_OK;
             }
             bool u8(uint8_t &v){ return bytes(&v,1); }
-            bool u16(uint16_t &v){ uint8_t b[2]{}; if(!bytes(b,2)) return false; v=uint16_t(b[0])|(uint16_t(b[1])<<8); return true; }
-            bool u32(uint32_t &v){ uint8_t b[4]{}; if(!bytes(b,4)) return false; v=uint32_t(b[0])|(uint32_t(b[1])<<8)|(uint32_t(b[2])<<16)|(uint32_t(b[3])<<24); return true; }
+            bool u16(uint16_t &v){ uint8_t b[2]{}; if(!bytes(b,2)) return false; v=native_wire::get16(b); return true; }
+            bool u32(uint32_t &v){ uint8_t b[4]{}; if(!bytes(b,4)) return false; v=native_wire::get32(b); return true; }
             bool i32(int32_t &v){ uint32_t raw=0; if(!u32(raw)) return false; std::memcpy(&v,&raw,4); return true; }
             bool p8(uint8_t v){ return put(&v,1); }
-            bool p16(uint16_t v){ const uint8_t b[]={uint8_t(v),uint8_t(v>>8)}; return put(b,2); }
-            bool p32(uint32_t v){ const uint8_t b[]={uint8_t(v),uint8_t(v>>8),uint8_t(v>>16),uint8_t(v>>24)}; return put(b,4); }
+            bool p16(uint16_t v){ uint8_t b[2]; native_wire::put16(b,v); return put(b,2); }
+            bool p32(uint32_t v){ uint8_t b[4]; native_wire::put32(b,v); return put(b,4); }
             bool header(){ uint8_t version=0; if(!u8(version)) return false; if(version!=format_version) error_=ESP_ERR_NOT_SUPPORTED; return error_==ESP_OK; }
             esp_err_t finish(){
                 if(!handle_) return error_;

@@ -9,8 +9,6 @@
 #include "TimeService.h"
 #include "Scheduler.h"
 #include "Startup.h"
-#include "esp_heap_caps.h"
-#include "esp_pm.h"
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
 
@@ -96,7 +94,10 @@ void quiesce(){
     publish(true);
     scheduler::wake();
 }
-bool gps_off(){const auto g=gps::get_snapshot();return g.state==gps::State::off&&g.active_consumers==0&&g.power_known&&!g.powered&&!g.uart_active&&!g.sleep_guard_active;}
+bool gps_off() {
+    const auto g=gps::get_snapshot();
+    return g.state==gps::State::off&&g.active_consumers==0&&g.power_known&&!g.powered&&!g.uart_active&&!g.sleep_guard_active;
+}
 bool motion_off(){const auto m=motion::get_status();return !m.requested&&!m.active&&m.rail_known&&!m.rail_on&&m.state!=motion::State::starting;}
 bool motion_restored(){
     if(!motion_paused)return true;
@@ -139,7 +140,12 @@ void observe(const pmu::BatteryState &b){
 void init(){
     long_sequence=pmu::get_power_key_state().long_sequence;
     const auto b=pmu::get_battery_state();
-    state.battery_only=battery_only(b);state.shutdown_power=describe_power(b);power_seen=b.valid;observed_any=true;previous_valid=b.valid;previous_usb=b.charger_connected;
+    state.battery_only=battery_only(b);
+    state.shutdown_power=describe_power(b);
+    power_seen=b.valid;
+    observed_any=true;
+    previous_valid=b.valid;
+    previous_usb=b.charger_connected;
     portENTER_CRITICAL(&lock);published=state;ready=true;portEXIT_CRITICAL(&lock);
     ESP_LOGI(tag,"Ready: 30s mesh drain, battery-only confirmed shutdown; system power management unchanged");
 }
@@ -224,16 +230,4 @@ void loop(){
         scheduler::request_deadline(deadline);
     }
 }
-Diagnostics get_diagnostics(){
-    Diagnostics d;d.shutdown=get_status();const auto b=pmu::get_battery_state();
-    d.battery_valid=b.valid;d.battery_present=b.battery_present;d.vbus=b.charger_connected;d.charging=b.charging;
-    d.external_power_possible=b.external_power_possible;
-    d.voltage_valid=b.voltage_valid;d.percentage_valid=b.percentage_valid;d.voltage_mv=b.voltage_mv;
-    d.percentage=b.percentage;d.battery_sample_us=b.sampled_at_us;
-    d.internal_free=heap_caps_get_free_size(MALLOC_CAP_INTERNAL|MALLOC_CAP_8BIT);
-    d.internal_largest=heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL|MALLOC_CAP_8BIT);
-    d.psram_free=heap_caps_get_free_size(MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT);
-    return d;
-}
-esp_err_t dump_pm_locks(FILE *stream){return stream?esp_pm_dump_locks(stream):ESP_ERR_INVALID_ARG;}
 }

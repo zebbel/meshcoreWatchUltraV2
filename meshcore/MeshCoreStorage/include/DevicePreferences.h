@@ -1,5 +1,6 @@
 #pragma once
 #include "esp_err.h"
+#include "NativeWire.h"
 #include <cstdint>
 #include <cstddef>
 #include <cstring>
@@ -51,7 +52,7 @@ constexpr size_t device_preferences_size=6+ble_name_capacity; // v2, 36 bytes
 inline bool encode_device_preferences(const DevicePreferences &v,uint8_t *out,size_t cap){
     if(!out||cap!=device_preferences_size||!valid_pin(v.pin)||!valid_timezone_quarters(v.timezone_quarters)||!valid_ble_name(v.ble_name))return false;
     std::memset(out,0,cap);out[0]=2;
-    for(unsigned i=0;i<4;++i)out[1+i]=uint8_t(v.pin>>(8*i));
+    native_wire::put32(out+1,v.pin);
     out[5]=uint8_t(v.timezone_quarters);
     std::memcpy(out+6,v.ble_name,std::strlen(v.ble_name));return true;
 }
@@ -59,7 +60,7 @@ inline bool decode_device_preferences(const uint8_t *raw,size_t n,DevicePreferen
     if(!raw||(n!=legacy_device_preferences_size&&n!=device_preferences_size))return false;
     const bool legacy=n==legacy_device_preferences_size&&raw[0]==1;
     if(!legacy&&(n!=device_preferences_size||raw[0]!=2))return false;
-    DevicePreferences v;for(unsigned i=0;i<4;++i)v.pin|=uint32_t(raw[1+i])<<(8*i);
+    DevicePreferences v;v.pin=native_wire::get32(raw+1);
     const int stored=raw[5]<128?raw[5]:int(raw[5])-256;
     const int tz=legacy?stored*4:stored;
     if(!valid_pin(v.pin)||!valid_timezone_quarters(tz))return false;

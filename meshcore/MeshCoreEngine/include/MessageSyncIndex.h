@@ -33,9 +33,7 @@ namespace meshcore::engine {
         }
         bool resolve(const MessageInfo &r,uint8_t &slot) const {
             slot=0xff;
-            if(r.kind==MessageKind::channel){
-                return resolve_channel(r.conversation,slot);
-            }
+            if(r.kind==MessageKind::channel){ return resolve_channel(r.conversation,slot); }
             if(r.kind!=MessageKind::direct && r.kind!=MessageKind::signed_direct)return false;
             return resolve_peer(r.conversation);
         }

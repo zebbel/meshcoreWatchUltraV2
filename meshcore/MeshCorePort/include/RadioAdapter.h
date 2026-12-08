@@ -16,7 +16,6 @@ namespace meshcore {
         static uint16_t preamble_for(uint8_t sf){ return sf <= 8 ? 32 : 16; }
         bool irq_pending() const;
         int64_t deadline_us() const;
-        bool tx_terminal() const { return tx_active_ && tx_result_ != TxResult::pending; }
         void begin() override;
         int recvRaw(uint8_t *bytes, int size) override;
         uint32_t getEstAirtimeFor(int length) override;

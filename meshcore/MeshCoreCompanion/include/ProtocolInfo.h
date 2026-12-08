@@ -1,11 +1,13 @@
 #pragma once
 #include "MeshCoreData.h"
+#include "NativeWire.h"
+#include "NativeIdentity.h"
 #include <algorithm>
 #include <cstring>
 namespace meshcore::companion {
 // Firmware protocol capability is independent of the app's requested version.
 constexpr uint8_t advertised_protocol=14;
-inline constexpr char firmware_identification[]="native-v2/4.6.7c";
+using meshcore::firmware_identification;
 static_assert(sizeof(firmware_identification)<=20, "DEVICE_QUERY firmware field overflow");
 constexpr size_t device_info_v14_size=82;
 constexpr bool known_command(uint8_t id){return (id>=1&&id<=43)||(id>=50&&id<=52)||(id>=54&&id<=66);}
@@ -57,15 +59,14 @@ constexpr bool valid_command_length(uint8_t id,size_t n){
         default:return false;
     }
 }
-inline void info_text(uint8_t *p,size_t n,const char *s){std::memset(p,0,n);if(s)std::memcpy(p,s,std::min(n-1,std::strlen(s)));}
 inline size_t device_info(const NodeSettings &s,uint32_t pin,const char *date,const char *manufacturer,const char *firmware,uint8_t *out,size_t cap){
     constexpr size_t n=device_info_v14_size;
     if(!out||cap<n||s.path_hash_mode>2)return 0;
     static_assert(storage_config::max_contacts%2==0&&storage_config::max_contacts<=510);
     static_assert(storage_config::max_channels<=255);
     std::memset(out,0,n);out[0]=13;out[1]=advertised_protocol;out[2]=uint8_t(storage_config::max_contacts/2);out[3]=uint8_t(storage_config::max_channels);
-    for(unsigned i=0;i<4;++i)out[4+i]=uint8_t(pin>>(8*i));
-    info_text(out+8,12,date);info_text(out+20,40,manufacturer);info_text(out+60,20,firmware);
+    native_wire::put32(out+4,pin);
+    native_wire::fixed_text(out+8,12,date);native_wire::fixed_text(out+20,40,manufacturer);native_wire::fixed_text(out+60,20,firmware);
     out[80]=0;out[81]=s.path_hash_mode;
     return n;
 }

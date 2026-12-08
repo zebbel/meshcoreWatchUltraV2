@@ -1,4 +1,6 @@
 #include "EngineInternal.h"
+#include <new>
+#include "esp_log.h"
 namespace meshcore::engine {
     using namespace internal;
     NativeEngine::NativeEngine(RadioAdapter &radio,RandomAdapter &rng,storage::Store &store)
@@ -70,7 +72,10 @@ namespace meshcore::engine {
         copy.signed_adverts=signed_adverts_.count();copy.advanced_pending=advanced_.active();
         if(chat_){copy.tx_flood_completed=chat_->getNumSentFlood();copy.tx_direct_completed=chat_->getNumSentDirect();}
         copy.cli_pending=cli_.size();copy.cli_evictions=cli_.evictions();copy.anonymous_peer_active=transient_.active();
-        copy.binary_pending=binary_.size();copy.binary_evictions=binary_.evictions();copy.data_push_pending=data_push_.size();copy.data_push_dropped=data_push_.dropped();
+        copy.binary_pending=binary_.size();
+        copy.binary_evictions=binary_.evictions();
+        copy.data_push_pending=data_push_.size();
+        copy.data_push_dropped=data_push_.dropped();
         for(const auto &c:connections_)if(c.interval_ms)++copy.active_connections;
         return copy;
     }

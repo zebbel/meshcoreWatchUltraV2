@@ -23,7 +23,13 @@ namespace detail {
     static StaticSemaphore_t data_storage{},life_storage{},tx_storage{},exit_storage{};
     static SemaphoreHandle_t data_mutex=nullptr,life_mutex=nullptr,tx_mutex=nullptr,host_exit=nullptr;
     static portMUX_TYPE creation=portMUX_INITIALIZER_UNLOCKED;
-    static SemaphoreHandle_t mutex(SemaphoreHandle_t &h,StaticSemaphore_t &s){portENTER_CRITICAL(&creation);if(!h)h=xSemaphoreCreateMutexStatic(&s);auto out=h;portEXIT_CRITICAL(&creation);return out;}
+    static SemaphoreHandle_t mutex(SemaphoreHandle_t &h,StaticSemaphore_t &s) {
+        portENTER_CRITICAL(&creation);
+        if(!h)h=xSemaphoreCreateMutexStatic(&s);
+        auto out=h;
+        portEXIT_CRITICAL(&creation);
+        return out;
+    }
     Guard::Guard():m(mutex(data_mutex,data_storage)),held(m&&xSemaphoreTake(m,portMAX_DELAY)==pdTRUE){} Guard::~Guard(){if(held)xSemaphoreGive(m);}
     LifecycleGuard::LifecycleGuard():m(mutex(life_mutex,life_storage)),held(m&&xSemaphoreTake(m,portMAX_DELAY)==pdTRUE){} LifecycleGuard::~LifecycleGuard(){if(held)xSemaphoreGive(m);}
     TxGuard::TxGuard():m(mutex(tx_mutex,tx_storage)),held(m&&xSemaphoreTake(m,portMAX_DELAY)==pdTRUE){} TxGuard::~TxGuard(){if(held)xSemaphoreGive(m);}
@@ -87,8 +93,21 @@ namespace detail {
         advertising_active=(rc==0);
         Guard g;if(!g.held||!accepting)return;status.state=rc?State::idle:State::advertising;notify_all();if(rc)ESP_LOGE(tag,"Advertising failed rc=%d",rc);
     }
-    static void sync(){{Guard g;if(!g.held||!accepting)return;}int rc=ble_hs_util_ensure_addr(0);if(!rc)rc=ble_hs_id_infer_auto(0,&own_addr);{Guard g;if(!g.held||!accepting)return;host_ready=!rc;status.state=State::idle;notify_all();}if(!rc)advertise(true);else ESP_LOGE(tag,"Address setup failed rc=%d",rc);}
-    static void reset(int reason){advertising_active=false;Guard g;if(!g.held)return;host_ready=false;reset_link();if(accepting)status.state=State::starting;ESP_LOGW(tag,"Host reset %d",reason);}
+    static void sync() {
+        {Guard g;if(!g.held||!accepting)return;}int rc=ble_hs_util_ensure_addr(0);
+        if(!rc)rc=ble_hs_id_infer_auto(0,&own_addr);
+        {Guard g;if(!g.held||!accepting)return;host_ready=!rc;status.state=State::idle;notify_all();}if(!rc)advertise(true);
+        else ESP_LOGE(tag,"Address setup failed rc=%d",rc);
+    }
+    static void reset(int reason) {
+        advertising_active=false;
+        Guard g;
+        if(!g.held)return;
+        host_ready=false;
+        reset_link();
+        if(accepting)status.state=State::starting;
+        ESP_LOGW(tag,"Host reset %d",reason);
+    }
     static int gap(ble_gap_event *e,void *){
         switch(e->type){
         case BLE_GAP_EVENT_CONNECT:
@@ -180,7 +199,8 @@ namespace detail {
         err=register_gatt();if(err!=ESP_OK)return err;
         ble_hs_cfg.sync_cb=sync;ble_hs_cfg.reset_cb=reset;ble_hs_cfg.store_status_cb=ble_store_util_status_rr;
         ble_hs_cfg.sm_io_cap=BLE_HS_IO_DISPLAY_ONLY;ble_hs_cfg.sm_bonding=1;ble_hs_cfg.sm_mitm=1;ble_hs_cfg.sm_sc=1;
-        ble_hs_cfg.sm_our_key_dist=BLE_SM_PAIR_KEY_DIST_ENC|BLE_SM_PAIR_KEY_DIST_ID;ble_hs_cfg.sm_their_key_dist=BLE_SM_PAIR_KEY_DIST_ENC|BLE_SM_PAIR_KEY_DIST_ID;
+        ble_hs_cfg.sm_our_key_dist=BLE_SM_PAIR_KEY_DIST_ENC|BLE_SM_PAIR_KEY_DIST_ID;
+        ble_hs_cfg.sm_their_key_dist=BLE_SM_PAIR_KEY_DIST_ENC|BLE_SM_PAIR_KEY_DIST_ID;
         ble_store_config_init();if(ble_att_set_preferred_mtu(517)!=0)return ESP_FAIL;
         if(!host_exit)host_exit=xSemaphoreCreateBinaryStatic(&exit_storage);
         if(!quiesced)quiesced=xSemaphoreCreateBinaryStatic(&quiesce_storage);
@@ -252,7 +272,16 @@ namespace detail {
     }
 }
 using namespace detail;
-esp_err_t configure(const Config &c){LifecycleGuard l;Guard g;if(!l.held||!g.held)return ESP_ERR_TIMEOUT;if(status.state!=State::off)return ESP_ERR_INVALID_STATE;if(!c.device_name||!c.device_name[0]||strnlen(c.device_name,30)>29||(c.pairing_pin&&(c.pairing_pin<100000||c.pairing_pin>999999)))return ESP_ERR_INVALID_ARG;strcpy(name,c.device_name);pin=c.pairing_pin;return ESP_OK;}
+esp_err_t configure(const Config &c) {
+    LifecycleGuard l;
+    Guard g;
+    if(!l.held||!g.held)return ESP_ERR_TIMEOUT;
+    if(status.state!=State::off)return ESP_ERR_INVALID_STATE;
+    if(!c.device_name||!c.device_name[0]||strnlen(c.device_name,30)>29||(c.pairing_pin&&(c.pairing_pin<100000||c.pairing_pin>999999)))return ESP_ERR_INVALID_ARG;
+    strcpy(name,c.device_name);
+    pin=c.pairing_pin;
+    return ESP_OK;
+}
 Status get_status(){Guard g;return g.held?status:Status{};}
 esp_err_t request(const char *n){
     LifecycleGuard l;if(!l.held)return ESP_ERR_TIMEOUT;Slot *s=nullptr;bool first=false;

@@ -9,7 +9,6 @@
 #include "esp_lcd_panel_ops.h"
 #include "esp_heap_caps.h"
 #include "esp_log.h"
-#include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "freertos/semphr.h"
@@ -39,8 +38,6 @@ namespace hardware::co5300 {
         esp_lcd_panel_handle_t panel = nullptr;
         uint8_t *scratch = nullptr;
         bool draw_pending = false; // Scratch must remain owned until the SDK queue drains.
-        int64_t submitted_at_us = 0;
-        TransferStats transfer_stats{};
         // Board installs a shared non-IRAM GPIO ISR service before init().
         // TE ISR only signals its dedicated static semaphore (no LVGL/SPI).
         StaticSemaphore_t te_storage{};
@@ -88,7 +85,6 @@ namespace hardware::co5300 {
         void sync_te() {
             if(!te_ready || te_suppressed || !status.visible || status.state != State::awake) return;
             (void)xSemaphoreTake(te_signal, 0);
-            const int64_t started = esp_timer_get_time();
             auto err = gpio_intr_enable(board::pins::display_te);
             bool edge = false;
             if(err == ESP_OK) {
@@ -97,15 +93,11 @@ namespace hardware::co5300 {
                 edge = xSemaphoreTake(te_signal, pdMS_TO_TICKS(te_timeout_ms) + 1) == pdTRUE;
             }
             const auto disable = gpio_intr_disable(board::pins::display_te);
-            transfer_stats.te_wait_us += esp_timer_get_time() - started;
             if(err != ESP_OK || disable != ESP_OK) {
                 gpio_isr_handler_remove(board::pins::display_te);
                 te_ready = false;
                 ESP_LOGW(tag, "TE interrupt control failed; unsynchronized updates");
-            } else if(edge) {
-                ++transfer_stats.te_edges;
-            } else {
-                ++transfer_stats.te_timeouts;
+            } else if(!edge) {
                 te_suppressed = true;
                 ESP_LOGW(tag, "TE edge timeout; unsynchronized until next wake");
             }
@@ -153,16 +145,8 @@ namespace hardware::co5300 {
         esp_err_t drain() {
             // The documented parameter path drains queued color DMA. -1 sends
             // no command, and zero parameters generate no panel transaction.
-            const int64_t started = draw_pending ? esp_timer_get_time() : 0;
             const auto err = io ? esp_lcd_panel_io_tx_param(io, -1, nullptr, 0) : ESP_OK;
-            if(draw_pending) {
-                const int64_t ended = esp_timer_get_time();
-                transfer_stats.wait_us += ended - started;
-                if(err == ESP_OK) {
-                    transfer_stats.inflight_us += ended - submitted_at_us;
-                    draw_pending = false;
-                }
-            }
+            if(err == ESP_OK) draw_pending = false;
             return err;
         }
 
@@ -262,7 +246,6 @@ namespace hardware::co5300 {
     }
 
     Status get_status() { return status; }
-    TransferStats get_transfer_stats() { return transfer_stats; }
 
     esp_err_t init() {
         if(status.state == State::sleeping || status.state == State::awake) return ESP_OK;
@@ -384,28 +367,18 @@ namespace hardware::co5300 {
         }
 
         void prepare_wire(uint8_t *dst, const uint16_t *pixels, size_t count, PixelOrder order) {
-            const int64_t started = esp_timer_get_time();
             memcpy(dst, pixels, count * sizeof(uint16_t));
-            const int64_t copied = esp_timer_get_time();
-            transfer_stats.copy_us += copied - started;
-            if(order == PixelOrder::native) {
-                detail::swap_rgb565_wire(dst, count);
-                transfer_stats.conversion_us += esp_timer_get_time() - copied;
-            }
+            if(order == PixelOrder::native) detail::swap_rgb565_wire(dst, count);
         }
 
         // Owner-only: prepared slot must not be modified until wait_draw().
         // The SDK still has exactly one outstanding color transfer at a time.
         esp_err_t submit_wire(int x_start, int y_start, int x_end, int y_end,
-                              const uint8_t *wire, size_t count) {
+                              const uint8_t *wire) {
             if(draw_pending) return ESP_ERR_INVALID_STATE;
-            submitted_at_us = esp_timer_get_time();
             draw_pending = true; // A failure can leave a partial SDK queue.
             const auto err = esp_lcd_panel_draw_bitmap(panel, x_start, y_start, x_end, y_end, wire);
-            transfer_stats.submit_us += esp_timer_get_time() - submitted_at_us;
             if(err != ESP_OK) return fault(err);
-            ++transfer_stats.submitted;
-            transfer_stats.bytes += count * sizeof(uint16_t);
             return ESP_OK;
         }
     }
@@ -418,7 +391,7 @@ namespace hardware::co5300 {
         err = ensure_scratch();
         if(err != ESP_OK) return err;
         prepare_wire(scratch, pixels, pixel_count, order);
-        return submit_wire(x_start, y_start, x_end, y_end, scratch, pixel_count);
+        return submit_wire(x_start, y_start, x_end, y_end, scratch);
     }
 
     esp_err_t draw_rgb565(int x_start, int y_start, int x_end, int y_end, const uint16_t *pixels, size_t pixel_count, PixelOrder order) {
@@ -443,7 +416,7 @@ namespace hardware::co5300 {
             err = wait_draw();
             if(err != ESP_OK) return err; // fault() may free scratch; do not touch wire.
             if(y == 0 && x_end == width && y_start == 0 && y_end == height) sync_te();
-            err = submit_wire(x_start, y, x_end, y + n, wire, samples);
+            err = submit_wire(x_start, y, x_end, y + n, wire);
             if(err != ESP_OK) return err;
             if(!pipeline) {
                 err = wait_draw();
