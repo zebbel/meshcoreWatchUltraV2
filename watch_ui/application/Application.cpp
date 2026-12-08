@@ -1,5 +1,4 @@
 #include "Application.h"
-#include "Display.h"
 #include "Navigation.h"
 #include "screens.h"
 #include "screens/InfoScreen.h"
@@ -16,7 +15,10 @@ namespace {
     MainScreen main_screen;
     ChargingScreen charging_screen;
     PairingScreen pairing_screen;
+    ShutdownScreen shutdown_screen;
 }
+
+ShutdownScreen &get_shutdown_screen() { return shutdown_screen; }
 
 void init() {
     // Register all EEZ screens that participate in the application state machine.
@@ -25,21 +27,15 @@ void init() {
     ok &= navigation::register_screen(SCREEN_ID_MAIN, objects.main, main_screen) == ESP_OK;
     ok &= navigation::register_screen(SCREEN_ID_CHARGING, objects.charging, charging_screen) == ESP_OK;
     ok &= navigation::register_screen(SCREEN_ID_PAIRING, objects.pairing, pairing_screen) == ESP_OK;
-    ok &= navigation::register_screen(SCREEN_ID_SHUTDOWN, objects.shutdown, shutdown_screen()) == ESP_OK;
-    if (!ok) {
-        ESP_LOGE("WatchUI", "Screen registration failed");
-    }
+    ok &= navigation::register_screen(SCREEN_ID_SHUTDOWN, objects.shutdown, shutdown_screen) == ESP_OK;
+    if (!ok) ESP_LOGE("WatchUI", "Screen registration failed");
 
     // The application controller decides whether startup stays dark, wakes to
     // charging, or is overridden by an active pairing flow.
     policy::init();
 }
 
-bool on_event(const UIEvent &event) {
-    return policy::on_event(event);
-}
+bool on_event(const UIEvent &event) { return policy::on_event(event); }
 
-void on_timer(TimerId id) {
-    (void)policy::on_timer(id);
-}
+void on_timer(TimerId id) { (void)policy::on_timer(id); }
 }

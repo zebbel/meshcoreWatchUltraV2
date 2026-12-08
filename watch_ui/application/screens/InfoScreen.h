@@ -10,8 +10,5 @@ namespace watch_ui::application {
         void on_wake() override;
         bool on_event(const UIEvent &event) override;
         void on_timer(TimerId id) override;
-
-    private:
-        void refresh() const;
     };
 }

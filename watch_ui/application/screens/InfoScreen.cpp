@@ -1,11 +1,9 @@
 #include "InfoScreen.h"
-
 #include "UiBindings.h"
-#include "UIEvents.h"
 
 namespace watch_ui::application {
 namespace {
-    constexpr TimerId kClockTimer = 1;
+    constexpr TimerId clock_timer = 1;
 }
 
 void InfoScreen::init() {
@@ -14,31 +12,23 @@ void InfoScreen::init() {
     subscribe(EventType::BatteryStatusChanged);
     subscribe(EventType::BluetoothLinkChanged);
     subscribe(EventType::MeshCoreStateChanged);
-    start_timer(kClockTimer, 1000, true, TimerMode::ScreenVisible);
+    start_timer(clock_timer, 1000, true, TimerMode::ScreenVisible);
 }
 
-void InfoScreen::on_enter() {
-    refresh();
-}
-
-void InfoScreen::on_wake() {
-    refresh();
-}
+void InfoScreen::on_enter() { ui_bindings::refresh_info_screen(); }
+void InfoScreen::on_wake() { ui_bindings::refresh_info_screen(); }
 
 bool InfoScreen::on_event(const UIEvent &event) {
-    if (event.type() == EventType::Overflow || event.type() == EventType::BatteryStatusChanged ||
-        event.type() == EventType::BluetoothLinkChanged || event.type() == EventType::MeshCoreStateChanged) {
-        refresh();
-        return true;
+    switch (event.type()) {
+        case EventType::Overflow:
+        case EventType::BatteryStatusChanged:
+        case EventType::BluetoothLinkChanged:
+        case EventType::MeshCoreStateChanged:
+            ui_bindings::refresh_info_screen();
+            return true;
+        default: return false;
     }
-    return false;
 }
 
-void InfoScreen::on_timer(TimerId id) {
-    if (id == kClockTimer) ui_bindings::refresh_clock();
-}
-
-void InfoScreen::refresh() const {
-    ui_bindings::refresh_info_screen();
-}
+void InfoScreen::on_timer(TimerId id) { if (id == clock_timer) ui_bindings::refresh_clock(); }
 }

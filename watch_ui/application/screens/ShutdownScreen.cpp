@@ -1,5 +1,6 @@
 #include "ShutdownScreen.h"
 #include "Application.h"
+#include "Display.h"
 #include "Navigation.h"
 #include "screens.h"
 #include "watch_ui.h"
@@ -8,21 +9,19 @@
 
 namespace watch_ui::application {
 namespace {
-namespace power = services::power_service;
-ShutdownScreen screen;
-constexpr char tag[] = "ShutdownScreen";
-bool available(const power::Status &status) {
-    return status.battery_only && !status.ui_suspend_requested &&
-        (status.phase == power::Phase::idle || status.phase == power::Phase::failed);
+    namespace power = services::power_service;
+    constexpr char tag[] = "ShutdownScreen";
+    bool confirmation_phase(power::Phase phase) { return phase == power::Phase::idle || phase == power::Phase::failed; }
+    bool available(const power::Status &status) {
+        return status.battery_only && !status.ui_suspend_requested && confirmation_phase(status.phase);
+    }
+    bool set_enabled(lv_obj_t *object, bool enabled) {
+        if (lv_obj_has_state(object, LV_STATE_DISABLED) == !enabled) return false;
+        if (enabled) lv_obj_remove_state(object, LV_STATE_DISABLED);
+        else lv_obj_add_state(object, LV_STATE_DISABLED);
+        return true;
+    }
 }
-bool set_enabled(lv_obj_t *object, bool enabled) {
-    if (lv_obj_has_state(object, LV_STATE_DISABLED) == !enabled) return false;
-    if (enabled) lv_obj_remove_state(object, LV_STATE_DISABLED);
-    else lv_obj_add_state(object, LV_STATE_DISABLED);
-    return true;
-}
-}
-ShutdownScreen &shutdown_screen() { return screen; }
 
 void ShutdownScreen::init() {
     if (!objects.shutdown || !objects.shutdown_confirm || !objects.shutdown_cancel || !objects.shutdown_status) {
@@ -42,7 +41,7 @@ void ShutdownScreen::on_exit() { close(); }
 
 bool ShutdownScreen::open(const power::Status &status) {
     if (!ready_ || active_ || status.ui_suspend_requested ||
-        (status.phase != power::Phase::idle && status.phase != power::Phase::failed)) return false;
+        !confirmation_phase(status.phase)) return false;
     active_ = true;
     requested_ = failed_ = false;
     previous_transaction_ = status.transaction;
@@ -74,17 +73,18 @@ void ShutdownScreen::refresh(const power::Status &status) {
     }
     if (failed_) return;
     if (available(status)) present("Power off watch?", true, true);
-    else if (status.phase != power::Phase::idle && status.phase != power::Phase::failed)
+    else if (!confirmation_phase(status.phase))
         present("Shutdown in progress", false, true);
-    else switch(status.shutdown_power) {
+    else switch (status.shutdown_power) {
         case power::ShutdownPower::external: present("Disconnect charger", false, true); break;
         case power::ShutdownPower::unavailable: present("Power status unavailable", false, true); break;
         default: present("Checking power status...", false, true); break;
     }
 }
 bool ShutdownScreen::accepts_input() const {
-    return active_ && !requested_ && display::is_awake() &&
-        display::get_status().requested_awake && !display::get_status().shutdown_held &&
+    if (!active_ || requested_) return false;
+    const auto status = display::get_status();
+    return status.state == display::State::awake && status.requested_awake && !status.shutdown_held &&
         navigation::visible() == SCREEN_ID_SHUTDOWN && !navigation::is_transitioning();
 }
 void ShutdownScreen::confirm() {

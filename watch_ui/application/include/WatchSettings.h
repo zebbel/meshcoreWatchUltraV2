@@ -3,8 +3,7 @@
 #include <stdint.h>
 
 namespace watch_ui {
-    // Owner task only; volatile settings. inactivity_ms controls Info;
-    // Main always has its separately defined 10 s timeout.
+    // Owner task only; volatile settings. Info and Main have independent timeouts.
     struct Settings {
         uint32_t inactivity_ms = 5000;
         uint32_t main_timeout_ms = 10000;

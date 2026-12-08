@@ -1,11 +1,11 @@
 #pragma once
 
 #include "WatchApplication.h"
-#include "Display.h"
-#include "Input.h"
-#include "WatchSettings.h"
 
 namespace watch_ui::application {
+    class ShutdownScreen;
+    ShutdownScreen &get_shutdown_screen(); // Application-owned, UI-owner-only.
+
     // The application keeps the framework hooks in Application.cpp small and
     // delegates the actual state machine to the policy/controller module.
     namespace policy {

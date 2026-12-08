@@ -5,11 +5,11 @@
 ## Add a screen
 
 1. Design and export the screen in EEZ Studio. Keep all generated sources unchanged.
-2. Add a C++ class deriving from `watch_ui::Screen` under `watch_ui/application/screens/`. Instantiate it with static lifetime, and list its `.cpp` in `application/sources.cmake`.
+2. Add a C++ class deriving from `watch_ui::Screen` under `watch_ui/application/screens/`. Instantiate it with static lifetime alongside the other screen instances in `application/Application.cpp`, and list its `.cpp` in `application/sources.cmake`.
 3. Register the instance from `application::init()` after generated objects have been created. Use the exact enum and object pointer from generated `screens.h`.
 4. Override only the callbacks you need. Use component getters, screen-owned timers and subscriptions rather than adding another task.
 
-The initial Main, Charging and Pairing classes are intentionally empty. The designer's widgets, generated bindings and the existing display policy are unchanged. Stage 8.6 completes the application boundary without inventing new screen contents or automatic navigation. Add behavior in the user-owned classes. The following snippet illustrates replacing the current MainScreen class (not an additional class of the same name):
+The supplied Info, Main, Charging, Pairing and Shutdown classes implement the reference application. Keep generated widgets and bindings unchanged; add behavior in the user-owned classes. The following snippet illustrates replacing the current MainScreen class (not an additional class of the same name):
 
 ```cpp
 #include "Screen.h"
@@ -46,7 +46,7 @@ private:
 }
 ```
 
-In the existing `Application.cpp`, the static `main_screen` instance is registered with `navigation::register_screen(SCREEN_ID_MAIN, objects.main, main_screen)`. The equivalent registrations for Charging and Pairing are included. Keep `policy::init()`, global event/timer hooks, and the explicit startup wake unless intentionally changing your application behavior.
+In the existing `Application.cpp`, the static `main_screen` instance is registered with `navigation::register_screen(SCREEN_ID_MAIN, objects.main, main_screen)`. Info, Charging, Pairing and Shutdown use the same registration pattern. `get_shutdown_screen()` provides policy access to the already registered shutdown controller. Keep `policy::init()` and the global event/timer hooks unless intentionally changing the application behavior; the normal startup policy is dark unless charging or pairing requires wake.
 
 ## Navigation API
 

@@ -1,7 +1,5 @@
 #include "MainScreen.h"
-
 #include "UiBindings.h"
-#include "UIEvents.h"
 
 namespace watch_ui::application {
 void MainScreen::init() {
@@ -11,24 +9,18 @@ void MainScreen::init() {
     subscribe(EventType::MeshCoreStateChanged);
 }
 
-void MainScreen::on_enter() {
-    refresh();
-}
-
-void MainScreen::on_wake() {
-    refresh();
-}
+void MainScreen::on_enter() { ui_bindings::refresh_main_screen(); }
+void MainScreen::on_wake() { ui_bindings::refresh_main_screen(); }
 
 bool MainScreen::on_event(const UIEvent &event) {
-    if (event.type() == EventType::Overflow || event.type() == EventType::BatteryStatusChanged ||
-        event.type() == EventType::BluetoothLinkChanged || event.type() == EventType::MeshCoreStateChanged) {
-        refresh();
-        return true;
+    switch (event.type()) {
+        case EventType::Overflow:
+        case EventType::BatteryStatusChanged:
+        case EventType::BluetoothLinkChanged:
+        case EventType::MeshCoreStateChanged:
+            ui_bindings::refresh_main_screen();
+            return true;
+        default: return false;
     }
-    return false;
-}
-
-void MainScreen::refresh() const {
-    ui_bindings::refresh_main_screen();
 }
 }
