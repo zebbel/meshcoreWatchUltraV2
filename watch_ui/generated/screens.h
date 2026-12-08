@@ -16,7 +16,8 @@ enum ScreensEnum {
     SCREEN_ID_CHARGING = 3,
     SCREEN_ID_PAIRING = 4,
     SCREEN_ID_SHUTDOWN = 5,
-    _SCREEN_ID_LAST = 5
+    SCREEN_ID_STATUS_BAR_HOST = 6,
+    _SCREEN_ID_LAST = 6
 };
 
 typedef struct _objects_t {
@@ -25,21 +26,20 @@ typedef struct _objects_t {
     lv_obj_t *charging;
     lv_obj_t *pairing;
     lv_obj_t *shutdown;
-    lv_obj_t *battery_label_1;
+    lv_obj_t *status_bar_host;
     lv_obj_t *time_label_1;
-    lv_obj_t *battery_bar_1;
-    lv_obj_t *charge_lightning_icon_2;
-    lv_obj_t *bluetooth_icon_1;
-    lv_obj_t *battery_label;
-    lv_obj_t *battery_bar;
-    lv_obj_t *charge_lightning_icon_1;
-    lv_obj_t *bluetooth_icon;
     lv_obj_t *charge_percent_label;
     lv_obj_t *charge_prcentage_arc;
     lv_obj_t *obj0;
     lv_obj_t *shutdown_confirm;
     lv_obj_t *shutdown_cancel;
     lv_obj_t *shutdown_status;
+    lv_obj_t *obj1;
+    lv_obj_t *obj1__status_bar;
+    lv_obj_t *obj1__status_battery_text;
+    lv_obj_t *obj1__status_battery_level;
+    lv_obj_t *obj1__status_charging_icon;
+    lv_obj_t *obj1__status_bluetooth_icon;
 } objects_t;
 
 extern objects_t objects;
@@ -58,6 +58,12 @@ void tick_screen_pairing();
 
 void create_screen_shutdown();
 void tick_screen_shutdown();
+
+void create_screen_status_bar_host();
+void tick_screen_status_bar_host();
+
+void create_user_widget_status_bar(lv_obj_t *parent_obj, int startWidgetIndex);
+void tick_user_widget_status_bar(int startWidgetIndex);
 
 void tick_screen_by_id(enum ScreensEnum screenId);
 void tick_screen(int screen_index);
