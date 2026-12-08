@@ -73,7 +73,8 @@ flowchart TD
 - `DisplayPolicy.cpp`: global page selection, cached power/BOOT reconciliation, pairing priority, gestures and timeout.
 - `screens/*Screen.cpp`: per-screen enter/wake and event subscriptions; Info owns a screen-visible one-second clock timer; Pairing clears its label on exit/sleep.
 - `UiBindings.cpp`: reads actual public snapshots, shares Info/Main status widget updates and changes widgets only when values differ; German summer-time conversion does not change RTC or system timezone.
-- `WatchSettings.h`: compatible volatile settings for independent Info (default 5 s) and Main (default 10 s) timeouts, brightness and wake flags.
+- `WatchSettings.h` / `WatchSettingsFields.inc`: public settings API and shared schema, including the original display/input preferences and configurable charging brightness, double tap and confirmation timeout.
+- `WatchSettings.cpp`: loads settings once at startup, owns the accepted RAM values and performs explicit SD saves. See [ApplicationSettings](ApplicationSettings.md).
 
 The actual charging rule takes precedence when fully charged while still plugged in: the ordinary Charging hold ends and Info sleeps after its timeout. A completed pairing likewise returns to Charging only if actually charging; otherwise Info. USB disconnect wakes Info even if already full.
 

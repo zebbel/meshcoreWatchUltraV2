@@ -4,9 +4,6 @@
 #include "WatchSettings.h"
 
 namespace watch_ui::application {
-namespace {
-    constexpr uint8_t charging_brightness_percent = 20;
-}
 
 void ChargingScreen::init() {
     subscribe(EventType::Overflow);
@@ -14,7 +11,7 @@ void ChargingScreen::init() {
 }
 
 void ChargingScreen::on_enter() {
-    (void)display::set_brightness(charging_brightness_percent);
+    (void)display::set_brightness(get_settings().charging_brightness_percent);
     ui_bindings::refresh_charging_screen();
 }
 

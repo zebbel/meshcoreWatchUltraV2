@@ -1,7 +1,7 @@
 #include "Application.h"
 #include "Display.h"
 #include "Input.h"
-#include "WatchSettings.h"
+#include "SettingsStore.h"
 #include "Navigation.h"
 #include "screens.h"
 #include "Buttons.h"
@@ -16,7 +16,6 @@ namespace watch_ui {
 // Private application variables and helper functions.
 namespace {
     constexpr TimerId inactivity_timer = 0;
-    constexpr uint32_t shutdown_prompt_timeout_ms = 30000;
     namespace power_service = services::power_service;
 
     navigation::ScreenId page = SCREEN_ID_INFO;
@@ -32,8 +31,6 @@ namespace {
     void close_shutdown_prompt(bool timed_out = false);
     void arm_timeout();
     bool update_watch_state(bool read_link);
-
-    Settings settings{};
 
     void check(esp_err_t err, const char *operation) {
         if (err != ESP_OK) ESP_LOGW("WatchApp", "%s: %s", operation, esp_err_to_name(err));
@@ -55,11 +52,12 @@ namespace {
         const auto &screen = application::get_shutdown_screen();
         if (status.state != display::State::awake || !status.requested_awake || screen.in_progress()) return;
         if (screen.active()) {
-            check(timer::start(inactivity_timer, shutdown_prompt_timeout_ms, false, TimerMode::DisplayAwake), "shutdown prompt timeout");
+            check(timer::start(inactivity_timer, application::settings_store::current().shutdown_confirmation_timeout_ms, false, TimerMode::DisplayAwake), "shutdown prompt timeout");
             return;
         }
         if (!interactive() || pairing) return;
 
+        const auto &settings = application::settings_store::current();
         const uint32_t ms = page == SCREEN_ID_MAIN ? settings.main_timeout_ms : settings.inactivity_ms;
         check(timer::start(inactivity_timer, ms, false, TimerMode::DisplayAwake), "start timeout");
     }
@@ -162,40 +160,6 @@ namespace {
             if (was_requested) arm_timeout();
         }
         return screen.active();
-    }
-
-    /*
-    Apply application settings to the framework.
-    Called only during initialization or when set_settings() is explicitly called.
-    Store each hardware-related setting after the corresponding request is accepted.
-    */
-    esp_err_t apply_settings(const Settings &next) {
-        auto err = display::set_brightness(next.brightness_percent);
-        if (err != ESP_OK) {
-            check(err, "brightness");
-            return err;
-        }
-        settings.brightness_percent = next.brightness_percent;
-
-        err = input::set_touch_wake_enabled(next.touch_wake);
-        if (err != ESP_OK) {
-            check(err, "touch wake");
-            return err;
-        }
-        settings.touch_wake = next.touch_wake;
-
-        err = input::set_source_enabled(input::Source::Wrist, next.wrist_wake);
-        if (err != ESP_OK) {
-            check(err, "wrist wake");
-            return err;
-        }
-        settings.wrist_wake = next.wrist_wake;
-
-        // Timeouts are managed by the application, not by the framework.
-        settings.inactivity_ms = next.inactivity_ms;
-        settings.main_timeout_ms = next.main_timeout_ms;
-
-        return ESP_OK;
     }
 
     /*
@@ -313,6 +277,7 @@ namespace {
 
         // Wake the sleeping display.
         if (!status.requested_awake) {
+            const auto &settings = application::settings_store::current();
             if ((in.touch_press && settings.touch_wake) || (in.wrist && settings.wrist_wake)) show(SCREEN_ID_INFO);
             return;
         }
@@ -327,40 +292,44 @@ namespace {
     }
 }
 
-/*
-Public application settings interface.
-*/
-
-Settings get_settings() { return settings; }
-
-esp_err_t set_settings(const Settings &next) {
-    if (!is_owner_task()) return ESP_ERR_INVALID_STATE;
-
-    if (!next.inactivity_ms || !next.main_timeout_ms || next.brightness_percent > 100) return ESP_ERR_INVALID_ARG;
-
-    // Check whether the current page's timeout changes.
-    const bool timeout_changed = page == SCREEN_ID_MAIN
-        ? next.main_timeout_ms != settings.main_timeout_ms : next.inactivity_ms != settings.inactivity_ms;
-
-    const auto err = apply_settings(next);
-    if (err != ESP_OK) return err;
-
-    // Restart the inactivity timer if necessary.
-    if (timeout_changed && interactive()) arm_timeout();
-
-    return ESP_OK;
-}
-
-/*
-Application entry points.
-*/
-
 namespace application {
+    esp_err_t policy::apply_settings(const Settings &next, Settings &accepted) {
+        const bool timeout_changed = page == SCREEN_ID_MAIN ? next.main_timeout_ms != accepted.main_timeout_ms :
+            next.inactivity_ms != accepted.inactivity_ms;
+        const bool shutdown_timeout_changed = next.shutdown_confirmation_timeout_ms != accepted.shutdown_confirmation_timeout_ms;
+
+        auto err = display::set_brightness(page == SCREEN_ID_CHARGING ? next.charging_brightness_percent : next.brightness_percent);
+        if (err != ESP_OK) { check(err, "brightness"); return err; }
+        accepted.brightness_percent = next.brightness_percent;
+        accepted.charging_brightness_percent = next.charging_brightness_percent;
+
+        err = input::set_touch_wake_enabled(next.touch_wake);
+        if (err != ESP_OK) { check(err, "touch wake"); return err; }
+        accepted.touch_wake = next.touch_wake;
+
+        err = input::set_source_enabled(input::Source::Wrist, next.wrist_wake);
+        if (err != ESP_OK) { check(err, "wrist wake"); return err; }
+        accepted.wrist_wake = next.wrist_wake;
+
+        auto gestures = input::get_gesture_settings();
+        if (next.double_tap_ms != gestures.double_tap_ms) {
+            gestures.double_tap_ms = next.double_tap_ms;
+            err = input::configure_gestures(gestures);
+            if (err != ESP_OK) { check(err, "gestures"); return err; }
+        }
+
+        // All framework requests were accepted. This also copies future
+        // application-only fields without another persistence/apply path.
+        accepted = next;
+        if ((timeout_changed && interactive()) || (shutdown_timeout_changed && get_shutdown_screen().active())) arm_timeout();
+        return ESP_OK;
+    }
+
     void policy::init() {
         input::GestureSettings gestures{};
         gestures.tap = true;
         gestures.double_tap = true;
-        gestures.double_tap_ms = 300;
+        gestures.double_tap_ms = settings_store::current().double_tap_ms;
 
         check(input::configure_gestures(gestures), "gestures");
 
@@ -396,7 +365,13 @@ namespace application {
 
         confirmation_sequence = power_service::get_status().confirmation_sequence;
 
-        apply_settings(settings);
+        const auto loaded = load_settings();
+        if (loaded == ESP_OK) ESP_LOGI("WatchApp", "Application settings loaded");
+        else {
+            if (loaded == ESP_ERR_NOT_FOUND) ESP_LOGI("WatchApp", "No saved application settings; using defaults");
+            else check(loaded, "load application settings; using defaults");
+            check(reset_settings(), "apply default settings");
+        }
 
         // Start dark unless charging or pairing requires the display to wake.
         if (!update_watch_state(true)) check(navigation::show(SCREEN_ID_INFO), "initial selection");

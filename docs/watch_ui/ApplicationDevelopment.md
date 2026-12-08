@@ -45,7 +45,8 @@ The examples in the linked pages are instructional only, not compiled alternativ
 | `application/Application.cpp` | Owns all five static screen instances, registers them, and forwards framework callbacks to the display policy. |
 | `application/DisplayPolicy.cpp` | Your ordinary wake, sleep, timeout, brightness and source policy. Initial behavior migrated from Stage 7. |
 | `application/Application.h` | Private policy declarations and `get_shutdown_screen()` accessor; required framework hooks are in `WatchApplication.h`. |
-| `application/include/WatchSettings.h` | Application settings type and compatible volatile get/set API; startup defaults in DisplayPolicy.cpp. |
+| `application/include/WatchSettings.h` | Public settings API; defaults and validation ranges come from `WatchSettingsFields.inc`. |
+| `application/WatchSettings.cpp` | Settings RAM owner, INI codec, explicit SD save/load and recovery. |
 | `application/sources.cmake` | Explicit user application source list, included by existing WatchUI component. |
 | `application/screens/` | Info, Main, Charging, Pairing, Shutdown and future screen classes; instances live in Application.cpp. |
 | `watch_ui/watch_ui/include/Screen.h`, `Navigation.h` | Static registration, lifecycle, selection, screen timer/subscription interfaces. |
@@ -89,60 +90,26 @@ namespace watch_ui::application {
 
 The supplied application already boots dark unless actual charging or pairing requires wake. The example above intentionally requests a wake. Select a different existing EEZ screen using `navigation::show(id)` or native EEZ `loadScreen()` on the owner. Both use the same deferred lifecycle gateway. Select while asleep without waking, or explicitly call `display::wake()` as policy. Retain the five static registrations when editing the delivered `application::init()`; see [Screens](Screens.md) for a screen class example. The supplied policy registers optional `input::set_activity_handler` and `display::set_transition_handler` observers in `policy::init()`. These are public mechanisms, not mandatory policy hooks. To replace the default behavior, remove the policy init/timer calls and register your own observers if needed. The input observer provides loss-resistant snapshot activity before timers independently of optional events; typed events remain the preferred interface for individual notifications. See [WatchUI](WatchUI.md). Cache previous values, update widgets only on meaningful changes, and keep memory bounded. There is no compulsory application tick. Explicit timers control recurring work; eligible Always timers can run asleep. Refresh from current snapshots on wake. No standalone background animation/task. Subscribed events can execute while asleep; do not assume event receipt wakes the display. See [Events](Events.md) for examples and all available event types.
 
-## Application settings and optional persistence
+## Persistent application settings
 
-The supplied app uses volatile `watch_ui::Settings` declared in `application/include/WatchSettings.h`; the legacy umbrella/API remain source-compatible. Startup uses `Settings{}` with defaults from `WatchSettings.h`: Info timeout 5,000 ms, Main timeout 10,000 ms, brightness 40%, touch wake and wrist wake enabled. Use `get_settings()` to edit current values. Call `set_settings` from the owner after initialization; it validates both timeouts and brightness, applies framework requests in order, and records each accepted setting. No NVS changes and no automatic save. ID 0 is reserved by the default application, not the framework.
+The supplied app uses `watch_ui::Settings`, declared in `application/include/WatchSettings.h`. The defaults and file keys are defined once in `application/include/WatchSettingsFields.inc`. At startup, the WatchUI owner reads `/sdcard/application/settings.ini` before the ordinary page selection and applies the loaded preferences. Missing settings take their defaults. Missing SD/file or invalid configuration does not prevent normal watch startup and does not cause a file write.
 
-The following **documentation-only** example shows a possible versioned NVS layout, not an approved production schema. Choose a separate owned namespace/key (example `watch_app` / `prefs`) after approval. Encode fields explicitly to avoid padding or ABI-dependent blobs. On missing key/namespace choose defaults; on other errors report them and do not overwrite automatically. Unknown versions are rejected for explicit future migration. Perform storage I/O in a suitable bounded task-context workflow, not an ISR, render callback or latency-sensitive owner callback; send loaded settings to WatchUI for `set_settings`. If implementing the example, declare the existing NVS component dependency, no new storage owner required. See [NVS API](../hardware/NVS.md).
+Use the owner-only API to change settings in RAM, then explicitly save:
 
 ```cpp
 #include "WatchSettings.h"
-#include "NVS.h"
 
-// Example format: version, uint32 Info timeout LE, brightness, two enable flags.
-// Main timeout is not persisted by this illustrative schema and retains its default.
-// This code is NOT compiled or invoked by Stage 8.6.
-esp_err_t load_example(watch_ui::Settings &out) {
-    namespace store = hardware::nvs;
-    store::Handle h{};
-    auto err = store::open("watch_app", store::Access::read_only, h);
-    if (err != ESP_OK) return err;
-    uint8_t bytes[7]{};
-    size_t size = sizeof(bytes);
-    err = store::read_blob(h, "prefs", bytes, &size);
-    store::close(h);
-    if (err != ESP_OK) return err;
-    if (size != sizeof(bytes) || bytes[0] != 1 || bytes[5] > 100 ||
-        (bytes[6] & ~uint8_t{3})) return ESP_ERR_INVALID_RESPONSE;
-    const uint32_t ms = uint32_t(bytes[1]) | (uint32_t(bytes[2]) << 8) |
-        (uint32_t(bytes[3]) << 16) | (uint32_t(bytes[4]) << 24);
-    if (!ms) return ESP_ERR_INVALID_RESPONSE;
-    watch_ui::Settings decoded{};
-    decoded.inactivity_ms = ms;
-    decoded.brightness_percent = bytes[5];
-    decoded.touch_wake = bool(bytes[6] & 1);
-    decoded.wrist_wake = bool(bytes[6] & 2);
-    out = decoded;
-    return ESP_OK;
-}
-esp_err_t save_example(const watch_ui::Settings &s) {
-    namespace store = hardware::nvs;
-    if (!s.inactivity_ms || !s.main_timeout_ms || s.brightness_percent > 100) return ESP_ERR_INVALID_ARG;
-    const uint32_t ms = s.inactivity_ms;
-    const uint8_t bytes[]{1, uint8_t(ms), uint8_t(ms >> 8), uint8_t(ms >> 16),
-        uint8_t(ms >> 24), s.brightness_percent,
-        uint8_t((s.touch_wake ? 1 : 0) | (s.wrist_wake ? 2 : 0))};
-    store::Handle h{};
-    auto err = store::open("watch_app", store::Access::read_write, h);
-    if (err != ESP_OK) return err;
-    err = store::write_blob(h, "prefs", bytes, sizeof(bytes));
-    if (err == ESP_OK) err = store::commit(h);
-    store::close(h);
-    return err; // caller reports failure; no unrelated erase
+// Run on the WatchUI owner, outside drawing and time-critical callbacks.
+auto settings = watch_ui::get_settings();
+settings.brightness_percent = 60;
+const auto applied = watch_ui::set_settings(settings);
+if (applied == ESP_OK && watch_ui::settings_dirty()) {
+    const auto saved = watch_ui::save_settings();
+    // Report saved/error in the future settings screen.
 }
 ```
 
-Call `hardware::nvs::is_not_found(err)` to distinguish absence from read failure; do not silently replace unknown-version or corrupted data. Neither example runs by default. The application is free to use a different approved format.
+`set_settings()` and `reset_settings()` never access the SD card. `load_settings()` explicitly reloads from disk and `save_settings()` explicitly writes the current accepted RAM preferences. Inspect the error result of each action. The existing SD request/session/release interface is used; there is no new task, periodic settings write or NVS schema. An exceptional cleanup retry uses application-global timer ID 1 only while SD ownership is retained (ID 0 remains the inactivity timer). See [ApplicationSettings](ApplicationSettings.md) for the complete format, extension procedure, recovery behavior and native acceptance checklist.
 
 ## Send a message
 
@@ -202,4 +169,4 @@ The user application owns screen/display policy, formatting, predefined messages
 
 ## Stage 8.8 reference application
 
-The active policy is `DisplayPolicy.cpp`, with five registered screen classes and shared widget helpers in `UiBindings.cpp`. All screen instances have static lifetime in `Application.cpp`; screen class implementation files contain behavior, not separate controller instances. `get_shutdown_screen()` is the application-private accessor used by the policy. See [ApplicationFlow](ApplicationFlow.md) for actual behavior. Both page timeouts, brightness and wake options can be changed through the compatibility setter. There is no persistent application settings schema. The direct Bluetooth dependency is declared explicitly and generated C discovery remains automatic.
+The active policy is `DisplayPolicy.cpp`, with five registered screen classes and shared widget helpers in `UiBindings.cpp`. All screen instances have static lifetime in `Application.cpp`; screen class implementation files contain behavior, not separate controller instances. `get_shutdown_screen()` is the application-private accessor used by the policy. See [ApplicationFlow](ApplicationFlow.md) for actual behavior. All application preferences can be changed through the compatibility setter and explicitly saved with the persistent settings API. Bluetooth and SD dependencies are declared explicitly and generated C discovery remains automatic.

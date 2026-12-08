@@ -1,6 +1,7 @@
 {
   "navigation": {
-    "selectedUserPageObject": "[WatchUI.eez-project]:/userPages/4",
+    "selectedUserPageObject": "[WatchUI.eez-project]:/userPages/1",
+    "selectedUserWidgetObject": "[WatchUI.eez-project]:/userWidgets/0",
     "subnavigationSelectedItems": {
       "variables-tab/sub-navigation/selected-item": "Global"
     }
@@ -70,7 +71,7 @@
           },
           {
             "type": "border",
-            "selected": 3,
+            "selected": 0,
             "location": "bottom",
             "children": [
               {
@@ -123,6 +124,7 @@
                   "type": "tabset",
                   "id": "#0df4a07a-e505-44fa-b5f3-905f787ce0af",
                   "weight": 1,
+                  "selected": 1,
                   "enableClose": false,
                   "children": [
                     {
@@ -149,7 +151,8 @@
                       "enableClose": false,
                       "icon": "material:code"
                     }
-                  ]
+                  ],
+                  "active": true
                 },
                 {
                   "type": "tabset",
@@ -194,14 +197,25 @@
               "children": [
                 {
                   "type": "tab",
-                  "id": "#860858e1-fb86-423e-8edb-0865a8fd11e7",
-                  "name": "info_1",
+                  "id": "#4c68bf2b-c8d0-418c-b042-d24f8b0f3354",
+                  "name": "Main",
                   "component": "editor",
                   "config": {
-                    "objectPath": "[WatchUI.eez-project]:/userPages/4",
+                    "objectPath": "[WatchUI.eez-project]:/userPages/1",
                     "permanent": false
                   },
                   "icon": "svg:page"
+                },
+                {
+                  "type": "tab",
+                  "id": "#36b92bc0-6924-48ad-9c3e-c127897decc6",
+                  "name": "header",
+                  "component": "editor",
+                  "config": {
+                    "objectPath": "[WatchUI.eez-project]:/userWidgets/0",
+                    "permanent": false
+                  },
+                  "icon": "svg:user_widget"
                 },
                 {
                   "type": "tab",
@@ -214,8 +228,7 @@
                   },
                   "icon": "svg:page"
                 }
-              ],
-              "active": true
+              ]
             },
             {
               "type": "row",
@@ -1065,12 +1078,16 @@
     "[WatchUI.eez-project]:/userPages/0[flow-state]": {
       "selectionFront": {},
       "selectionBack": {
-        "0": {}
+        "0": {
+          "1": {
+            "$selected": true
+          }
+        }
       },
       "transform": {
         "translate": {
           "x": -402.0750000000006,
-          "y": -351
+          "y": -251
         },
         "scale": 1
       },
@@ -1107,7 +1124,11 @@
     "[WatchUI.eez-project]:/userPages/1[flow-state]": {
       "selectionFront": {},
       "selectionBack": {
-        "0": {}
+        "0": {
+          "1": {
+            "$selected": true
+          }
+        }
       },
       "transform": {
         "translate": {
@@ -1128,6 +1149,67 @@
       "selectionBack": {
         "0": {}
       },
+      "transform": {
+        "translate": {
+          "x": -205,
+          "y": -251
+        },
+        "scale": 1
+      },
+      "timeline": {
+        "isEditorActive": false,
+        "position": 0,
+        "secondToPx": 200,
+        "scrollLeft": 0
+      }
+    },
+    "[WatchUI.eez-project]:/userPages/5[flow-state]": {
+      "selectionFront": {},
+      "selectionBack": {
+        "0": {
+          "0": {
+            "$selected": true
+          }
+        }
+      },
+      "transform": {
+        "translate": {
+          "x": -205,
+          "y": -251
+        },
+        "scale": 1
+      },
+      "timeline": {
+        "isEditorActive": false,
+        "position": 0,
+        "secondToPx": 200,
+        "scrollLeft": 0
+      }
+    },
+    "[WatchUI.eez-project]:/userWidgets/0[flow-state]": {
+      "selectionFront": {},
+      "selectionBack": {
+        "3": {
+          "$selected": true
+        }
+      },
+      "transform": {
+        "translate": {
+          "x": -205,
+          "y": -251
+        },
+        "scale": 1
+      },
+      "timeline": {
+        "isEditorActive": false,
+        "position": 0,
+        "secondToPx": 200,
+        "scrollLeft": 0
+      }
+    },
+    "[WatchUI.eez-project]:/userPages/3[flow-state]": {
+      "selectionFront": {},
+      "selectionBack": {},
       "transform": {
         "translate": {
           "x": -205,

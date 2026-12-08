@@ -3,14 +3,21 @@
 #include <stdint.h>
 
 namespace watch_ui {
-    // Owner task only; volatile settings. Info and Main have independent timeouts.
+    // Application-owned preferences. All functions are WatchUI-owner-only.
     struct Settings {
-        uint32_t inactivity_ms = 5000;
-        uint32_t main_timeout_ms = 10000;
-        uint8_t brightness_percent = 40;
-        bool touch_wake = true;
-        bool wrist_wake = true;
+#define WATCH_SETTING(type, member, section, key, initial, minimum, maximum) type member = initial;
+#include "WatchSettingsFields.inc"
+#undef WATCH_SETTING
     };
+
     Settings get_settings();
+    // Apply to RAM only. If a hardware request fails, previously accepted
+    // fields remain effective; inspect get_settings() before retrying/saving.
     esp_err_t set_settings(const Settings &settings);
+    // Synchronous SD operations, only at startup or explicit user actions.
+    // Failed reads preserve RAM. No file is written by load or reset.
+    esp_err_t load_settings();
+    esp_err_t save_settings();
+    esp_err_t reset_settings(); // Apply defaults in RAM; save explicitly.
+    bool settings_dirty(); // No confirmed primary file, or RAM differs from it.
 }

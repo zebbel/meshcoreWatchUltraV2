@@ -1,4 +1,5 @@
 #include "Application.h"
+#include "SettingsStore.h"
 #include "Navigation.h"
 #include "screens.h"
 #include "screens/InfoScreen.h"
@@ -37,5 +38,5 @@ void init() {
 
 bool on_event(const UIEvent &event) { return policy::on_event(event); }
 
-void on_timer(TimerId id) { (void)policy::on_timer(id); }
+void on_timer(TimerId id) { if (!settings_store::on_timer(id)) (void)policy::on_timer(id); }
 }
