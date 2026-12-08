@@ -94,12 +94,8 @@ void refresh_clock() {
 void refresh_info_screen() {
     const auto b = read_battery_info();
     refresh_clock();
-    refresh_status_widgets(b, objects.battery_label_1, objects.battery_bar_1,
-                           objects.charge_lightning_icon_2, objects.bluetooth_icon_1);
 }
 void refresh_main_screen() {
-    refresh_status_widgets(read_battery_info(), objects.battery_label, objects.battery_bar,
-                           objects.charge_lightning_icon_1, objects.bluetooth_icon);
 }
 void refresh_charging_screen() {
     const auto b = read_battery_info();
