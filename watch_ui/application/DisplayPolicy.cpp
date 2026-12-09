@@ -2,6 +2,7 @@
 #include "Display.h"
 #include "Input.h"
 #include "SettingsStore.h"
+#include "StatusBar.h"
 #include "Navigation.h"
 #include "screens.h"
 #include "Buttons.h"
@@ -220,6 +221,8 @@ namespace {
 
     // Called by the framework when the actual display state changes.
     void on_display_transition(const display::Status &s) {
+        // Refresh the persistent overlay before the first full-frame wake render.
+        if (s.state == display::State::waking) application::status_bar::refresh();
         if (s.state == display::State::awake) {
             arm_timeout();
         } else {

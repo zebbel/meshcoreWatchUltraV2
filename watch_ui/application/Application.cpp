@@ -1,5 +1,6 @@
 #include "Application.h"
 #include "SettingsStore.h"
+#include "StatusBar.h"
 #include "Navigation.h"
 #include "screens.h"
 #include "screens/InfoScreen.h"
@@ -31,12 +32,17 @@ void init() {
     ok &= navigation::register_screen(SCREEN_ID_SHUTDOWN, objects.shutdown, shutdown_screen) == ESP_OK;
     if (!ok) ESP_LOGE("WatchUI", "Screen registration failed");
 
+    status_bar::init();
+
     // The application controller decides whether startup stays dark, wakes to
     // charging, or is overridden by an active pairing flow.
     policy::init();
 }
 
-bool on_event(const UIEvent &event) { return policy::on_event(event); }
+bool on_event(const UIEvent &event) {
+    status_bar::on_event(event);
+    return policy::on_event(event);
+}
 
 void on_timer(TimerId id) { if (!settings_store::on_timer(id)) (void)policy::on_timer(id); }
 }

@@ -3,6 +3,7 @@ set(WATCH_UI_APPLICATION_SOURCES
     "${CMAKE_CURRENT_LIST_DIR}/DisplayPolicy.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/WatchSettings.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/UiBindings.cpp"
+    "${CMAKE_CURRENT_LIST_DIR}/StatusBar.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/screens/InfoScreen.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/screens/MainScreen.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/screens/ChargingScreen.cpp"

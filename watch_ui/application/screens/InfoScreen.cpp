@@ -8,23 +8,19 @@ namespace {
 
 void InfoScreen::init() {
     subscribe(EventType::Overflow);
-    // The Info screen owns its live clock and status refreshes while visible.
-    subscribe(EventType::BatteryStatusChanged);
-    subscribe(EventType::BluetoothLinkChanged);
+    // Only the clock belongs to Info; the shared status bar is global.
     subscribe(EventType::MeshCoreStateChanged);
     start_timer(clock_timer, 1000, true, TimerMode::ScreenVisible);
 }
 
-void InfoScreen::on_enter() { ui_bindings::refresh_info_screen(); }
-void InfoScreen::on_wake() { ui_bindings::refresh_info_screen(); }
+void InfoScreen::on_enter() { ui_bindings::refresh_clock(); }
+void InfoScreen::on_wake() { ui_bindings::refresh_clock(); }
 
 bool InfoScreen::on_event(const UIEvent &event) {
     switch (event.type()) {
         case EventType::Overflow:
-        case EventType::BatteryStatusChanged:
-        case EventType::BluetoothLinkChanged:
         case EventType::MeshCoreStateChanged:
-            ui_bindings::refresh_info_screen();
+            ui_bindings::refresh_clock();
             return true;
         default: return false;
     }

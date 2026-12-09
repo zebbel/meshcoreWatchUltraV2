@@ -47,6 +47,7 @@ The examples in the linked pages are instructional only, not compiled alternativ
 | `application/Application.h` | Private policy declarations and `get_shutdown_screen()` accessor; required framework hooks are in `WatchApplication.h`. |
 | `application/include/WatchSettings.h` | Public settings API; defaults and validation ranges come from `WatchSettingsFields.inc`. |
 | `application/WatchSettings.cpp` | Settings RAM owner, INI codec, explicit SD save/load and recovery. |
+| `application/StatusBar.cpp` / `StatusBar.h` | One passive EEZ status widget on the LVGL top layer; centralized event/wake refresh. See [StatusBar](StatusBar.md). |
 | `application/sources.cmake` | Explicit user application source list, included by existing WatchUI component. |
 | `application/screens/` | Info, Main, Charging, Pairing, Shutdown and future screen classes; instances live in Application.cpp. |
 | `watch_ui/watch_ui/include/Screen.h`, `Navigation.h` | Static registration, lifecycle, selection, screen timer/subscription interfaces. |

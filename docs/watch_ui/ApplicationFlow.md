@@ -72,7 +72,8 @@ flowchart TD
 - `Application.cpp`: owns and registers all five static screen instances, delegates event/timer hooks, and exposes the application-private `get_shutdown_screen()` accessor.
 - `DisplayPolicy.cpp`: global page selection, cached power/BOOT reconciliation, pairing priority, gestures and timeout.
 - `screens/*Screen.cpp`: per-screen enter/wake and event subscriptions; Info owns a screen-visible one-second clock timer; Pairing clears its label on exit/sleep.
-- `UiBindings.cpp`: reads actual public snapshots, shares Info/Main status widget updates and changes widgets only when values differ; German summer-time conversion does not change RTC or system timezone.
+- `StatusBar.cpp`: moves the single EEZ host widget wrapper to the LVGL top layer; updates it on global battery/link hints and before display wake. See [StatusBar](StatusBar.md).
+- `UiBindings.cpp`: reads actual public snapshots, updates the shared status bar and screen-specific widgets only when values differ; German summer-time conversion does not change RTC or system timezone.
 - `WatchSettings.h` / `WatchSettingsFields.inc`: public settings API and shared schema, including the original display/input preferences and configurable charging brightness, double tap and confirmation timeout.
 - `WatchSettings.cpp`: loads settings once at startup, owns the accepted RAM values and performs explicit SD saves. See [ApplicationSettings](ApplicationSettings.md).
 

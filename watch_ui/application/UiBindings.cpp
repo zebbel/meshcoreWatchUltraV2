@@ -10,9 +10,7 @@
 
 namespace watch_ui::application::ui_bindings {
 namespace {
-    // lv_color_hex is a runtime LVGL function, not a constexpr function.
     constexpr uint32_t bluetooth_gray = 0x8A8F98;
-    constexpr uint32_t bluetooth_blue = 0x2563EB;
 
     void set_hidden(lv_obj_t *obj, bool hidden) {
         if (!obj || lv_obj_has_flag(obj, LV_OBJ_FLAG_HIDDEN) == hidden) return;
@@ -25,10 +23,11 @@ namespace {
     }
     void set_bluetooth_icon(lv_obj_t *obj, const BluetoothInfo &bt) {
         if (!obj) return;
+        // Preserve the connected color chosen in EEZ before applying gray.
+        static const auto connected_color = lv_obj_get_style_text_color(obj, LV_PART_MAIN);
         set_hidden(obj, !bt.enabled);
         if (!bt.enabled) return;
-        // EEZ exports Bluetooth symbols as labels, using the default LV_PART_MAIN state.
-        const auto color = lv_color_hex(bt.connected ? bluetooth_blue : bluetooth_gray);
+        const auto color = bt.connected ? connected_color : lv_color_hex(bluetooth_gray);
         if (!lv_color_eq(lv_obj_get_style_text_color(obj, LV_PART_MAIN), color))
             lv_obj_set_style_text_color(obj, color, LV_PART_MAIN);
     }
@@ -42,13 +41,6 @@ namespace {
         if (!bar) return;
         const int value = battery.percentage_valid ? battery.percentage : 0;
         if (lv_bar_get_value(bar) != value) lv_bar_set_value(bar, value, LV_ANIM_OFF);
-    }
-    void refresh_status_widgets(const BatteryInfo &battery, lv_obj_t *label, lv_obj_t *bar,
-                                lv_obj_t *charge_icon, lv_obj_t *bluetooth_icon) {
-        set_percentage(label, battery);
-        set_bar(bar, battery);
-        set_hidden(charge_icon, !battery.valid || !battery.charging);
-        set_bluetooth_icon(bluetooth_icon, read_bluetooth_info());
     }
     // The EU switches at 01:00 UTC on the last Sunday of March/October.
     // Derive that Sunday from UTC's day/weekday; never change process TZ or RTC.
@@ -91,11 +83,12 @@ void refresh_clock() {
     std::snprintf(text, sizeof(text), "%02u:%02u", hour, static_cast<unsigned>(utc.tm_min) % 60);
     set_text(objects.time_label_1, text);
 }
-void refresh_info_screen() {
-    const auto b = read_battery_info();
-    refresh_clock();
-}
-void refresh_main_screen() {
+void refresh_status_bar() {
+    const auto battery = read_battery_info();
+    set_percentage(objects.status_bar__status_battery_text, battery);
+    set_bar(objects.status_bar__status_battery_level, battery);
+    set_hidden(objects.status_bar__status_charging_icon, !battery.valid || !battery.charging);
+    set_bluetooth_icon(objects.status_bar__status_bluetooth_icon, read_bluetooth_info());
 }
 void refresh_charging_screen() {
     const auto b = read_battery_info();

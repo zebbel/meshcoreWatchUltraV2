@@ -1,6 +1,6 @@
 {
   "navigation": {
-    "selectedUserPageObject": "[WatchUI.eez-project]:/userPages/1",
+    "selectedUserPageObject": "[WatchUI.eez-project]:/userPages/5",
     "selectedUserWidgetObject": "[WatchUI.eez-project]:/userWidgets/0",
     "subnavigationSelectedItems": {
       "variables-tab/sub-navigation/selected-item": "Global"
@@ -124,7 +124,6 @@
                   "type": "tabset",
                   "id": "#0df4a07a-e505-44fa-b5f3-905f787ce0af",
                   "weight": 1,
-                  "selected": 1,
                   "enableClose": false,
                   "children": [
                     {
@@ -151,8 +150,7 @@
                       "enableClose": false,
                       "icon": "material:code"
                     }
-                  ],
-                  "active": true
+                  ]
                 },
                 {
                   "type": "tabset",
@@ -197,29 +195,18 @@
               "children": [
                 {
                   "type": "tab",
-                  "id": "#4c68bf2b-c8d0-418c-b042-d24f8b0f3354",
-                  "name": "Main",
+                  "id": "#205faf8d-9d6f-463e-8dc6-410ff2556a61",
+                  "name": "StatusBarHost",
                   "component": "editor",
                   "config": {
-                    "objectPath": "[WatchUI.eez-project]:/userPages/1",
+                    "objectPath": "[WatchUI.eez-project]:/userPages/5",
                     "permanent": false
                   },
                   "icon": "svg:page"
                 },
                 {
                   "type": "tab",
-                  "id": "#36b92bc0-6924-48ad-9c3e-c127897decc6",
-                  "name": "header",
-                  "component": "editor",
-                  "config": {
-                    "objectPath": "[WatchUI.eez-project]:/userWidgets/0",
-                    "permanent": false
-                  },
-                  "icon": "svg:user_widget"
-                },
-                {
-                  "type": "tab",
-                  "id": "#ffa3d415-60bc-431b-bf9c-8887328ada12",
+                  "id": "#a08247ec-9daf-4ada-beef-e3114dea9189",
                   "name": "info",
                   "component": "editor",
                   "config": {
@@ -227,6 +214,28 @@
                     "permanent": true
                   },
                   "icon": "svg:page"
+                },
+                {
+                  "type": "tab",
+                  "id": "#7a7471b5-1cfa-40d5-9e7f-3e39db5c19ec",
+                  "name": "Main",
+                  "component": "editor",
+                  "config": {
+                    "objectPath": "[WatchUI.eez-project]:/userPages/1",
+                    "permanent": true
+                  },
+                  "icon": "svg:page"
+                },
+                {
+                  "type": "tab",
+                  "id": "#1115de4a-abae-4fc2-af3e-3adbe30105a4",
+                  "name": "StatusBar",
+                  "component": "editor",
+                  "config": {
+                    "objectPath": "[WatchUI.eez-project]:/userWidgets/0",
+                    "permanent": false
+                  },
+                  "icon": "svg:user_widget"
                 }
               ]
             },
@@ -248,7 +257,8 @@
                       "enableClose": false,
                       "icon": "svg:properties"
                     }
-                  ]
+                  ],
+                  "active": true
                 },
                 {
                   "type": "tabset",
@@ -1079,9 +1089,7 @@
       "selectionFront": {},
       "selectionBack": {
         "0": {
-          "1": {
-            "$selected": true
-          }
+          "0": {}
         }
       },
       "transform": {
@@ -1124,11 +1132,7 @@
     "[WatchUI.eez-project]:/userPages/1[flow-state]": {
       "selectionFront": {},
       "selectionBack": {
-        "0": {
-          "1": {
-            "$selected": true
-          }
-        }
+        "0": {}
       },
       "transform": {
         "translate": {
@@ -1188,11 +1192,7 @@
     },
     "[WatchUI.eez-project]:/userWidgets/0[flow-state]": {
       "selectionFront": {},
-      "selectionBack": {
-        "3": {
-          "$selected": true
-        }
-      },
+      "selectionBack": {},
       "transform": {
         "translate": {
           "x": -205,

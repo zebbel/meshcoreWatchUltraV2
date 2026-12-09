@@ -2,6 +2,7 @@
 #include "UiBindings.h"
 #include "Display.h"
 #include "WatchSettings.h"
+#include "StatusBar.h"
 
 namespace watch_ui::application {
 
@@ -12,10 +13,15 @@ void ChargingScreen::init() {
 
 void ChargingScreen::on_enter() {
     (void)display::set_brightness(get_settings().charging_brightness_percent);
+    status_bar::set_visible(false);
     ui_bindings::refresh_charging_screen();
 }
 
-void ChargingScreen::on_exit() { (void)display::set_brightness(get_settings().brightness_percent); }
+void ChargingScreen::on_exit(){
+    (void)display::set_brightness(get_settings().brightness_percent);
+    status_bar::set_visible(true);
+}
+
 void ChargingScreen::on_wake() { ui_bindings::refresh_charging_screen(); }
 
 bool ChargingScreen::on_event(const UIEvent &event) {

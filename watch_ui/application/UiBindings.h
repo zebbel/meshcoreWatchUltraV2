@@ -13,9 +13,8 @@ namespace watch_ui::application::ui_bindings {
     };
     BatteryInfo read_battery_info();
     BluetoothInfo read_bluetooth_info();
-    void refresh_info_screen();
+    void refresh_status_bar();
     void refresh_clock();
-    void refresh_main_screen();
     void refresh_charging_screen();
     void refresh_pairing_screen();
     void clear_pairing_screen();
