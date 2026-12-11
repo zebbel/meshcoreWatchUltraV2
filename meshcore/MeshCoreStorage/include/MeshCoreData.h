@@ -14,6 +14,10 @@ namespace meshcore {
     constexpr uint32_t max_message_retention_seconds = 365 * 24 * 60 * 60;
     constexpr uint32_t default_gps_interval_seconds = 300;
     constexpr uint32_t max_gps_interval_seconds = 86400;
+    constexpr uint32_t max_repeater_retention_seconds = 365 * 24 * 60 * 60;
+    constexpr uint32_t default_repeater_cleanup_interval_seconds = 12 * 60 * 60;
+    constexpr uint32_t min_repeater_cleanup_interval_seconds = 60;
+    constexpr uint32_t max_repeater_cleanup_interval_seconds = 365 * 24 * 60 * 60;
     struct NodeSettings {
         char node_name[32] = "MeshCore Watch";
         RadioConfig radio{869618000, 62500, 8, 8, 10};
@@ -29,6 +33,9 @@ namespace meshcore {
         // Acquisition policy, independent of gps_source and share_position.
         bool gps_enabled = false;
         uint32_t gps_interval_seconds = default_gps_interval_seconds;
+        // Local contact lastmod age; zero retention disables automatic removal.
+        uint32_t repeater_retention_seconds = 0;
+        uint32_t repeater_cleanup_interval_seconds = default_repeater_cleanup_interval_seconds;
     };
     // Native value representation of upstream persistent ContactInfo fields.
     // out_path_len is the encoded hash-size/count, not a byte count; 0xff unknown.
@@ -49,7 +56,8 @@ namespace meshcore {
     };
     // No channel key in public read snapshots.
     struct ChannelInfo { bool used = false; char name[32]{}; };
-    enum class DataOperation : uint8_t { none, reload, settings, upsert_contact, delete_contact, set_channel, delete_channel };
+    enum class DataOperation : uint8_t { none, reload, settings, upsert_contact, delete_contact, set_channel, delete_channel,
+        set_repeater_retention, set_repeater_cleanup_interval };
     enum DirtyFile : uint8_t { settings_dirty = 1, contacts_dirty = 2, channels_dirty = 4 };
     struct StorageStatus {
         bool loaded = false, card_known = false;

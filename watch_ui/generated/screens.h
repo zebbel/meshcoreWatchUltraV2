@@ -36,10 +36,9 @@ typedef struct _objects_t {
     lv_obj_t *shutdown_status;
     lv_obj_t *status_bar;
     lv_obj_t *status_bar__status_battery_text;
-    lv_obj_t *status_bar__status_battery_level;
-    lv_obj_t *status_bar__status_charging_icon;
     lv_obj_t *status_bar__status_bluetooth_icon;
     lv_obj_t *status_bar__status_gps_icon;
+    lv_obj_t *status_bar__status_battery_icon;
 } objects_t;
 
 extern objects_t objects;

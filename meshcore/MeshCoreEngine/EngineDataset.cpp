@@ -31,6 +31,25 @@ namespace meshcore::engine {
         meshcore_port::crypto::wipe(c,sizeof(*c));std::memcpy(c->id.pub_key,pub,32);
         return chat_->removeContact(*c);
     }
+    size_t NativeEngine::prune_expired_repeaters_locked(uint32_t utc,int64_t now_us,size_t &failed){
+        failed=0;
+        const auto retention=store_.settings().repeater_retention_seconds;
+        if(!status_.initialized || !store_.status().loaded || !retention || !utc)return 0;
+        size_t removed=0;
+        // Dense contact list: traverse backwards so a deletion never skips a record.
+        // Reuse local lastmod, not the advertising node's clock.
+        for(size_t i=store_.status().contact_count;i>0;){
+            ContactRecord c{};
+            if(!store_.contact_at(--i,c)){++failed;continue;}
+            if(c.type!=ADV_TYPE_REPEATER || !c.lastmod || utc<=c.lastmod || utc-c.lastmod<=retention)continue;
+            if(store_.delete_contact(c.public_key,now_us)!=ESP_OK){++failed;continue;}
+            ++removed;
+            // Same best-effort full-key notification as upstream contact overwrite.
+            DiscoveryEvent event{};event.kind=DiscoveryKind::removed;
+            std::memcpy(event.contact.public_key,c.public_key,32);push_discovery(event);
+        }
+        return removed;
+    }
     bool NativeEngine::read_channel(size_t index,ChannelConfig &out) const {
         if(!chat_ || index>=storage_config::max_channels)return false;
         ChannelDetails channel{};

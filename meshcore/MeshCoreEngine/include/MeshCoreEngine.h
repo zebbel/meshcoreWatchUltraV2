@@ -85,6 +85,8 @@ namespace meshcore::engine {
         bool read_contact(size_t index,ContactRecord &out) const override;
         bool write_contact(const ContactRecord &value) override;
         bool erase_contact(const uint8_t key[32]) override;
+        // Owner-only, snapshot lock held, valid local UTC captured before locking.
+        size_t prune_expired_repeaters_locked(uint32_t utc,int64_t now_us,size_t &failed);
         bool read_channel(size_t index,ChannelConfig &out) const override;
         bool write_channel(size_t index,const ChannelConfig *value) override;
     private:

@@ -24,7 +24,7 @@ namespace meshcore::storage {
         NodeSettings next{}; ScopeConfig scope{};
         struct WipeScope {ScopeConfig &s;~WipeScope(){meshcore_port::crypto::wipe(&s,sizeof(s));}} wipe_scope{scope}; uint8_t tx=0,flags=0,version=0;
         if(!f.u8(version))return f.error();
-        if(version!=format_version && version!=previous_settings_version && version!=retention_settings_version && version!=settings_version)return ESP_ERR_NOT_SUPPORTED;
+        if(version<format_version || version>settings_version)return ESP_ERR_NOT_SUPPORTED;
         if(!f.bytes(next.node_name,32) || !f.u32(next.radio.frequency_hz) || !f.u32(next.radio.bandwidth_hz) ||
             !f.u8(next.radio.spreading_factor) || !f.u8(next.radio.coding_rate) || !f.u8(tx) || !f.u8(flags)) return f.error();
         std::memcpy(&next.radio.tx_power_dbm,&tx,1);
@@ -42,12 +42,13 @@ namespace meshcore::storage {
             if(!scope.name[0])scope=ScopeConfig{};
         }
         if(version>=retention_settings_version && !f.u32(next.message_retention_seconds))return f.error();
-        if(version==settings_version){
+        if(version>=gps_settings_version){
             uint8_t enabled=0;
             if(!f.u8(enabled)||!f.u32(next.gps_interval_seconds))return f.error();
             if(enabled>1)return ESP_ERR_INVALID_ARG;
             next.gps_enabled=enabled!=0;
         }
+        if(version>=settings_version && (!f.u32(next.repeater_retention_seconds)||!f.u32(next.repeater_cleanup_interval_seconds)))return f.error();
         if(!valid_settings(next))return ESP_ERR_INVALID_ARG;
         const auto err=f.finish();
         if(err==ESP_OK){ normalize_name(next.node_name); settings_=next;scope_=scope; }
@@ -97,7 +98,8 @@ namespace meshcore::storage {
             f.p8(settings_.manual_add_contacts) && f.p8(settings_.telemetry_modes) && f.p8(settings_.multi_acks) &&
             f.p8(settings_.autoadd_config) && f.p8(settings_.autoadd_max_hops) && f.p8(settings_.path_hash_mode) &&
             f.put(scope_.name,sizeof(scope_.name)) && f.put(scope_.key,sizeof(scope_.key)) && f.p32(settings_.message_retention_seconds) &&
-            f.p8(settings_.gps_enabled?1:0) && f.p32(settings_.gps_interval_seconds));
+            f.p8(settings_.gps_enabled?1:0) && f.p32(settings_.gps_interval_seconds) &&
+            f.p32(settings_.repeater_retention_seconds) && f.p32(settings_.repeater_cleanup_interval_seconds));
         return f.finish();
     }
     esp_err_t Store::save_contacts() const {

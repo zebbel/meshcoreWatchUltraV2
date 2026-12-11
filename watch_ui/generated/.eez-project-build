@@ -11,7 +11,10 @@
     "styles.h",
     "ui.c",
     "ui.h",
+    "ui_font_battery_40.c",
+    "ui_font_bluetooth_40.c",
     "ui_font_clock96.c",
+    "ui_font_gps_40.c",
     "ui_image_meshcore_logo.c",
     "vars.h"
   ]

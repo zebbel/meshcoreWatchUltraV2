@@ -51,6 +51,17 @@ namespace meshcore::owner {
                         result=runtime->store.set_settings(data.settings,now);
                         if(result==ESP_OK)runtime->engine.set_retention_locked(runtime->store.settings().message_retention_seconds);
                         break;
+                    case DataOperation::set_repeater_retention:
+                    case DataOperation::set_repeater_cleanup_interval: {
+                        // Merge only the requested field into current owner settings;
+                        // never overwrite unrelated fields from a stale UI snapshot.
+                        auto next=runtime->store.settings();
+                        if(data.operation==DataOperation::set_repeater_retention)
+                            next.repeater_retention_seconds=data.settings.repeater_retention_seconds;
+                        else next.repeater_cleanup_interval_seconds=data.settings.repeater_cleanup_interval_seconds;
+                        result=runtime->store.set_settings(next,now);
+                        break;
+                    }
                     case DataOperation::upsert_contact: result=runtime->store.upsert_contact(data.contact,now); break;
                     case DataOperation::delete_contact: result=runtime->store.delete_contact(data.contact.public_key,now); break;
                     case DataOperation::set_channel: result=runtime->store.set_channel(data.index,data.channel,now); break;

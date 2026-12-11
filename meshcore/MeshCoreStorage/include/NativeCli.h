@@ -144,6 +144,25 @@ inline size_t run(Context ctx,const char *input,char *out,size_t cap){
     else if(is("get tz.offset"))std::snprintf(out,cap,ctx.timezone_quarters%2?"> %.2f":"> %.1f",ctx.timezone_quarters/4.0);
     else if((p=arg("set name "))){const size_t len=std::strlen(p);if(!len||len>=sizeof(s.node_name))say("Error, invalid name");else {std::memset(s.node_name,0,sizeof(s.node_name));std::memcpy(s.node_name,p,len);apply();}}
     else if(ctx.remote){say("Error: restricted");}
+    // Automatic contact removal is a local administrative preference only.
+    else if(is("get repeater.retention")){
+        if(!s.repeater_retention_seconds)say("> 0 (off)");
+        else std::snprintf(out,cap,"> %lu",static_cast<unsigned long>(s.repeater_retention_seconds));
+    }
+    else if((p=arg("set repeater.retention "))){
+        uint32_t seconds=0;
+        if(std::strcmp(p,"off")==0 || storage::parse_repeater_duration(p,std::strlen(p),max_repeater_retention_seconds,seconds)){
+            s.repeater_retention_seconds=seconds;apply();
+        }else say("Error, invalid repeater retention");
+    }
+    else if(is("get repeater.cleanup.interval"))std::snprintf(out,cap,"> %lu",static_cast<unsigned long>(s.repeater_cleanup_interval_seconds));
+    else if((p=arg("set repeater.cleanup.interval "))){
+        uint32_t seconds=0;
+        if(storage::parse_repeater_duration(p,std::strlen(p),max_repeater_cleanup_interval_seconds,seconds) &&
+            storage::valid_repeater_cleanup_interval(seconds)){
+            s.repeater_cleanup_interval_seconds=seconds;apply();
+        }else say("Error, invalid repeater cleanup interval");
+    }
     // Keep every GPS command behind the existing RF remote restriction. A
     // local authenticated phone can inspect its own fix even with sharing off;
     // this does not change location source/sharing or emit any mesh packet.

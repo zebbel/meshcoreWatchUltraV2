@@ -31,7 +31,7 @@ namespace watch_ui::application::status_bar{
         }
         // EEZ exports the background and four indicators as siblings under obj1.
         // Moving only obj1__status_bar would leave all indicators on the host page.
-        lv_obj_t *const widgets[] = {objects.status_bar__status_battery_text, objects.status_bar__status_battery_level, objects.status_bar__status_charging_icon, objects.status_bar__status_bluetooth_icon, objects.status_bar__status_gps_icon};
+        lv_obj_t *const widgets[] = {objects.status_bar__status_battery_text, objects.status_bar__status_battery_icon, objects.status_bar__status_bluetooth_icon, objects.status_bar__status_gps_icon};
         for(auto *widget : widgets){
             if(!widget || lv_obj_get_parent(widget) != wrapper){
                 ESP_LOGE(tag, "EEZ status bar widget missing or unexpected parent");

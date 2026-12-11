@@ -1,0 +1,25 @@
+EEZ Studio ranges: 0xE000-0xE00A,0xE010-0xE01A
+Reserved battery range: 0xE000-0xE01F
+
+battery_000: U+E000 
+battery_010: U+E001 
+battery_020: U+E002 
+battery_030: U+E003 
+battery_040: U+E004 
+battery_050: U+E005 
+battery_060: U+E006 
+battery_070: U+E007 
+battery_080: U+E008 
+battery_090: U+E009 
+battery_100: U+E00A 
+charging_000: U+E010 
+charging_010: U+E011 
+charging_020: U+E012 
+charging_030: U+E013 
+charging_040: U+E014 
+charging_050: U+E015 
+charging_060: U+E016 
+charging_070: U+E017 
+charging_080: U+E018 
+charging_090: U+E019 
+charging_100: U+E01A 

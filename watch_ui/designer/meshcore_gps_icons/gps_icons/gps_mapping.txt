@@ -1,0 +1,9 @@
+EEZ Studio ranges: 0xE030-0xE035
+Reserved GPS range: 0xE030-0xE03F
+
+gps: U+E030 
+gps_fix: U+E031 
+gps_off: U+E032 
+gps_searching: U+E033 
+gps_location: U+E034 
+gps_satellite: U+E035 

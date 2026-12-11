@@ -122,6 +122,42 @@ namespace meshcore {
             return true;
         }
 
+        // Owner-only monotonic scheduler; no independent timer/task or SD read.
+        // Recheck the two values after local CLI and queued UI commands have run.
+        static int64_t service_repeater_cleanup(int64_t now){
+            static uint32_t previous_retention=0,previous_interval=0;
+            static int64_t due=-1;
+            const auto &s=runtime->store.settings();
+            if(!runtime->store.status().loaded || !runtime->engine.initialized() || !s.repeater_retention_seconds){
+                previous_retention=0;previous_interval=0;due=-1;return -1;
+            }
+            if(previous_retention!=s.repeater_retention_seconds || previous_interval!=s.repeater_cleanup_interval_seconds){
+                previous_retention=s.repeater_retention_seconds;previous_interval=s.repeater_cleanup_interval_seconds;due=now;
+            }
+            if(runtime->lifecycle_pending || power::admission_frozen())return -1;
+            if(now<due)return due;
+            // An unsafe RF window or invalid RTC is a deferral, never a reason
+            // to delete using uncertain time or turn this into an idle spin loop.
+            constexpr int64_t retry_us=60LL*1000000;
+            if(!runtime->engine.storage_safe() || runtime->radio.irq_pending() || runtime->radio.deadline_us()>=0){due=now+retry_us;return due;}
+            uint32_t utc=0;
+            if(!platform.read_utc || platform.read_utc(utc)!=ESP_OK || !utc){due=now+retry_us;return due;}
+            size_t failed=0;
+            take_state();
+            if(runtime->lifecycle_pending || power::admission_frozen_locked()){give_state();return -1;}
+            const auto removed=runtime->engine.prune_expired_repeaters_locked(utc,now,failed);
+            copy_storage_status_locked();
+            give_state();
+            if(removed){
+                publish_engine_status();
+                wake_owner(); // drain new best-effort removal pushes next pass
+                ESP_LOGI(tag,"Expired repeater contacts removed: %u",unsigned(removed));
+            }
+            if(failed)ESP_LOGW(tag,"Repeater cleanup could not process %u contacts",unsigned(failed));
+            due=scheduler::now_us()+int64_t(previous_interval)*1000000;
+            return due;
+        }
+
         void worker_main(void *){
             startup::wait();
             take_state();
@@ -198,6 +234,7 @@ namespace meshcore {
                 // Avoid blocking on SD while TX or a pending RX needs the owner.
                 // Storage deadlines are absolute; no clean-data polling.
                 const auto now=scheduler::now_us();
+                const auto cleanup_deadline=service_repeater_cleanup(now);
                 auto sd_deadline=runtime->store.deadline_us();
                 if(sd_deadline>=0 && now>=sd_deadline && !runtime->radio.irq_pending() && runtime->radio.deadline_us()<0 && runtime->engine.storage_safe()){
                     runtime->store.service(now);
@@ -213,6 +250,7 @@ namespace meshcore {
                 // ACK window is open. The RF/engine deadlines and IRQ wake the owner.
                 // Do not turn a deferred write into an already-due polling loop.
                 if(sd_deadline>=0 && !((tx_deadline>=0 || !runtime->engine.storage_safe()) && sd_deadline<=scheduler::now_us())) deadline=std::min(deadline,sd_deadline);
+                if(cleanup_deadline>=0)deadline=std::min(deadline,cleanup_deadline);
                 const auto companion_deadline=runtime->companion.deadline_us();
                 if(companion_deadline>=0)deadline=std::min(deadline,companion_deadline);
                 const auto engine_deadline=runtime->engine.deadline_us();

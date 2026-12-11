@@ -1,0 +1,8 @@
+0xE020-0xE025
+
+bluetooth: U+E020 
+bluetooth_connected: U+E021 
+bluetooth_off: U+E022 
+bluetooth_searching: U+E023 
+bluetooth_transfer: U+E024 
+bluetooth_audio: U+E025 

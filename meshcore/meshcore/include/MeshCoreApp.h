@@ -96,6 +96,10 @@ namespace meshcore {
     StorageStatus get_storage_status();
     bool get_settings(NodeSettings &settings);
     esp_err_t set_settings(const NodeSettings &settings);
+    // Field-specific, queue acceptance only; read settings/storage status for
+    // execution and SD batch completion. Zero retention disables cleanup.
+    esp_err_t set_repeater_retention(uint32_t seconds);
+    esp_err_t set_repeater_cleanup_interval(uint32_t seconds);
     esp_err_t upsert_contact(const ContactRecord &contact);
     esp_err_t delete_contact(const uint8_t public_key[32]);
     esp_err_t set_channel(size_t index, const ChannelConfig &channel);

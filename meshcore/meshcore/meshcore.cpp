@@ -1,5 +1,6 @@
 #include "MeshCoreApp.h"
 #include "MeshCoreTask.h"
+#include "SettingsPolicy.h"
 #include "esp_log.h"
 #include "CryptoSupport.h"
 #include <cstring>
@@ -32,6 +33,16 @@ namespace meshcore {
         command.operation=DataOperation::settings;
         command.settings=settings;
         return detail::submit_data(command);
+    }
+    esp_err_t set_repeater_retention(uint32_t seconds){
+        if(!storage::valid_repeater_retention(seconds))return ESP_ERR_INVALID_ARG;
+        detail::DataCommand command{};command.operation=DataOperation::set_repeater_retention;
+        command.settings.repeater_retention_seconds=seconds;return detail::submit_data(command);
+    }
+    esp_err_t set_repeater_cleanup_interval(uint32_t seconds){
+        if(!storage::valid_repeater_cleanup_interval(seconds))return ESP_ERR_INVALID_ARG;
+        detail::DataCommand command{};command.operation=DataOperation::set_repeater_cleanup_interval;
+        command.settings.repeater_cleanup_interval_seconds=seconds;return detail::submit_data(command);
     }
     esp_err_t upsert_contact(const ContactRecord &contact) {
         detail::DataCommand command{};

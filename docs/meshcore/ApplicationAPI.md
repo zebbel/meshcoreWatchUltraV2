@@ -36,6 +36,8 @@ Use `storage_config::max_contacts` (currently 510) and 40 stable slots, not occu
 | `esp_err_t stop_companion()` | Queue stop. |
 | `esp_err_t reload_storage()` | Retry initial load only; no hot replacement. |
 | `esp_err_t set_settings(const NodeSettings &settings)` | Queue validated settings; persistence is a later dirty save. |
+| `esp_err_t set_repeater_retention(uint32_t seconds)` | Queue repeater retention (0 disables; 1..31536000 s). |
+| `esp_err_t set_repeater_cleanup_interval(uint32_t seconds)` | Queue cleanup interval (60..31536000 s; default 43200). |
 | `esp_err_t upsert_contact(const ContactRecord &contact)` | Queue insert/update using full public key. |
 | `esp_err_t delete_contact(const uint8_t public_key[32])` | Queue delete by full key. |
 | `esp_err_t set_channel(size_t index, const ChannelConfig &channel)` | Queue slot update including supplied secret; never log secret. |
@@ -100,3 +102,5 @@ if (s.storage.loaded && s.storage.contact_count > 0 &&
 ```
 
 For actual local sends and confirmation examples see [Application development](../watch_ui/ApplicationDevelopment.md). EventBus hints are dispatched in Main and may drop; query current state on activation/resume and ordinary updates. No subscription changes or LVGL from Main callbacks. [Original detailed application contract](../MeshCoreApplicationAPI.md).
+
+For automatic repeater cleanup, read both fields with `get_settings(NodeSettings &)`. Field-specific setters merge with current owner settings and report queue acceptance, not completed execution or SD persistence. Check `StorageStatus.operation_revision`, `last_operation`, `operation_result`, `settings_revision` and `dirty_files`. See [Repeater cleanup](RepeaterCleanup.md) for UI examples and timing rules.

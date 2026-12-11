@@ -8,6 +8,12 @@
 #include <cstdio>
 #include <cstring>
 #include <ctime>
+#include "IconsBattery.h"
+#include "IconsGPS.h"
+
+#define COLOR_DISABLED 0x808080
+#define COLOR_SEARCHING 0xFFB74D
+#define COLOR_FIXED 0x4ADE80
 
 namespace watch_ui::application::ui_bindings {
 namespace {
@@ -19,8 +25,7 @@ namespace {
         else lv_obj_remove_flag(obj, LV_OBJ_FLAG_HIDDEN);
     }
     void set_text(lv_obj_t *obj, const char *text) {
-        if (obj && std::strcmp(lv_label_get_text(obj), text) != 0)
-            lv_label_set_text(obj, text);
+        if (obj && std::strcmp(lv_label_get_text(obj), text) != 0) lv_label_set_text(obj, text);
     }
     void set_bluetooth_icon(lv_obj_t *obj, const BluetoothInfo &bt) {
         if (!obj) return;
@@ -32,32 +37,56 @@ namespace {
         if (!lv_color_eq(lv_obj_get_style_text_color(obj, LV_PART_MAIN), color))
             lv_obj_set_style_text_color(obj, color, LV_PART_MAIN);
     }
+
     void set_gps_icon(lv_obj_t *obj, const GpsInfo &gps) {
         if (!obj) return;
 
-        static const auto fix_color =
-            lv_obj_get_style_text_color(obj, LV_PART_MAIN);
+        if(!gps.enabled){
+            lv_obj_set_style_text_color(obj, lv_color_hex(COLOR_DISABLED), LV_PART_MAIN);
+            set_text(obj, ICON_GPS_OFF);
+        }else if(gps.enabled && !gps.fix){
+            lv_obj_set_style_text_color(obj, lv_color_hex(COLOR_SEARCHING), LV_PART_MAIN);
+            set_text(obj, ICON_GPS_SEARCHING);
+        }else if(gps.enabled && gps.fix){
+            lv_obj_set_style_text_color(obj, lv_color_hex(COLOR_FIXED), LV_PART_MAIN);
+            set_text(obj, ICON_GPS_FIX);
+        }
+
+        /*
+        static const auto fix_color = lv_obj_get_style_text_color(obj, LV_PART_MAIN);
 
         set_hidden(obj, !gps.enabled);
         if (!gps.enabled) return;
 
-        const auto color = gps.fix
-            ? fix_color
-            : lv_color_hex(0x8A8F98);
+        const auto color = gps.fix ? fix_color : lv_color_hex(0x8A8F98);
 
-        if (!lv_color_eq(lv_obj_get_style_text_color(obj, LV_PART_MAIN), color))
-            lv_obj_set_style_text_color(obj, color, LV_PART_MAIN);
+        if (!lv_color_eq(lv_obj_get_style_text_color(obj, LV_PART_MAIN), color)) lv_obj_set_style_text_color(obj, color, LV_PART_MAIN);
+        */
     }
+
     void set_percentage(lv_obj_t *label, const BatteryInfo &battery) {
         char text[8] = "--%";
         if (battery.percentage_valid)
             std::snprintf(text, sizeof(text), "%u%%", static_cast<unsigned>(battery.percentage));
         set_text(label, text);
     }
-    void set_bar(lv_obj_t *bar, const BatteryInfo &battery) {
-        if (!bar) return;
+    void set_battery(lv_obj_t *icon, const BatteryInfo &battery) {
+        if (!icon) return;
         const int value = battery.percentage_valid ? battery.percentage : 0;
-        if (lv_bar_get_value(bar) != value) lv_bar_set_value(bar, value, LV_ANIM_OFF);
+
+        if(value >= 95) set_text(icon, ICON_BATTERY_100);
+        else if(value >= 90) set_text(icon, ICON_BATTERY_90);
+        else if(value >= 80) set_text(icon, ICON_BATTERY_80);
+        else if(value >= 70) set_text(icon, ICON_BATTERY_70);
+        else if(value >= 60) set_text(icon, ICON_BATTERY_60);
+        else if(value >= 50) set_text(icon, ICON_BATTERY_50);
+        else if(value >= 40) set_text(icon, ICON_BATTERY_40);
+        else if(value >= 30) set_text(icon, ICON_BATTERY_30);
+        else if(value >= 20) set_text(icon, ICON_BATTERY_20);
+        else if(value >= 10) set_text(icon, ICON_BATTERY_20);
+        else set_text(icon, ICON_BATTERY_0);
+
+        //if (lv_bar_get_value(bar) != value) lv_bar_set_value(bar, value, LV_ANIM_OFF);
     }
     // The EU switches at 01:00 UTC on the last Sunday of March/October.
     // Derive that Sunday from UTC's day/weekday; never change process TZ or RTC.
@@ -114,8 +143,7 @@ void refresh_clock() {
 void refresh_status_bar() {
     const auto battery = read_battery_info();
     set_percentage(objects.status_bar__status_battery_text, battery);
-    set_bar(objects.status_bar__status_battery_level, battery);
-    set_hidden(objects.status_bar__status_charging_icon, !battery.valid || !battery.charging);
+    set_battery(objects.status_bar__status_battery_icon, battery);
     set_bluetooth_icon(objects.status_bar__status_bluetooth_icon, read_bluetooth_info());
     set_gps_icon(objects.status_bar__status_gps_icon, read_gps_info());
 }

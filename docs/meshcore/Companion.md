@@ -73,3 +73,7 @@ Historical Stage 10.6 verification covered selected native command/response hand
 
 
 Stage 10.7 documentation is user-published at `e98a667`, with no host test files. Physical Android/repeater interoperability remains unconfirmed. Stage 11 preserves protocol v14 and consolidates equivalent wire and dispatch helpers; native acceptance pending.
+
+### Automatic repeater cleanup
+
+Authenticated local CLI: `get repeater.retention`, `set repeater.retention off`, `set repeater.retention 7d`, `get repeater.cleanup.interval`, `set repeater.cleanup.interval 12h`. Both durations accept integer seconds or s/m/h/d suffixes. Retention 0 disables; cleanup interval must be 60..31536000 seconds. The owner persists via the normal SD settings batch. These commands are restricted over RF. Automatic contact removal uses the existing best-effort 0x8F full-key discovery push; a disconnected or congested client may need a full contact refresh. See [Repeater cleanup](RepeaterCleanup.md).

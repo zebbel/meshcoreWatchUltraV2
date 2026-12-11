@@ -60,6 +60,8 @@ These are public value copies, not owner runtime pointers or wire/disk formats. 
 | `NodeSettings.manual_add_contacts, telemetry_modes, multi_acks` | Defaults 1,0,0; native contact/telemetry/ACK policy. |
 | `NodeSettings.autoadd_config, autoadd_max_hops, path_hash_mode` | Defaults 0; native discovery/path settings. |
 | `NodeSettings.message_retention_seconds` | Default 86400 s. |
+| `NodeSettings.repeater_retention_seconds` | Default 0 (disabled); 1..31536000 s when enabled. |
+| `NodeSettings.repeater_cleanup_interval_seconds` | Default 43200 s; range 60..31536000 s. |
 | `NodeSettings.gps_enabled, gps_interval_seconds` | Default false/300 s; acquisition independent of sharing; zero interval continuous if enabled. |
 | `ContactRecord.public_key[32], name[32], type, flags` | Native contact full key/name/type/flags (type default 1). |
 | `ContactRecord.out_path_len, out_path[64]` | Encoded hash size/count, not raw byte length; 0xff unknown. |
@@ -75,7 +77,7 @@ These are public value copies, not owner runtime pointers or wire/disk formats. 
 | `StorageStatus.batches_attempted, batches_succeeded, last_error, cleanup_error` | Persistence results. |
 | `StorageStatus.operation_revision, last_operation, operation_result` | Latest executed data operation. |
 
-`DataOperation`: none, reload, settings, upsert_contact, delete_contact, set_channel, delete_channel. `DirtyFile : uint8_t` settings_dirty=1, contacts_dirty=2, channels_dirty=4.
+`DataOperation`: none, reload, settings, upsert_contact, delete_contact, set_channel, delete_channel, set_repeater_retention, set_repeater_cleanup_interval. `DirtyFile : uint8_t` settings_dirty=1, contacts_dirty=2, channels_dirty=4.
 
 ## Inbox — [MeshCoreMessage.h](../../meshcore/MeshCoreStorage/include/MeshCoreMessage.h)
 
