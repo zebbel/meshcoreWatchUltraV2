@@ -11,8 +11,15 @@ namespace watch_ui::application::ui_bindings {
     struct BluetoothInfo {
         bool enabled = false, connected = false, authenticated = false, pairing_active = false;
     };
+    struct GpsInfo {
+        bool enabled = false;
+        bool powered = false;
+        bool fix = false;
+        uint8_t satellites = 0;
+    };
     BatteryInfo read_battery_info();
     BluetoothInfo read_bluetooth_info();
+    GpsInfo read_gps_info();
     void refresh_status_bar();
     void refresh_clock();
     void refresh_charging_screen();

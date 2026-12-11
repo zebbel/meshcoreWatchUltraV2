@@ -1,7 +1,7 @@
 #pragma once
 #include "UIEvents.h"
 
-namespace watch_ui::application::status_bar {
+namespace watch_ui::application::status_bar{
     // Owner task only. The EEZ host is never selected by application policy.
     void init();
     void refresh();

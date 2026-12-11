@@ -1,6 +1,7 @@
 #include "UiBindings.h"
 #include "AXP2101.h"
 #include "Bluetooth.h"
+#include "GPSService.h"
 #include "TimeService.h"
 #include "screens.h"
 #include "lvgl.h"
@@ -28,6 +29,22 @@ namespace {
         set_hidden(obj, !bt.enabled);
         if (!bt.enabled) return;
         const auto color = bt.connected ? connected_color : lv_color_hex(bluetooth_gray);
+        if (!lv_color_eq(lv_obj_get_style_text_color(obj, LV_PART_MAIN), color))
+            lv_obj_set_style_text_color(obj, color, LV_PART_MAIN);
+    }
+    void set_gps_icon(lv_obj_t *obj, const GpsInfo &gps) {
+        if (!obj) return;
+
+        static const auto fix_color =
+            lv_obj_get_style_text_color(obj, LV_PART_MAIN);
+
+        set_hidden(obj, !gps.enabled);
+        if (!gps.enabled) return;
+
+        const auto color = gps.fix
+            ? fix_color
+            : lv_color_hex(0x8A8F98);
+
         if (!lv_color_eq(lv_obj_get_style_text_color(obj, LV_PART_MAIN), color))
             lv_obj_set_style_text_color(obj, color, LV_PART_MAIN);
     }
@@ -68,6 +85,17 @@ BluetoothInfo read_bluetooth_info() {
     return {enabled, connected, connected && status.authenticated,
             connected && !status.authenticated && status.active_pairing_pin != 0};
 }
+GpsInfo read_gps_info() {
+    using namespace services::gps_service;
+    const auto status = get_status();
+
+    return {
+        status.effective_mode != Mode::disabled || status.powered,
+        status.powered,
+        status.position.state == PositionState::live,
+        status.satellites_used
+    };
+}
 void refresh_clock() {
     uint32_t seconds = 0;
     if (services::time_service::read_utc(seconds) != ESP_OK) {
@@ -89,6 +117,7 @@ void refresh_status_bar() {
     set_bar(objects.status_bar__status_battery_level, battery);
     set_hidden(objects.status_bar__status_charging_icon, !battery.valid || !battery.charging);
     set_bluetooth_icon(objects.status_bar__status_bluetooth_icon, read_bluetooth_info());
+    set_gps_icon(objects.status_bar__status_gps_icon, read_gps_info());
 }
 void refresh_charging_screen() {
     const auto b = read_battery_info();

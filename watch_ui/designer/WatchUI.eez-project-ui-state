@@ -71,7 +71,6 @@
           },
           {
             "type": "border",
-            "selected": 0,
             "location": "bottom",
             "children": [
               {
@@ -124,6 +123,7 @@
                   "type": "tabset",
                   "id": "#0df4a07a-e505-44fa-b5f3-905f787ce0af",
                   "weight": 1,
+                  "selected": 1,
                   "enableClose": false,
                   "children": [
                     {
@@ -190,6 +190,7 @@
               "type": "tabset",
               "id": "EDITORS",
               "weight": 55.55034396497811,
+              "selected": 3,
               "enableDeleteWhenEmpty": false,
               "enableClose": false,
               "children": [
@@ -237,7 +238,8 @@
                   },
                   "icon": "svg:user_widget"
                 }
-              ]
+              ],
+              "active": true
             },
             {
               "type": "row",
@@ -257,8 +259,7 @@
                       "enableClose": false,
                       "icon": "svg:properties"
                     }
-                  ],
-                  "active": true
+                  ]
                 },
                 {
                   "type": "tabset",

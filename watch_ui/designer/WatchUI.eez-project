@@ -1298,6 +1298,60 @@
           "recolor": false,
           "previewValue": "",
           "useStaticText": true
+        },
+        {
+          "objID": "ccaa6f9b-d4e3-4d17-f889-44e27c00af9b",
+          "type": "LVGLLabelWidget",
+          "left": 266,
+          "top": 14,
+          "width": 30,
+          "height": 33,
+          "customInputs": [],
+          "customOutputs": [],
+          "style": {
+            "objID": "276be27c-2469-453b-dc9e-75ab09a153fd",
+            "useStyle": "default",
+            "conditionalStyles": [],
+            "childStyles": []
+          },
+          "timeline": [],
+          "eventHandlers": [],
+          "identifier": "status_gps_icon",
+          "leftUnit": "px",
+          "topUnit": "px",
+          "widthUnit": "content",
+          "heightUnit": "content",
+          "children": [],
+          "widgetFlags": "CLICK_FOCUSABLE|GESTURE_BUBBLE|PRESS_LOCK|SCROLLABLE|SCROLL_CHAIN_HOR|SCROLL_CHAIN_VER|SCROLL_ELASTIC|SCROLL_MOMENTUM|SCROLL_WITH_ARROW|SNAPPABLE",
+          "hiddenFlag": false,
+          "hiddenFlagType": "literal",
+          "clickableFlagType": "literal",
+          "flagScrollbarMode": "",
+          "flagScrollDirection": "",
+          "scrollSnapX": "",
+          "scrollSnapY": "",
+          "checkedStateType": "literal",
+          "disabledStateType": "literal",
+          "states": "",
+          "localStyles": {
+            "objID": "53be2859-ea79-4ae7-8b8f-340f1215d9fb",
+            "definition": {
+              "MAIN": {
+                "DEFAULT": {
+                  "text_font": "MONTSERRAT_30",
+                  "text_color": "#00FD41"
+                }
+              }
+            }
+          },
+          "group": "",
+          "groupIndex": 0,
+          "text": "",
+          "textType": "literal",
+          "longMode": "WRAP",
+          "recolor": false,
+          "previewValue": "",
+          "useStaticText": true
         }
       ],
       "connectionLines": [],
@@ -1308,7 +1362,7 @@
       "left": 0,
       "top": 0,
       "width": 410,
-      "height": 80,
+      "height": 85,
       "isUsedAsUserWidget": true,
       "createAtStart": true,
       "deleteOnScreenUnload": false
