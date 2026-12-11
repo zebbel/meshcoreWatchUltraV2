@@ -34,11 +34,10 @@ typedef struct _objects_t {
     lv_obj_t *shutdown_confirm;
     lv_obj_t *shutdown_cancel;
     lv_obj_t *shutdown_status;
-    lv_obj_t *status_bar;
-    lv_obj_t *status_bar__status_battery_text;
-    lv_obj_t *status_bar__status_bluetooth_icon;
-    lv_obj_t *status_bar__status_gps_icon;
-    lv_obj_t *status_bar__status_battery_icon;
+    lv_obj_t *status_battery_icon;
+    lv_obj_t *status_battery_text;
+    lv_obj_t *status_bluetooth_icon;
+    lv_obj_t *status_gps_icon;
 } objects_t;
 
 extern objects_t objects;
@@ -60,9 +59,6 @@ void tick_screen_shutdown();
 
 void create_screen_status_bar_host();
 void tick_screen_status_bar_host();
-
-void create_user_widget_status_bar(lv_obj_t *parent_obj, int startWidgetIndex);
-void tick_user_widget_status_bar(int startWidgetIndex);
 
 void tick_screen_by_id(enum ScreensEnum screenId);
 void tick_screen(int screen_index);

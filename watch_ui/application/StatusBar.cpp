@@ -8,6 +8,7 @@ namespace watch_ui::application::status_bar{
     namespace{
         constexpr char tag[] = "StatusBar";
         bool ready = false;
+        lv_obj_t *status_bar = nullptr;
 
         // The top-layer widget is decorative; let touches reach the active page.
         void make_passive(lv_obj_t *obj){
@@ -22,29 +23,18 @@ namespace watch_ui::application::status_bar{
     }
 
     void init(){
-        if(ready) return;
-        auto *wrapper = objects.status_bar;
-        auto *layer = lv_layer_top();
-        if(!wrapper || !layer || !objects.status_bar_host || lv_obj_get_parent(wrapper) != objects.status_bar_host){
-            ESP_LOGE(tag, "EEZ status bar host or wrapper missing");
-            return;
+        if (status_bar || !objects.status_bar_host) return;
+
+        status_bar = lv_obj_create(lv_layer_top());
+        lv_obj_remove_style_all(status_bar);
+        lv_obj_set_size(status_bar, lv_pct(100), lv_pct(100));
+        lv_obj_align(status_bar, LV_ALIGN_TOP_MID, 0, 0);
+
+        while(lv_obj_get_child_count(objects.status_bar_host) > 0) {
+            lv_obj_set_parent(lv_obj_get_child(objects.status_bar_host, 0), status_bar);
         }
-        // EEZ exports the background and four indicators as siblings under obj1.
-        // Moving only obj1__status_bar would leave all indicators on the host page.
-        lv_obj_t *const widgets[] = {objects.status_bar__status_battery_text, objects.status_bar__status_battery_icon, objects.status_bar__status_bluetooth_icon, objects.status_bar__status_gps_icon};
-        for(auto *widget : widgets){
-            if(!widget || lv_obj_get_parent(widget) != wrapper){
-                ESP_LOGE(tag, "EEZ status bar widget missing or unexpected parent");
-                return;
-            }
-        }
-        make_passive(wrapper);
-        lv_obj_set_parent(wrapper, layer);
-        if(lv_obj_get_parent(wrapper) != layer){
-            ESP_LOGE(tag, "Cannot move status bar to top layer");
-            return;
-        }
-        lv_obj_align(wrapper, LV_ALIGN_TOP_MID, 0, 0);
+
+        make_passive(status_bar);
         ready = true;
     }
 
@@ -76,11 +66,13 @@ namespace watch_ui::application::status_bar{
     }
 
     void set_visible(bool visible){
+        if(!status_bar) return;
+
         if(visible){
-            lv_obj_remove_flag(objects.status_bar, LV_OBJ_FLAG_HIDDEN);
+            lv_obj_remove_flag(status_bar, LV_OBJ_FLAG_HIDDEN);
             refresh();
         }else{
-            lv_obj_add_flag(objects.status_bar, LV_OBJ_FLAG_HIDDEN);
+            lv_obj_add_flag(status_bar, LV_OBJ_FLAG_HIDDEN);
         }
     }
 }

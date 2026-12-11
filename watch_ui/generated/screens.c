@@ -228,38 +228,20 @@ void create_screen_status_bar_host() {
     {
         lv_obj_t *parent_obj = obj;
         {
-            // status_bar
-            lv_obj_t *obj = lv_obj_create(parent_obj);
-            objects.status_bar = obj;
-            lv_obj_set_pos(obj, 0, 0);
-            lv_obj_set_size(obj, 410, 80);
-            lv_obj_set_style_pad_left(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
-            lv_obj_set_style_pad_top(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
-            lv_obj_set_style_pad_right(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
-            lv_obj_set_style_pad_bottom(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
-            lv_obj_set_style_bg_opa(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
-            lv_obj_set_style_border_width(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
-            create_user_widget_status_bar(obj, 14);
+            // status_battery_icon
+            lv_obj_t *obj = lv_label_create(parent_obj);
+            objects.status_battery_icon = obj;
+            lv_obj_set_pos(obj, 304, 16);
+            lv_obj_set_size(obj, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+            lv_obj_set_style_text_color(obj, lv_color_hex(0x00fd41), LV_PART_MAIN | LV_STATE_DEFAULT);
+            lv_obj_set_style_text_font(obj, &ui_font_battery_40, LV_PART_MAIN | LV_STATE_DEFAULT);
+            lv_label_set_text_static(obj, "");
         }
-    }
-    
-    tick_screen_status_bar_host();
-}
-
-void tick_screen_status_bar_host() {
-    tick_user_widget_status_bar(14);
-}
-
-void create_user_widget_status_bar(lv_obj_t *parent_obj, int startWidgetIndex) {
-    (void)startWidgetIndex;
-    lv_obj_t *obj = parent_obj;
-    {
-        lv_obj_t *parent_obj = obj;
         {
             // status_battery_text
             lv_obj_t *obj = lv_label_create(parent_obj);
-            ((lv_obj_t **)&objects)[startWidgetIndex + 0] = obj;
-            lv_obj_set_pos(obj, 249, 22);
+            objects.status_battery_text = obj;
+            lv_obj_set_pos(obj, 250, 23);
             lv_obj_set_size(obj, 60, LV_SIZE_CONTENT);
             lv_obj_set_style_text_font(obj, &lv_font_montserrat_20, LV_PART_MAIN | LV_STATE_DEFAULT);
             lv_obj_set_style_text_align(obj, LV_TEXT_ALIGN_RIGHT, LV_PART_MAIN | LV_STATE_DEFAULT);
@@ -269,8 +251,8 @@ void create_user_widget_status_bar(lv_obj_t *parent_obj, int startWidgetIndex) {
         {
             // status_bluetooth_icon
             lv_obj_t *obj = lv_label_create(parent_obj);
-            ((lv_obj_t **)&objects)[startWidgetIndex + 1] = obj;
-            lv_obj_set_pos(obj, 102, 15);
+            objects.status_bluetooth_icon = obj;
+            lv_obj_set_pos(obj, 202, 462);
             lv_obj_set_size(obj, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
             lv_obj_set_style_text_font(obj, &ui_font_bluetooth_40, LV_PART_MAIN | LV_STATE_DEFAULT);
             lv_obj_set_style_text_color(obj, lv_color_hex(0x3399ff), LV_PART_MAIN | LV_STATE_DEFAULT);
@@ -279,28 +261,19 @@ void create_user_widget_status_bar(lv_obj_t *parent_obj, int startWidgetIndex) {
         {
             // status_gps_icon
             lv_obj_t *obj = lv_label_create(parent_obj);
-            ((lv_obj_t **)&objects)[startWidgetIndex + 2] = obj;
-            lv_obj_set_pos(obj, 68, 12);
+            objects.status_gps_icon = obj;
+            lv_obj_set_pos(obj, 168, 459);
             lv_obj_set_size(obj, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
             lv_obj_set_style_text_font(obj, &ui_font_gps_40, LV_PART_MAIN | LV_STATE_DEFAULT);
             lv_obj_set_style_text_color(obj, lv_color_hex(0x00fd41), LV_PART_MAIN | LV_STATE_DEFAULT);
             lv_label_set_text_static(obj, "");
         }
-        {
-            // status_battery_icon
-            lv_obj_t *obj = lv_label_create(parent_obj);
-            ((lv_obj_t **)&objects)[startWidgetIndex + 3] = obj;
-            lv_obj_set_pos(obj, 303, 15);
-            lv_obj_set_size(obj, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
-            lv_obj_set_style_text_color(obj, lv_color_hex(0x00fd41), LV_PART_MAIN | LV_STATE_DEFAULT);
-            lv_obj_set_style_text_font(obj, &ui_font_battery_40, LV_PART_MAIN | LV_STATE_DEFAULT);
-            lv_label_set_text_static(obj, "");
-        }
     }
+    
+    tick_screen_status_bar_host();
 }
 
-void tick_user_widget_status_bar(int startWidgetIndex) {
-    (void)startWidgetIndex;
+void tick_screen_status_bar_host() {
 }
 
 typedef void (*tick_screen_func_t)();

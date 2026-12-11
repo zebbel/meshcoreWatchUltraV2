@@ -993,31 +993,30 @@
           "heightUnit": "px",
           "children": [
             {
-              "objID": "ff608832-fea0-4a16-a19e-8801b7f6718b",
-              "type": "LVGLUserWidgetWidget",
-              "left": 0,
-              "top": 0,
-              "width": 410,
-              "height": 80,
+              "objID": "981ab46e-429d-49e4-9d36-8a6935b83409",
+              "type": "LVGLLabelWidget",
+              "left": 304,
+              "top": 16,
+              "width": 40,
+              "height": 35,
               "customInputs": [],
               "customOutputs": [],
               "style": {
-                "objID": "d29d15a8-41fa-42d0-e4a7-a0bb81413b6b",
+                "objID": "b5df8086-3dee-4e6c-b02b-20c76f0e9f01",
                 "useStyle": "default",
                 "conditionalStyles": [],
                 "childStyles": []
               },
               "timeline": [],
               "eventHandlers": [],
-              "identifier": "status_bar",
+              "identifier": "status_battery_icon",
               "leftUnit": "px",
               "topUnit": "px",
-              "widthUnit": "px",
-              "heightUnit": "px",
+              "widthUnit": "content",
+              "heightUnit": "content",
               "children": [],
               "widgetFlags": "CLICK_FOCUSABLE|GESTURE_BUBBLE|PRESS_LOCK|SCROLLABLE|SCROLL_CHAIN_HOR|SCROLL_CHAIN_VER|SCROLL_ELASTIC|SCROLL_MOMENTUM|SCROLL_WITH_ARROW|SNAPPABLE",
               "hiddenFlagType": "literal",
-              "clickableFlag": true,
               "clickableFlagType": "literal",
               "flagScrollbarMode": "",
               "flagScrollDirection": "",
@@ -1027,15 +1026,185 @@
               "disabledStateType": "literal",
               "states": "",
               "localStyles": {
-                "objID": "1dce015a-d5c0-4603-abd3-e6379d036e9c"
+                "objID": "60b4e8c3-e21d-4c89-c008-34732bd3656a",
+                "definition": {
+                  "MAIN": {
+                    "DEFAULT": {
+                      "text_color": "#00FD41",
+                      "text_font": "battery_40"
+                    }
+                  }
+                }
               },
               "group": "",
               "groupIndex": 0,
-              "userWidgetPageName": "StatusBar",
-              "userPropertyValues": {
-                "objID": "53ad48e5-b646-4713-aa33-2e5736ea30f3",
-                "values": {}
-              }
+              "text": "",
+              "textType": "literal",
+              "longMode": "WRAP",
+              "recolor": false,
+              "useStaticText": true
+            },
+            {
+              "objID": "94425b5d-7459-434a-892a-8d8514bc2d86",
+              "type": "LVGLLabelWidget",
+              "left": 250,
+              "top": 23,
+              "width": 60,
+              "height": 22,
+              "customInputs": [],
+              "customOutputs": [],
+              "style": {
+                "objID": "52a99a3b-8b02-44be-ff24-870fae45ac7c",
+                "useStyle": "default",
+                "conditionalStyles": [],
+                "childStyles": []
+              },
+              "timeline": [],
+              "eventHandlers": [],
+              "identifier": "status_battery_text",
+              "leftUnit": "px",
+              "topUnit": "px",
+              "widthUnit": "px",
+              "heightUnit": "content",
+              "children": [],
+              "widgetFlags": "CLICK_FOCUSABLE|GESTURE_BUBBLE|PRESS_LOCK|SCROLLABLE|SCROLL_CHAIN_HOR|SCROLL_CHAIN_VER|SCROLL_ELASTIC|SCROLL_MOMENTUM|SCROLL_WITH_ARROW|SNAPPABLE",
+              "hiddenFlagType": "literal",
+              "clickableFlagType": "literal",
+              "flagScrollbarMode": "",
+              "flagScrollDirection": "",
+              "scrollSnapX": "",
+              "scrollSnapY": "",
+              "checkedStateType": "literal",
+              "disabledStateType": "literal",
+              "states": "",
+              "localStyles": {
+                "objID": "b0de78c4-17e4-4977-dc52-c95c07839ccb",
+                "definition": {
+                  "MAIN": {
+                    "DEFAULT": {
+                      "text_font": "MONTSERRAT_20",
+                      "text_align": "RIGHT",
+                      "text_color": "#CDD8DF"
+                    }
+                  }
+                }
+              },
+              "group": "",
+              "groupIndex": 0,
+              "text": "75%",
+              "textType": "literal",
+              "longMode": "WRAP",
+              "recolor": false,
+              "previewValue": "75%",
+              "useStaticText": true
+            },
+            {
+              "objID": "35a4aa63-61e8-4387-9753-1456f850343f",
+              "type": "LVGLLabelWidget",
+              "left": 207,
+              "top": 462,
+              "width": 40,
+              "height": 36,
+              "customInputs": [],
+              "customOutputs": [],
+              "style": {
+                "objID": "0c37456c-f446-4ec3-a1ec-7407d1adc01d",
+                "useStyle": "default",
+                "conditionalStyles": [],
+                "childStyles": []
+              },
+              "timeline": [],
+              "eventHandlers": [],
+              "identifier": "status_bluetooth_icon",
+              "leftUnit": "px",
+              "topUnit": "px",
+              "widthUnit": "content",
+              "heightUnit": "content",
+              "children": [],
+              "widgetFlags": "CLICK_FOCUSABLE|GESTURE_BUBBLE|PRESS_LOCK|SCROLLABLE|SCROLL_CHAIN_HOR|SCROLL_CHAIN_VER|SCROLL_ELASTIC|SCROLL_MOMENTUM|SCROLL_WITH_ARROW|SNAPPABLE",
+              "hiddenFlag": false,
+              "hiddenFlagType": "literal",
+              "clickableFlagType": "literal",
+              "flagScrollbarMode": "",
+              "flagScrollDirection": "",
+              "scrollSnapX": "",
+              "scrollSnapY": "",
+              "checkedStateType": "literal",
+              "disabledStateType": "literal",
+              "states": "",
+              "localStyles": {
+                "objID": "5a183ea6-87ca-464a-cfa5-ffb22c08a36d",
+                "definition": {
+                  "MAIN": {
+                    "DEFAULT": {
+                      "text_font": "bluetooth_40",
+                      "text_color": "#3399FF"
+                    }
+                  }
+                }
+              },
+              "group": "",
+              "groupIndex": 0,
+              "text": "",
+              "textType": "literal",
+              "longMode": "WRAP",
+              "recolor": false,
+              "previewValue": "",
+              "useStaticText": true
+            },
+            {
+              "objID": "7c194bdb-7188-425c-be56-e52f603c81b8",
+              "type": "LVGLLabelWidget",
+              "left": 163,
+              "top": 459,
+              "width": 40,
+              "height": 41,
+              "customInputs": [],
+              "customOutputs": [],
+              "style": {
+                "objID": "ca67dfc8-4042-4ff5-dd44-a3d26f7990cf",
+                "useStyle": "default",
+                "conditionalStyles": [],
+                "childStyles": []
+              },
+              "timeline": [],
+              "eventHandlers": [],
+              "identifier": "status_gps_icon",
+              "leftUnit": "px",
+              "topUnit": "px",
+              "widthUnit": "content",
+              "heightUnit": "content",
+              "children": [],
+              "widgetFlags": "CLICK_FOCUSABLE|GESTURE_BUBBLE|PRESS_LOCK|SCROLLABLE|SCROLL_CHAIN_HOR|SCROLL_CHAIN_VER|SCROLL_ELASTIC|SCROLL_MOMENTUM|SCROLL_WITH_ARROW|SNAPPABLE",
+              "hiddenFlag": false,
+              "hiddenFlagType": "literal",
+              "clickableFlagType": "literal",
+              "flagScrollbarMode": "",
+              "flagScrollDirection": "",
+              "scrollSnapX": "",
+              "scrollSnapY": "",
+              "checkedStateType": "literal",
+              "disabledStateType": "literal",
+              "states": "",
+              "localStyles": {
+                "objID": "b51120ff-ac8a-4733-a139-1adaa5202abc",
+                "definition": {
+                  "MAIN": {
+                    "DEFAULT": {
+                      "text_font": "gps_40",
+                      "text_color": "#00FD41"
+                    }
+                  }
+                }
+              },
+              "group": "",
+              "groupIndex": 0,
+              "text": "",
+              "textType": "literal",
+              "longMode": "WRAP",
+              "recolor": false,
+              "previewValue": "",
+              "useStaticText": true
             }
           ],
           "widgetFlags": "CLICKABLE|PRESS_LOCK|CLICK_FOCUSABLE|GESTURE_BUBBLE|SNAPPABLE|SCROLLABLE|SCROLL_ELASTIC|SCROLL_MOMENTUM|SCROLL_CHAIN_HOR|SCROLL_CHAIN_VER",
@@ -1072,239 +1241,7 @@
       "deleteOnScreenUnload": false
     }
   ],
-  "userWidgets": [
-    {
-      "objID": "5aa2ed7b-d5f1-492f-f5f7-68d1c8bc160f",
-      "components": [
-        {
-          "objID": "6ba379fa-75bd-4364-a727-e457a34fbc08",
-          "type": "LVGLLabelWidget",
-          "left": 249,
-          "top": 22,
-          "width": 60,
-          "height": 22,
-          "customInputs": [],
-          "customOutputs": [],
-          "style": {
-            "objID": "67e6e98a-c43f-4e08-9572-f4e32a4ba1f5",
-            "useStyle": "default",
-            "conditionalStyles": [],
-            "childStyles": []
-          },
-          "timeline": [],
-          "eventHandlers": [],
-          "identifier": "status_battery_text",
-          "leftUnit": "px",
-          "topUnit": "px",
-          "widthUnit": "px",
-          "heightUnit": "content",
-          "children": [],
-          "widgetFlags": "CLICK_FOCUSABLE|GESTURE_BUBBLE|PRESS_LOCK|SCROLLABLE|SCROLL_CHAIN_HOR|SCROLL_CHAIN_VER|SCROLL_ELASTIC|SCROLL_MOMENTUM|SCROLL_WITH_ARROW|SNAPPABLE",
-          "hiddenFlagType": "literal",
-          "clickableFlagType": "literal",
-          "flagScrollbarMode": "",
-          "flagScrollDirection": "",
-          "scrollSnapX": "",
-          "scrollSnapY": "",
-          "checkedStateType": "literal",
-          "disabledStateType": "literal",
-          "states": "",
-          "localStyles": {
-            "objID": "cea16c21-59a0-48ab-fbbb-0c305b9c2347",
-            "definition": {
-              "MAIN": {
-                "DEFAULT": {
-                  "text_font": "MONTSERRAT_20",
-                  "text_align": "RIGHT",
-                  "text_color": "#CDD8DF"
-                }
-              }
-            }
-          },
-          "group": "",
-          "groupIndex": 0,
-          "text": "75%",
-          "textType": "literal",
-          "longMode": "WRAP",
-          "recolor": false,
-          "previewValue": "75%",
-          "useStaticText": true
-        },
-        {
-          "objID": "dea9a498-147a-41e3-c091-50551c34effe",
-          "type": "LVGLLabelWidget",
-          "left": 102,
-          "top": 15,
-          "width": 40,
-          "height": 36,
-          "customInputs": [],
-          "customOutputs": [],
-          "style": {
-            "objID": "cea20dfe-9ed3-4fed-ef26-07da00a2f6cc",
-            "useStyle": "default",
-            "conditionalStyles": [],
-            "childStyles": []
-          },
-          "timeline": [],
-          "eventHandlers": [],
-          "identifier": "status_bluetooth_icon",
-          "leftUnit": "px",
-          "topUnit": "px",
-          "widthUnit": "content",
-          "heightUnit": "content",
-          "children": [],
-          "widgetFlags": "CLICK_FOCUSABLE|GESTURE_BUBBLE|PRESS_LOCK|SCROLLABLE|SCROLL_CHAIN_HOR|SCROLL_CHAIN_VER|SCROLL_ELASTIC|SCROLL_MOMENTUM|SCROLL_WITH_ARROW|SNAPPABLE",
-          "hiddenFlag": false,
-          "hiddenFlagType": "literal",
-          "clickableFlagType": "literal",
-          "flagScrollbarMode": "",
-          "flagScrollDirection": "",
-          "scrollSnapX": "",
-          "scrollSnapY": "",
-          "checkedStateType": "literal",
-          "disabledStateType": "literal",
-          "states": "",
-          "localStyles": {
-            "objID": "f143672a-f989-4abc-c90d-2c77828c469d",
-            "definition": {
-              "MAIN": {
-                "DEFAULT": {
-                  "text_font": "bluetooth_40",
-                  "text_color": "#3399FF"
-                }
-              }
-            }
-          },
-          "group": "",
-          "groupIndex": 0,
-          "text": "",
-          "textType": "literal",
-          "longMode": "WRAP",
-          "recolor": false,
-          "previewValue": "",
-          "useStaticText": true
-        },
-        {
-          "objID": "ccaa6f9b-d4e3-4d17-f889-44e27c00af9b",
-          "type": "LVGLLabelWidget",
-          "left": 68,
-          "top": 12,
-          "width": 40,
-          "height": 41,
-          "customInputs": [],
-          "customOutputs": [],
-          "style": {
-            "objID": "276be27c-2469-453b-dc9e-75ab09a153fd",
-            "useStyle": "default",
-            "conditionalStyles": [],
-            "childStyles": []
-          },
-          "timeline": [],
-          "eventHandlers": [],
-          "identifier": "status_gps_icon",
-          "leftUnit": "px",
-          "topUnit": "px",
-          "widthUnit": "content",
-          "heightUnit": "content",
-          "children": [],
-          "widgetFlags": "CLICK_FOCUSABLE|GESTURE_BUBBLE|PRESS_LOCK|SCROLLABLE|SCROLL_CHAIN_HOR|SCROLL_CHAIN_VER|SCROLL_ELASTIC|SCROLL_MOMENTUM|SCROLL_WITH_ARROW|SNAPPABLE",
-          "hiddenFlag": false,
-          "hiddenFlagType": "literal",
-          "clickableFlagType": "literal",
-          "flagScrollbarMode": "",
-          "flagScrollDirection": "",
-          "scrollSnapX": "",
-          "scrollSnapY": "",
-          "checkedStateType": "literal",
-          "disabledStateType": "literal",
-          "states": "",
-          "localStyles": {
-            "objID": "53be2859-ea79-4ae7-8b8f-340f1215d9fb",
-            "definition": {
-              "MAIN": {
-                "DEFAULT": {
-                  "text_font": "gps_40",
-                  "text_color": "#00FD41"
-                }
-              }
-            }
-          },
-          "group": "",
-          "groupIndex": 0,
-          "text": "",
-          "textType": "literal",
-          "longMode": "WRAP",
-          "recolor": false,
-          "previewValue": "",
-          "useStaticText": true
-        },
-        {
-          "objID": "438aecbf-b6d0-46a4-a0d8-1d42d45dcb6c",
-          "type": "LVGLLabelWidget",
-          "left": 303,
-          "top": 15,
-          "width": 40,
-          "height": 35,
-          "customInputs": [],
-          "customOutputs": [],
-          "style": {
-            "objID": "51934c62-5943-4f60-99e2-b11dee64d882",
-            "useStyle": "default",
-            "conditionalStyles": [],
-            "childStyles": []
-          },
-          "timeline": [],
-          "eventHandlers": [],
-          "identifier": "status_battery_icon",
-          "leftUnit": "px",
-          "topUnit": "px",
-          "widthUnit": "content",
-          "heightUnit": "content",
-          "children": [],
-          "widgetFlags": "CLICK_FOCUSABLE|GESTURE_BUBBLE|PRESS_LOCK|SCROLLABLE|SCROLL_CHAIN_HOR|SCROLL_CHAIN_VER|SCROLL_ELASTIC|SCROLL_MOMENTUM|SCROLL_WITH_ARROW|SNAPPABLE",
-          "hiddenFlagType": "literal",
-          "clickableFlagType": "literal",
-          "flagScrollbarMode": "",
-          "flagScrollDirection": "",
-          "scrollSnapX": "",
-          "scrollSnapY": "",
-          "checkedStateType": "literal",
-          "disabledStateType": "literal",
-          "states": "",
-          "localStyles": {
-            "objID": "24fd4c1a-c79a-4673-fa91-f5c26f13bd85",
-            "definition": {
-              "MAIN": {
-                "DEFAULT": {
-                  "text_color": "#00FD41",
-                  "text_font": "battery_40"
-                }
-              }
-            }
-          },
-          "group": "",
-          "groupIndex": 0,
-          "text": "",
-          "textType": "literal",
-          "longMode": "WRAP",
-          "recolor": false,
-          "useStaticText": true
-        }
-      ],
-      "connectionLines": [],
-      "localVariables": [],
-      "componentGroups": [],
-      "userProperties": [],
-      "name": "StatusBar",
-      "left": 0,
-      "top": 0,
-      "width": 410,
-      "height": 85,
-      "isUsedAsUserWidget": true,
-      "createAtStart": true,
-      "deleteOnScreenUnload": false
-    }
-  ],
+  "userWidgets": [],
   "lvglStyles": {
     "objID": "a31bd004-35c5-b3fb-5c8b-78ea5c7693b8",
     "styles": [],

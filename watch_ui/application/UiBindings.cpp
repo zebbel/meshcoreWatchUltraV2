@@ -70,21 +70,22 @@ namespace {
             std::snprintf(text, sizeof(text), "%u%%", static_cast<unsigned>(battery.percentage));
         set_text(label, text);
     }
+    
     void set_battery(lv_obj_t *icon, const BatteryInfo &battery) {
         if (!icon) return;
         const int value = battery.percentage_valid ? battery.percentage : 0;
 
-        if(value >= 95) set_text(icon, ICON_BATTERY_100);
-        else if(value >= 90) set_text(icon, ICON_BATTERY_90);
-        else if(value >= 80) set_text(icon, ICON_BATTERY_80);
-        else if(value >= 70) set_text(icon, ICON_BATTERY_70);
-        else if(value >= 60) set_text(icon, ICON_BATTERY_60);
-        else if(value >= 50) set_text(icon, ICON_BATTERY_50);
-        else if(value >= 40) set_text(icon, ICON_BATTERY_40);
-        else if(value >= 30) set_text(icon, ICON_BATTERY_30);
-        else if(value >= 20) set_text(icon, ICON_BATTERY_20);
-        else if(value >= 10) set_text(icon, ICON_BATTERY_20);
-        else set_text(icon, ICON_BATTERY_0);
+        if(value >= 95) battery.charging ? set_text(icon, ICON_CHARGING_100) : set_text(icon, ICON_BATTERY_100);
+        else if(value >= 90) battery.charging ? set_text(icon, ICON_CHARGING_90) : set_text(icon, ICON_BATTERY_90);
+        else if(value >= 80) battery.charging ? set_text(icon, ICON_CHARGING_80) : set_text(icon, ICON_BATTERY_80);
+        else if(value >= 70) battery.charging ? set_text(icon, ICON_CHARGING_70) : set_text(icon, ICON_BATTERY_70);
+        else if(value >= 60) battery.charging ? set_text(icon, ICON_CHARGING_60) : set_text(icon, ICON_BATTERY_60);
+        else if(value >= 50) battery.charging ? set_text(icon, ICON_CHARGING_50) : set_text(icon, ICON_BATTERY_50);
+        else if(value >= 40) battery.charging ? set_text(icon, ICON_CHARGING_40) : set_text(icon, ICON_BATTERY_40);
+        else if(value >= 30) battery.charging ? set_text(icon, ICON_CHARGING_30) : set_text(icon, ICON_BATTERY_30);
+        else if(value >= 20) battery.charging ? set_text(icon, ICON_CHARGING_20) : set_text(icon, ICON_BATTERY_20);
+        else if(value >= 10) battery.charging ? set_text(icon, ICON_CHARGING_10) : set_text(icon, ICON_BATTERY_20);
+        else battery.charging ? set_text(icon, ICON_CHARGING_0) : set_text(icon, ICON_BATTERY_0);
 
         //if (lv_bar_get_value(bar) != value) lv_bar_set_value(bar, value, LV_ANIM_OFF);
     }
@@ -140,13 +141,16 @@ void refresh_clock() {
     std::snprintf(text, sizeof(text), "%02u:%02u", hour, static_cast<unsigned>(utc.tm_min) % 60);
     set_text(objects.time_label_1, text);
 }
+
 void refresh_status_bar() {
     const auto battery = read_battery_info();
-    set_percentage(objects.status_bar__status_battery_text, battery);
-    set_battery(objects.status_bar__status_battery_icon, battery);
-    set_bluetooth_icon(objects.status_bar__status_bluetooth_icon, read_bluetooth_info());
-    set_gps_icon(objects.status_bar__status_gps_icon, read_gps_info());
+
+    set_percentage(objects.status_battery_text, battery);
+    set_battery(objects.status_battery_icon, battery);
+    set_bluetooth_icon(objects.status_bluetooth_icon, read_bluetooth_info());
+    set_gps_icon(objects.status_gps_icon, read_gps_info());
 }
+
 void refresh_charging_screen() {
     const auto b = read_battery_info();
     set_percentage(objects.charge_percent_label, b);
