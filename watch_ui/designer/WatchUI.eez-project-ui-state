@@ -1,7 +1,6 @@
 {
   "navigation": {
     "selectedUserPageObject": "[WatchUI.eez-project]:/userPages/5",
-    "selectedUserWidgetObject": "[WatchUI.eez-project]:/userWidgets/-1",
     "selectedFontObject": "[WatchUI.eez-project]:/fonts/3",
     "subnavigationSelectedItems": {
       "variables-tab/sub-navigation/selected-item": "Global"
@@ -205,8 +204,7 @@
                   },
                   "icon": "svg:page"
                 }
-              ],
-              "active": true
+              ]
             },
             {
               "type": "row",
@@ -226,7 +224,8 @@
                       "enableClose": false,
                       "icon": "svg:properties"
                     }
-                  ]
+                  ],
+                  "active": true
                 },
                 {
                   "type": "tabset",

@@ -219,9 +219,9 @@ void create_screen_shutdown() {
 void tick_screen_shutdown() {
 }
 
-void create_screen_status_bar_host() {
+void create_screen_status() {
     lv_obj_t *obj = lv_obj_create(0);
-    objects.status_bar_host = obj;
+    objects.status = obj;
     lv_obj_set_pos(obj, 0, 0);
     lv_obj_set_size(obj, 410, 502);
     lv_obj_set_style_bg_color(obj, lv_color_hex(0x000000), LV_PART_MAIN | LV_STATE_DEFAULT);
@@ -252,7 +252,7 @@ void create_screen_status_bar_host() {
             // status_bluetooth_icon
             lv_obj_t *obj = lv_label_create(parent_obj);
             objects.status_bluetooth_icon = obj;
-            lv_obj_set_pos(obj, 202, 462);
+            lv_obj_set_pos(obj, 207, 462);
             lv_obj_set_size(obj, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
             lv_obj_set_style_text_font(obj, &ui_font_bluetooth_40, LV_PART_MAIN | LV_STATE_DEFAULT);
             lv_obj_set_style_text_color(obj, lv_color_hex(0x3399ff), LV_PART_MAIN | LV_STATE_DEFAULT);
@@ -262,7 +262,7 @@ void create_screen_status_bar_host() {
             // status_gps_icon
             lv_obj_t *obj = lv_label_create(parent_obj);
             objects.status_gps_icon = obj;
-            lv_obj_set_pos(obj, 168, 459);
+            lv_obj_set_pos(obj, 163, 459);
             lv_obj_set_size(obj, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
             lv_obj_set_style_text_font(obj, &ui_font_gps_40, LV_PART_MAIN | LV_STATE_DEFAULT);
             lv_obj_set_style_text_color(obj, lv_color_hex(0x00fd41), LV_PART_MAIN | LV_STATE_DEFAULT);
@@ -270,10 +270,10 @@ void create_screen_status_bar_host() {
         }
     }
     
-    tick_screen_status_bar_host();
+    tick_screen_status();
 }
 
-void tick_screen_status_bar_host() {
+void tick_screen_status() {
 }
 
 typedef void (*tick_screen_func_t)();
@@ -283,7 +283,7 @@ tick_screen_func_t tick_screen_funcs[] = {
     tick_screen_charging,
     tick_screen_pairing,
     tick_screen_shutdown,
-    tick_screen_status_bar_host,
+    tick_screen_status,
 };
 void tick_screen(int screen_index) {
     if (screen_index >= 0 && screen_index < 6) {
@@ -392,5 +392,5 @@ void create_screens() {
     create_screen_charging();
     create_screen_pairing();
     create_screen_shutdown();
-    create_screen_status_bar_host();
+    create_screen_status();
 }

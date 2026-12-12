@@ -23,15 +23,15 @@ namespace watch_ui::application::status_bar{
     }
 
     void init(){
-        if (status_bar || !objects.status_bar_host) return;
+        if (status_bar || !objects.status) return;
 
         status_bar = lv_obj_create(lv_layer_top());
         lv_obj_remove_style_all(status_bar);
         lv_obj_set_size(status_bar, lv_pct(100), lv_pct(100));
         lv_obj_align(status_bar, LV_ALIGN_TOP_MID, 0, 0);
 
-        while(lv_obj_get_child_count(objects.status_bar_host) > 0) {
-            lv_obj_set_parent(lv_obj_get_child(objects.status_bar_host, 0), status_bar);
+        while(lv_obj_get_child_count(objects.status) > 0) {
+            lv_obj_set_parent(lv_obj_get_child(objects.status, 0), status_bar);
         }
 
         make_passive(status_bar);
