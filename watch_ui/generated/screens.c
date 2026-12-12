@@ -219,9 +219,9 @@ void create_screen_shutdown() {
 void tick_screen_shutdown() {
 }
 
-void create_screen_status() {
+void create_screen_status_overlay() {
     lv_obj_t *obj = lv_obj_create(0);
-    objects.status = obj;
+    objects.status_overlay = obj;
     lv_obj_set_pos(obj, 0, 0);
     lv_obj_set_size(obj, 410, 502);
     lv_obj_set_style_bg_color(obj, lv_color_hex(0x000000), LV_PART_MAIN | LV_STATE_DEFAULT);
@@ -270,10 +270,10 @@ void create_screen_status() {
         }
     }
     
-    tick_screen_status();
+    tick_screen_status_overlay();
 }
 
-void tick_screen_status() {
+void tick_screen_status_overlay() {
 }
 
 typedef void (*tick_screen_func_t)();
@@ -283,7 +283,7 @@ tick_screen_func_t tick_screen_funcs[] = {
     tick_screen_charging,
     tick_screen_pairing,
     tick_screen_shutdown,
-    tick_screen_status,
+    tick_screen_status_overlay,
 };
 void tick_screen(int screen_index) {
     if (screen_index >= 0 && screen_index < 6) {
@@ -392,5 +392,5 @@ void create_screens() {
     create_screen_charging();
     create_screen_pairing();
     create_screen_shutdown();
-    create_screen_status();
+    create_screen_status_overlay();
 }

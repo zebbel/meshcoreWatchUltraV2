@@ -142,7 +142,7 @@ void refresh_clock() {
     set_text(objects.time_label_1, text);
 }
 
-void refresh_status_bar() {
+void refresh_status_overlay() {
     const auto battery = read_battery_info();
 
     set_percentage(objects.status_battery_text, battery);
@@ -158,6 +158,7 @@ void refresh_charging_screen() {
     if (objects.charge_prcentage_arc && lv_arc_get_value(objects.charge_prcentage_arc) != value)
         lv_arc_set_value(objects.charge_prcentage_arc, value);
 }
+
 void clear_pairing_screen() { set_text(objects.obj0, "------"); }
 void refresh_pairing_screen() {
     // Exact label name from the current EEZ export. Never log the PIN.

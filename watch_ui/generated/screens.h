@@ -16,7 +16,7 @@ enum ScreensEnum {
     SCREEN_ID_CHARGING = 3,
     SCREEN_ID_PAIRING = 4,
     SCREEN_ID_SHUTDOWN = 5,
-    SCREEN_ID_STATUS = 6,
+    SCREEN_ID_STATUS_OVERLAY = 6,
     _SCREEN_ID_LAST = 6
 };
 
@@ -26,7 +26,7 @@ typedef struct _objects_t {
     lv_obj_t *charging;
     lv_obj_t *pairing;
     lv_obj_t *shutdown;
-    lv_obj_t *status;
+    lv_obj_t *status_overlay;
     lv_obj_t *time_label_1;
     lv_obj_t *charge_percent_label;
     lv_obj_t *charge_prcentage_arc;
@@ -57,8 +57,8 @@ void tick_screen_pairing();
 void create_screen_shutdown();
 void tick_screen_shutdown();
 
-void create_screen_status();
-void tick_screen_status();
+void create_screen_status_overlay();
+void tick_screen_status_overlay();
 
 void tick_screen_by_id(enum ScreensEnum screenId);
 void tick_screen(int screen_index);

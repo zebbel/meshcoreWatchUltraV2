@@ -1,6 +1,6 @@
 #include "Application.h"
 #include "SettingsStore.h"
-#include "StatusBar.h"
+#include "StatusOverlay.h"
 #include "Navigation.h"
 #include "screens.h"
 #include "screens/InfoScreen.h"
@@ -34,7 +34,7 @@ namespace watch_ui::application {
         ok &= navigation::register_screen(SCREEN_ID_SHUTDOWN, objects.shutdown, shutdown_screen) == ESP_OK;
         if (!ok) ESP_LOGE("WatchUI", "Screen registration failed");
 
-        status_bar::init();
+        status_overlay::init();
 
         // The application controller decides whether startup stays dark, wakes to
         // charging, or is overridden by an active pairing flow.
@@ -42,7 +42,7 @@ namespace watch_ui::application {
     }
 
     bool on_event(const UIEvent &event){
-        status_bar::on_event(event);
+        status_overlay::on_event(event);
         return policy::on_event(event);
     }
 

@@ -1231,7 +1231,7 @@
       "localVariables": [],
       "componentGroups": [],
       "userProperties": [],
-      "name": "status",
+      "name": "status_overlay",
       "left": 0,
       "top": 0,
       "width": 410,
