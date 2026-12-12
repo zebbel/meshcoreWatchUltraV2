@@ -29,36 +29,17 @@ namespace watch_ui::application::status_overlay{
             }
         }
 
-        GpsInfo read_gps_info() {
-            using namespace services::gps_service;
-            const auto status = get_status();
-
-            return {
-                status.effective_mode != Mode::disabled || status.powered,
-                status.powered,
-                status.position.state == PositionState::live,
-                status.satellites_used
-            };
-        }
-
         void set_text(lv_obj_t *obj, const char *text) {
             if (obj && std::strcmp(lv_label_get_text(obj), text) != 0) lv_label_set_text(obj, text);
         }
 
-        void set_percentage(lv_obj_t *label, const auto &battery) {
+        void set_battery_text(lv_obj_t *label, const auto &battery) {
             char text[8] = "--%";
-            if (battery.percentage_valid)
-                std::snprintf(text, sizeof(text), "%u%%", static_cast<unsigned>(battery.percentage));
+            if(battery.percentage_valid) std::snprintf(text, sizeof(text), "%u%%", static_cast<unsigned>(battery.percentage));
             set_text(label, text);
         }
-
-        void set_hidden(lv_obj_t *obj, bool hidden) {
-            if (!obj || lv_obj_has_flag(obj, LV_OBJ_FLAG_HIDDEN) == hidden) return;
-            if (hidden) lv_obj_add_flag(obj, LV_OBJ_FLAG_HIDDEN);
-            else lv_obj_remove_flag(obj, LV_OBJ_FLAG_HIDDEN);
-        }
         
-        void set_battery(lv_obj_t *icon, const auto &battery) {
+        void set_battery_icon(lv_obj_t *icon, const auto &battery) {
             if (!icon) return;
             const int value = battery.percentage_valid ? battery.percentage : 0;
 
@@ -71,47 +52,45 @@ namespace watch_ui::application::status_overlay{
             else if(value >= 40) battery.charging ? set_text(icon, ICON_CHARGING_40) : set_text(icon, ICON_BATTERY_40);
             else if(value >= 30) battery.charging ? set_text(icon, ICON_CHARGING_30) : set_text(icon, ICON_BATTERY_30);
             else if(value >= 20) battery.charging ? set_text(icon, ICON_CHARGING_20) : set_text(icon, ICON_BATTERY_20);
-            else if(value >= 10) battery.charging ? set_text(icon, ICON_CHARGING_10) : set_text(icon, ICON_BATTERY_20);
+            else if(value >= 10) battery.charging ? set_text(icon, ICON_CHARGING_10) : set_text(icon, ICON_BATTERY_10);
             else battery.charging ? set_text(icon, ICON_CHARGING_0) : set_text(icon, ICON_BATTERY_0);
-
-            //if (lv_bar_get_value(bar) != value) lv_bar_set_value(bar, value, LV_ANIM_OFF);
         }
 
-        void set_bluetooth_icon(lv_obj_t *obj, const BluetoothInfo &bt) {
+        void set_hidden(lv_obj_t *obj, bool hidden) {
+            if (!obj || lv_obj_has_flag(obj, LV_OBJ_FLAG_HIDDEN) == hidden) return;
+            if (hidden) lv_obj_add_flag(obj, LV_OBJ_FLAG_HIDDEN);
+            else lv_obj_remove_flag(obj, LV_OBJ_FLAG_HIDDEN);
+        }
+
+        void set_bluetooth_icon(lv_obj_t *obj) {
             if (!obj) return;
+
+            const auto bt = hardware::bluetooth::get_status();
+            const bool connected = bt.state == hardware::bluetooth::State::connected || bt.state == hardware::bluetooth::State::authenticated;
+            const bool enabled = bt.state == hardware::bluetooth::State::starting || bt.state == hardware::bluetooth::State::idle || bt.state == hardware::bluetooth::State::advertising || connected;
+
             // Preserve the connected color chosen in EEZ before applying gray.
             static const auto connected_color = lv_obj_get_style_text_color(obj, LV_PART_MAIN);
-            set_hidden(obj, !bt.enabled);
-            if (!bt.enabled) return;
-            const auto color = bt.connected ? connected_color : lv_color_hex(COLOR_DISABLED);
-            if (!lv_color_eq(lv_obj_get_style_text_color(obj, LV_PART_MAIN), color))
-                lv_obj_set_style_text_color(obj, color, LV_PART_MAIN);
+            set_hidden(obj, !enabled);
+            if (!enabled) return;
+            const auto color = connected ? connected_color : lv_color_hex(COLOR_DISABLED);
+            if (!lv_color_eq(lv_obj_get_style_text_color(obj, LV_PART_MAIN), color)) lv_obj_set_style_text_color(obj, color, LV_PART_MAIN);
         }
 
-        void set_gps_icon(lv_obj_t *obj, const GpsInfo &gps) {
+        void set_gps_icon(lv_obj_t *obj) {
             if (!obj) return;
 
-            if(!gps.enabled){
-                lv_obj_set_style_text_color(obj, lv_color_hex(COLOR_DISABLED), LV_PART_MAIN);
-                set_text(obj, ICON_GPS_OFF);
-            }else if(gps.enabled && !gps.fix){
-                lv_obj_set_style_text_color(obj, lv_color_hex(COLOR_SEARCHING), LV_PART_MAIN);
-                set_text(obj, ICON_GPS_SEARCHING);
-            }else if(gps.enabled && gps.fix){
-                lv_obj_set_style_text_color(obj, lv_color_hex(COLOR_FIXED), LV_PART_MAIN);
-                set_text(obj, ICON_GPS_FIX);
-            }
-        }
-    }
+            const auto gps = services::gps_service::get_status();
+            const bool enabled = gps.effective_mode != services::gps_service::Mode::disabled || gps.powered;
+            const bool fix = gps.position.state == services::gps_service::PositionState::live;
 
-    BluetoothInfo read_bluetooth_info() {
-        const auto status = hardware::bluetooth::get_status();
-        using hardware::bluetooth::State;
-        const bool connected = status.state == State::connected || status.state == State::authenticated;
-        const bool enabled = status.state == State::starting || status.state == State::idle ||
-            status.state == State::advertising || connected;
-        return {enabled, connected, connected && status.authenticated,
-                connected && !status.authenticated && status.active_pairing_pin != 0};
+            const auto color = lv_color_hex(!enabled ? COLOR_DISABLED : fix ? COLOR_FIXED : COLOR_SEARCHING);
+            const char *symbol = !enabled ? ICON_GPS_OFF : fix ? ICON_GPS_FIX : ICON_GPS_SEARCHING;
+
+            if (!lv_color_eq(lv_obj_get_style_text_color(obj, LV_PART_MAIN), color)) lv_obj_set_style_text_color(obj, color, LV_PART_MAIN);
+
+            set_text(obj, symbol);
+        }
     }
 
     void init(){
@@ -131,16 +110,17 @@ namespace watch_ui::application::status_overlay{
     }
 
     void refresh(){
-        if(!ready) return;
+        if(!ready || lv_obj_has_flag(status_overlay, LV_OBJ_FLAG_HIDDEN)) return;
+
         const auto status = display::get_status();
         if(!status.requested_awake || status.shutdown_held || (status.state != display::State::awake && status.state != display::State::waking)) return;
         
         const auto battery = hardware::axp2101::get_battery_state();
 
-        set_percentage(objects.status_battery_text, battery);
-        set_battery(objects.status_battery_icon, battery);
-        set_bluetooth_icon(objects.status_bluetooth_icon, read_bluetooth_info());
-        set_gps_icon(objects.status_gps_icon, read_gps_info());
+        set_battery_text(objects.status_battery_text, battery);
+        set_battery_icon(objects.status_battery_icon, battery);
+        set_bluetooth_icon(objects.status_bluetooth_icon);
+        set_gps_icon(objects.status_gps_icon);
     }
 
     void on_event(const UIEvent &event){

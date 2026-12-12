@@ -6,6 +6,7 @@
 #include "Navigation.h"
 #include "screens.h"
 #include "Buttons.h"
+#include "Bluetooth.h"
 #include "UiBindings.h"
 #include "watch_ui.h"
 #include "esp_log.h"
@@ -180,7 +181,9 @@ namespace watch_ui {
                 power_known = true;
             }
 
-            if(read_link) pairing = application::status_overlay::read_bluetooth_info().pairing_active;
+            const auto bluetooth_status = hardware::bluetooth::get_status();
+            const bool connected = bluetooth_status.state == hardware::bluetooth::State::connected || bluetooth_status.state == hardware::bluetooth::State::authenticated;
+            if(read_link) pairing = connected && !bluetooth_status.authenticated && bluetooth_status.active_pairing_pin != 0;
 
             // While the explicit shutdown page is active, update snapshots
             // without replacing it with a charging or pairing page.
