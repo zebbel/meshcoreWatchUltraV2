@@ -180,7 +180,7 @@ namespace watch_ui {
                 power_known = true;
             }
 
-            if(read_link) pairing = application::ui_bindings::read_bluetooth_info().pairing_active;
+            if(read_link) pairing = application::status_overlay::read_bluetooth_info().pairing_active;
 
             // While the explicit shutdown page is active, update snapshots
             // without replacing it with a charging or pairing page.
