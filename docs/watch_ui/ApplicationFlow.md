@@ -70,7 +70,7 @@ flowchart TD
 ## Code map
 
 - `Application.cpp`: owns and registers all five static screen instances and delegates event/timer hooks. No screen instance accessor.
-- `DisplayPolicy.cpp`: global page selection, cached power/BOOT reconciliation, pairing priority, gestures, ordinary inactivity timeout and normal Shutdown page selection.
+- `ApplicationController.cpp`: global page selection, cached power/link reconciliation, explicit WatchUI activity flags, pairing priority, gestures, ordinary inactivity timeout and normal Shutdown page selection. Button and confirmation sequence tracking belongs to WatchUI.
 - `screens/*Screen.cpp`: per-screen lifecycle and subscriptions; Info owns a screen-visible one-second clock timer; Pairing clears its label on exit/sleep; Shutdown owns Confirm/Cancel, eligibility and request/result display.
 - `StatusOverlay.cpp`: moves the EEZ overlay page objects to the runtime LVGL top layer; updates indicators on relevant global hints and before display wake.
 - `UiHelpers.h`: shared change-detecting LVGL helpers. Screen controllers and StatusOverlay own their data interpretation; the Info clock's German summer-time conversion does not change RTC or system timezone.
@@ -109,4 +109,4 @@ Revision 7 native shutdown screen, graceful shutdown, charging protection and wa
 
 ## Shutdown workflow ownership refactor
 
-The current Shutdown page is an ordinary screen; see [Shutdown workflow](ShutdownWorkflow.md). Long POWER selects it through normal navigation, Cancel uses `navigation::previous()` captured on entry, and ordinary charging/pairing/BOOT/inactivity behavior continues. Shutdown uses the Info inactivity interval and does not restore the former display awake state. The earlier Stage 9.2 notes above are historical. PowerService authorization and hardware interlocks remain unchanged.
+The current Shutdown page is an ordinary screen; see [Shutdown workflow](ShutdownWorkflow.md). Long POWER selects it through normal navigation, Cancel uses `navigation::previous()` captured on entry, and ordinary charging/pairing/BOOT/inactivity behavior continues. Shutdown uses the Main inactivity interval and does not restore the former display awake state. The long-POWER hint arrives through `input::Activity::shutdown_confirmation_requested`, independently of the optional event and ordinary short-POWER gate. The earlier Stage 9.2 notes above are historical. PowerService authorization and hardware interlocks remain unchanged.

@@ -5,7 +5,6 @@
 #include "StatusOverlay.h"
 #include "Navigation.h"
 #include "screens.h"
-#include "Buttons.h"
 #include "Bluetooth.h"
 #include "watch_ui.h"
 #include "esp_log.h"
@@ -22,8 +21,9 @@ namespace watch_ui {
         bool power_known = false;
         bool pairing = false;
         bool held = false;
-        uint32_t boot_sequence = 0;
-        uint32_t confirmation_sequence = 0;
+        // Optional status events run before activity in the same owner pass.
+        // Preserve the priority of an automatic navigation change already made there.
+        bool automatic_navigation_changed = false;
         navigation::ScreenId timeout_page = navigation::none;
 
         // Identifies pages that have an inactivity timeout.
@@ -84,7 +84,7 @@ namespace watch_ui {
         }
 
         // Reconcile current snapshots once for both events and owner activity.
-        bool reconcile_watch_state(bool read_link){
+        bool reconcile_watch_state(bool read_link, bool shutdown_confirmation_requested = false){
             const bool old_charging = charging;
             const bool old_plugged = plugged;
             const bool old_pairing = pairing;
@@ -100,13 +100,6 @@ namespace watch_ui {
             const auto bluetooth_status = hardware::bluetooth::get_status();
             const bool connected = bluetooth_status.state == hardware::bluetooth::State::connected || bluetooth_status.state == hardware::bluetooth::State::authenticated;
             if(read_link) pairing = connected && !bluetooth_status.authenticated && bluetooth_status.active_pairing_pin != 0;
-
-            // A sequence change is authoritative even if the UI event was lost.
-            // Opening a page never requests power-off.
-            using namespace services::power_service;
-            const auto power = services::power_service::get_status();
-            const bool confirmation = power.confirmation_sequence != confirmation_sequence;
-            confirmation_sequence = power.confirmation_sequence;
 
             // Pairing has the highest ordinary-navigation priority.
             if(pairing){
@@ -136,9 +129,15 @@ namespace watch_ui {
                 return true;
             }
 
-            if(confirmation && !power.ui_suspend_requested && (power.phase == Phase::idle || power.phase == Phase::failed)){
-                show(SCREEN_ID_SHUTDOWN);
-                return true;
+            if(shutdown_confirmation_requested){
+                // The framework supplies the request hint independently of optional events.
+                // A fresh service check admits only an idle/failed transaction.
+                using namespace services::power_service;
+                const auto power = services::power_service::get_status();
+                if(!power.ui_suspend_requested && (power.phase == Phase::idle || power.phase == Phase::failed)){
+                    show(SCREEN_ID_SHUTDOWN);
+                    return true;
+                }
             }
 
             return false;
@@ -166,26 +165,16 @@ namespace watch_ui {
             const bool was_held = held;
             held = in.pointer_held;
 
-            /*
-            Activity::key combines keys and confirmation hints.
-            Read the BOOT sequence to distinguish BOOT from POWER without relying on a queued button event.
-            The sequence is seeded during initialization, so an already held key does not trigger an action at startup.
-            */
-            bool boot_press = false;
-            if(in.key){
-                const auto boot = hardware::buttons::get_status().boot;
-                boot_press = boot.level_known && boot.press_sequence != boot_sequence;
-                boot_sequence = boot.press_sequence;
-            }
+            const bool waking_input = in.boot_button_pressed || in.touch_press || in.wrist;
+            const bool shutdown_confirmation_requested = in.shutdown_confirmation_requested && !automatic_navigation_changed;
+            automatic_navigation_changed = false;
 
-            const bool waking_input = boot_press || in.touch_press || in.wrist;
-
-            if(reconcile_watch_state(waking_input) || pairing) return;
+            if(reconcile_watch_state(waking_input || in.shutdown_confirmation_requested, shutdown_confirmation_requested) || pairing) return;
 
             const auto status = display::get_status();
 
             // BOOT button behavior.
-            if(boot_press){
+            if(in.boot_button_pressed){
                 if(!status.requested_awake || navigation::requested() == SCREEN_ID_CHARGING) show(SCREEN_ID_MAIN);
                 else if(interactive()) sleep_or_charge();
 
@@ -245,15 +234,10 @@ namespace watch_ui {
                 EventType::Overflow,
                 EventType::Tap,
                 EventType::DoubleTap,
-                EventType::PowerStatusChanged,
-                EventType::ShutdownConfirmation
+                EventType::PowerStatusChanged
             }){
                 events::subscribe(type);
             }
-
-            boot_sequence = hardware::buttons::get_status().boot.press_sequence;
-
-            confirmation_sequence = services::power_service::get_status().confirmation_sequence;
 
             const auto loaded = load_settings();
             if(loaded == ESP_OK){
@@ -273,7 +257,7 @@ namespace watch_ui {
                 case EventType::BatteryStatusChanged:
                 case EventType::ChargerConnected:
                 case EventType::ChargerDisconnected:
-                    reconcile_watch_state(false);
+                    automatic_navigation_changed |= reconcile_watch_state(false);
                     return false; // Allow the visible screen to update its widgets as well.
 
                 // Events that require Bluetooth and battery state reconciliation.
@@ -281,8 +265,7 @@ namespace watch_ui {
                 case EventType::MeshCoreStateChanged:
                 case EventType::Overflow:
                 case EventType::PowerStatusChanged:
-                case EventType::ShutdownConfirmation:
-                    reconcile_watch_state(true);
+                    automatic_navigation_changed |= reconcile_watch_state(true);
                     return false; // Allow the visible screen to update its widgets as well.
 
                 // Touchscreen gestures.
@@ -290,7 +273,11 @@ namespace watch_ui {
                 case EventType::DoubleTap:
 
                     // Pairing overrides ordinary navigation gestures.
-                    if(reconcile_watch_state(true) || pairing) return true;
+                    if(reconcile_watch_state(true)){
+                        automatic_navigation_changed = true;
+                        return true;
+                    }
+                    if(pairing) return true;
 
                     // Gestures are meaningful only on the fully visible page.
                     if(!display::get_status().requested_awake || navigation::visible() != navigation::requested()) return false;

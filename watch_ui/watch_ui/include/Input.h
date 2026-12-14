@@ -13,7 +13,9 @@ namespace watch_ui::input {
     // Reconciled input observations, independent of optional event queues.
     // Changes may coalesce; these flags are not physical edge counts.
     struct Activity {
-        bool key = false;            // BOOT press / POWER short / confirmation hint
+        bool boot_button_pressed = false; // observed known BOOT press, gated by Source::Boot
+        bool power_button_pressed = false; // observed PMU short POWER press, gated by Source::Power
+        bool shutdown_confirmation_requested = false; // long POWER hint, independent of source gates
         bool wrist = false;
         bool touch_press = false;    // observed touch press sequence changed
         bool charger_valid = false;

@@ -72,7 +72,7 @@ Stage 11 removes the retired on-demand diagnostic snapshot and PM-lock dump. Cac
 
 ## Application use
 
-Compare `confirmation_sequence` against the last handled sequence during subscribed confirmation events and startup/overflow reconciliation and select your confirmation screen. A declined prompt does not submit anything. The user must confirm before calling:
+In a WatchUI application, use `input::Activity::shutdown_confirmation_requested` to select your confirmation screen. WatchUI tracks `confirmation_sequence` internally and delivers the hint independently of optional queue delivery. Keep a fresh phase/suspension check before selecting the page. A declined prompt does not submit anything. The user must confirm before calling:
 
 ```cpp
 // In affirmative callback only:
@@ -90,7 +90,7 @@ The controller still forces UI, panel and touch suspension for an exact shutdown
 
 ### Stage 8.2 UI notifications
 
-Subscribe to `EventType::ShutdownConfirmation` for the observed confirmation sequence and `EventType::PowerStatusChanged` for current PowerService revision hints. They do not submit shutdown. The existing default snapshot policy remains loss-resistant. Optional UI event delivery is suspended/discarded during the exact-transaction forced UI hold, with reconciliation after recovery; the existing synchronous display-policy hook and transaction acknowledgements remain independent. See [WatchUI events](../watch_ui/Events.md).
+Subscribe to `EventType::ShutdownConfirmation` for the observed confirmation sequence and `EventType::PowerStatusChanged` for current PowerService revision hints. They do not submit shutdown. The default application uses the independent activity flag for loss-resistant page selection, not the optional confirmation event as a second navigation path. Optional UI event delivery is suspended/discarded during the exact-transaction forced UI hold, with reconciliation after recovery; the existing synchronous display-policy hook and transaction acknowledgements remain independent. See [WatchUI events](../watch_ui/Events.md).
 
 ### Stage 8.3 timer integration
 
@@ -102,7 +102,7 @@ UI hold also cancels pending navigation, disables screen recipient delivery and 
 
 ## Stage 9.2 revision 6 — application confirmation and fresh interlock
 
-Long POWER (2 s, release before the independent 10 s cutoff) requests the ordinary EEZ Shutdown page. `ShutdownScreen` binds the generated Power off and Cancel buttons and status label. Only an explicit eligible visible-screen click requests shutdown. Cancel returns to the previous logical page; ordinary BOOT, inactivity, charging and pairing navigation remain active. The page uses the Info inactivity interval. Accepted shutdown disables both buttons; failure/refusal can re-enable Cancel when the page receives status updates. No special forced wake, modal protection or return display-state restoration. Existing forced UI suspension and PowerService preflight/final checks remain unchanged. See [Shutdown workflow](../watch_ui/ShutdownWorkflow.md). No generated EEZ changes or new worker.
+Long POWER (2 s, release before the independent 10 s cutoff) requests the ordinary EEZ Shutdown page. `ShutdownScreen` binds the generated Power off and Cancel buttons and status label. Only an explicit eligible visible-screen click requests shutdown. Cancel returns to the previous logical page; ordinary BOOT, inactivity, charging and pairing navigation remain active. The page uses the Main inactivity interval. Accepted shutdown disables both buttons; failure/refusal can re-enable Cancel when the page receives status updates. No special forced wake, modal protection or return display-state restoration. Existing forced UI suspension and PowerService preflight/final checks remain unchanged. See [Shutdown workflow](../watch_ui/ShutdownWorkflow.md). No generated EEZ changes or new worker.
 
 The cached `external_power_possible` now denotes a conservative shutdown veto, independent of the normal charging indication and sleep guard. Confirmed removal plus fresh absent ADC/discharge evidence may permit shutdown despite VINDPM; insertion, positive host/input evidence, invalid status/ADC, unserviced IRQ or ambiguous state must veto. Cold-boot corroboration allows light sleep, but does not permit cutoff with VINDPM set and only an unavailable ADC reading; complete a USB connect/disconnect cycle to establish removal. `validate_shutdown_power()` is Main-only under the PMU mutex before MeshCore drain. `power_off()` is Main-only after quiescence. It verifies the existing rail mask, reads configuration, then checks fresh status/ADC and uncleared IRQ flags, latched/pending IRQ work, IRQ line/rearm and live SDK host presence before issuing register 0x10 bit 0. No flags are acknowledged by these checks. All reads and the final write are serialized; a physical transition after the final check cannot be ruled out. No PMU charging limits, power-key configuration or deadlines are changed. See [AXP2101](../hardware/AXP2101.md).
 

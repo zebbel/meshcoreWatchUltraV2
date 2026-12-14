@@ -55,6 +55,7 @@ bool source_on(input::Source source) {
 struct Inputs {
     touch::Status finger{};
     uint32_t boot = 0, power = 0, wrist = 0;
+    bool boot_level_known = false;
     bool vbus_valid = false, vbus = false;
     services::power_service::Status shutdown{};
 };
@@ -75,6 +76,7 @@ Inputs read_inputs(hardware::axp2101::BatteryState &battery, motion::Status &mot
     in.finger = touch::get_status();
     const auto keys = hardware::buttons::get_status();
     in.boot = keys.boot.press_sequence;
+    in.boot_level_known = keys.boot.level_known;
     in.power = keys.power.short_sequence;
     motion_status = motion::get_status();
     in.wrist = motion_status.wrist_sequence;
@@ -534,12 +536,15 @@ void task(void *) {
     for (;;) {
         b = take_batch();
         input_callbacks=0;
-        const bool key = (source_on(input::Source::Boot) && b.latest.boot != seen.boot) ||
-            (source_on(input::Source::Power) && b.latest.power != seen.power) ||
+        const bool boot_button_pressed = source_on(input::Source::Boot) &&
+            b.latest.boot_level_known && b.latest.boot != seen.boot;
+        const bool power_button_pressed = source_on(input::Source::Power) && b.latest.power != seen.power;
+        const bool shutdown_confirmation_requested =
             b.latest.shutdown.confirmation_sequence != seen.shutdown.confirmation_sequence;
         const bool wrist = source_on(input::Source::Wrist) && b.latest.wrist != seen.wrist;
         const bool touch_press = source_on(input::Source::Touch) && b.latest.finger.press_sequence != seen.finger.press_sequence;
-        const bool input_changed = key || wrist || touch_press ||
+        const bool input_changed = boot_button_pressed || power_button_pressed || shutdown_confirmation_requested ||
+            wrist || touch_press ||
             finger_changed(b.latest.finger, seen.finger) || b.count || b.overflow ||
             b.latest.vbus_valid != seen.vbus_valid || b.latest.vbus != seen.vbus ||
             b.latest.shutdown.revision != seen.shutdown.revision;
@@ -555,6 +560,11 @@ void task(void *) {
         const bool recovering_now=shutdown_hold;
         if (shutdown_hold) {
             b=take_batch(true); b.count=0; b.more=false;
+            // Do not replay key/confirmation hints drained during the hold.
+            seen.boot = b.latest.boot;
+            seen.boot_level_known = b.latest.boot_level_known;
+            seen.power = b.latest.power;
+            seen.shutdown.confirmation_sequence = b.latest.shutdown.confirmation_sequence;
             tracker.seed(b.latest.finger.pressed,b.latest.finger.press_sequence);
             activity_touch_seq=b.latest.finger.press_sequence;
             last_touch_drops=b.latest.finger.dropped_events;
@@ -613,7 +623,9 @@ void task(void *) {
             continue;
         }
         input::Activity activity{};
-        activity.key = key && !recovering_now;
+        activity.boot_button_pressed = boot_button_pressed && !recovering_now;
+        activity.power_button_pressed = power_button_pressed && !recovering_now;
+        activity.shutdown_confirmation_requested = shutdown_confirmation_requested && !recovering_now;
         activity.wrist = wrist && !recovering_now;
         const auto processed_seq=b.more && b.count ? b.reports[b.count-1].press_sequence : b.latest.finger.press_sequence;
         activity.touch_press=source_on(input::Source::Touch) && processed_seq!=activity_touch_seq;
@@ -715,8 +727,10 @@ void loop() {
     motion::Status motion_status{};
     const auto in = read_inputs(battery, motion_status);
     const bool finger = !have_previous || finger_changed(in.finger, previous.finger);
-    const bool changed = finger || in.boot != previous.boot || in.power != previous.power ||
-        in.wrist != previous.wrist || in.vbus_valid != previous.vbus_valid || in.vbus != previous.vbus ||
+    const bool changed = finger || in.boot != previous.boot || in.boot_level_known != previous.boot_level_known ||
+        in.power != previous.power || in.wrist != previous.wrist ||
+        in.vbus_valid != previous.vbus_valid || in.vbus != previous.vbus ||
+        in.shutdown.confirmation_sequence != previous.shutdown.confirmation_sequence ||
         in.shutdown.revision != previous.shutdown.revision;
     if (changed) {
         previous = in;

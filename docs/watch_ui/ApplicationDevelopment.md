@@ -2,7 +2,7 @@
 
 [WatchUI](WatchUI.md) · [EEZ](EEZ.md) · [MeshCore API](../meshcore/ApplicationAPI.md) · [Services](../services/README.md)
 
-Stage 8.1 separates user-owned code into [`watch_ui/application/`](../../watch_ui/application/). Stage 8.6 completes the initial application migration; 8.7 documents and checks the published framework; Stage 8.8 implements your requested reference application ([flow and code map](ApplicationFlow.md)); see the [living specification](../WATCH_UI_STAGE8.md). Work in `Application.cpp` and `DisplayPolicy.cpp`, not the removed legacy source, generated screens or low-level owner loops. Stage 8.2 provides [global event subscriptions and on_event](Events.md). Stage 8.3 supplies the [32-slot timer API](Timers.md). Stage 8.4 provides [individual screen classes, lifecycle, screen-owned timers and subscriptions](Screens.md). Stage 8.5 adds [input, configurable gestures and source controls](Input.md). Use C++ bounded callbacks. All examples below are snippets for the existing UI owner, not a new task/entry point. Include the appropriate public header; check component dependencies when adding includes (e.g. direct pairing status from `Bluetooth.h` requires the Bluetooth component dependency if not already available). Avoid holding borrowed LVGL object pointers in other tasks.
+Stage 8.1 separates user-owned code into [`watch_ui/application/`](../../watch_ui/application/). Stage 8.6 completes the initial application migration; 8.7 documents and checks the published framework; Stage 8.8 implements your requested reference application ([flow and code map](ApplicationFlow.md)); see the [living specification](../WATCH_UI_STAGE8.md). Work in `Application.cpp` and `ApplicationController.cpp`, not the removed legacy source, generated screens or low-level owner loops. Stage 8.2 provides [global event subscriptions and on_event](Events.md). Stage 8.3 supplies the [32-slot timer API](Timers.md). Stage 8.4 provides [individual screen classes, lifecycle, screen-owned timers and subscriptions](Screens.md). Stage 8.5 adds [input, configurable gestures and source controls](Input.md). Use C++ bounded callbacks. All examples below are snippets for the existing UI owner, not a new task/entry point. Include the appropriate public header; check component dependencies when adding includes (e.g. direct pairing status from `Bluetooth.h` requires the Bluetooth component dependency if not already available). Avoid holding borrowed LVGL object pointers in other tasks.
 
 ## Where execution starts and what to change
 
@@ -32,7 +32,7 @@ The examples in the linked pages are instructional only, not compiled alternativ
 | Position | `services::gps_service::get_status`, `request_position`, temporary override | Starting competing UART owner |
 | Pairing screen | `hardware::bluetooth::get_status().active_pairing_pin` when a current passkey exists | Logging the passkey or treating an old PIN as current |
 | Display power / brightness | `watch_ui::display::wake/sleep/set_brightness/get_status` | Direct CO5300 power/gate |
-| Normal timeout and wake policy | `application/DisplayPolicy.cpp`; application-owned `WatchSettings.h` and `watch_ui::get_settings/set_settings` compatibility API | Hardcoded framework policy |
+| Normal timeout and wake policy | `application/ApplicationController.cpp`; application-owned `WatchSettings.h` and `watch_ui::get_settings/set_settings` compatibility API | Hardcoded framework policy |
 | Touch | [Input.h](../../watch_ui/watch_ui/include/Input.h), raw/gesture subscriptions, native LVGL events | Competing CST9217 mode control |
 | Contacts, node state | `meshcore::get_application_status`, revision getters | Reading internal runtime pointers |
 | Messaging | `send_private_message` / `send_channel_message` + result ledger | Direct radio or BLE packet send |
@@ -43,7 +43,7 @@ The examples in the linked pages are instructional only, not compiled alternativ
 | File | Ownership and purpose |
 |---|---|
 | `application/Application.cpp` | Owns all five static screen instances, registers them, and forwards framework callbacks to the display policy. |
-| `application/DisplayPolicy.cpp` | Your ordinary wake, sleep, timeout, brightness and source policy. Initial behavior migrated from Stage 7. |
+| `application/ApplicationController.cpp` | Your ordinary wake, sleep, timeout, brightness and source policy. Initial behavior migrated from Stage 7. |
 | `application/Application.h` | Private policy declarations; required framework hooks are in `WatchApplication.h`. |
 | `application/include/WatchSettings.h` | Public settings API; defaults and validation ranges come from `WatchSettingsFields.inc`. |
 | `application/WatchSettings.cpp` | Settings RAM owner, INI codec, explicit SD save/load and recovery. |
@@ -87,7 +87,7 @@ namespace watch_ui::application {
 }
 ```
 
-`display::wake()` and `sleep()` are deferred, owner-only commands. For example, an EEZ action can request sleep by calling `watch_ui::display::sleep()`; the controller safely suspends rendering after the callback returns. `get_status()` distinguishes requested target from actual applied state. The supplied `DisplayPolicy.cpp` keeps the display awake during actual charging or pairing, not merely while USB is connected. Adjust ordinary application policy there if you want different behavior. The controller does not override your normal policy. `input::set_touch_wake_enabled()` changes off-screen scan mode only, not the decision to illuminate the display. Use `input::set_source_enabled` for independent touch/wrist/ordinary button gates; wrist leaves steps unchanged. Return true from a raw press handler to capture the contact before widgets. See [Input](Input.md).
+`display::wake()` and `sleep()` are deferred, owner-only commands. For example, an EEZ action can request sleep by calling `watch_ui::display::sleep()`; the controller safely suspends rendering after the callback returns. `get_status()` distinguishes requested target from actual applied state. The supplied `ApplicationController.cpp` keeps the display awake during actual charging or pairing, not merely while USB is connected. Adjust ordinary application policy there if you want different behavior. The controller does not override your normal policy. `input::set_touch_wake_enabled()` changes off-screen scan mode only, not the decision to illuminate the display. Use `input::set_source_enabled` for independent touch/wrist/ordinary button gates; wrist leaves steps unchanged. Return true from a raw press handler to capture the contact before widgets. See [Input](Input.md).
 
 The supplied application already boots dark unless actual charging or pairing requires wake. The example above intentionally requests a wake. Select a different existing EEZ screen using `navigation::show(id)` or native EEZ `loadScreen()` on the owner. Both use the same deferred lifecycle gateway. Select while asleep without waking, or explicitly call `display::wake()` as policy. Retain the five static registrations when editing the delivered `application::init()`; see [Screens](Screens.md) for a screen class example. The supplied policy registers optional `input::set_activity_handler` and `display::set_transition_handler` observers in `policy::init()`. These are public mechanisms, not mandatory policy hooks. To replace the default behavior, remove the policy init/timer calls and register your own observers if needed. The input observer provides loss-resistant snapshot activity before timers independently of optional events; typed events remain the preferred interface for individual notifications. See [WatchUI](WatchUI.md). Cache previous values, update widgets only on meaningful changes, and keep memory bounded. There is no compulsory application tick. Explicit timers control recurring work; eligible Always timers can run asleep. Refresh from current snapshots on wake. No standalone background animation/task. Subscribed events can execute while asleep; do not assume event receipt wakes the display. See [Events](Events.md) for examples and all available event types.
 
@@ -147,12 +147,11 @@ Use full keys, not shortened display prefix. For channel selection use opaque ch
 ## Confirmation screen
 
 ```cpp
-uint32_t last_confirmation = 0;
-void check_shutdown_prompt() {
-    auto s = services::power_service::get_status();
-    if (s.confirmation_sequence != last_confirmation) {
-        last_confirmation = s.confirmation_sequence;
-        // Show user-owned confirmation screen.
+// In the existing activity handler (registered at application init):
+void check_shutdown_prompt(const watch_ui::input::Activity &in) {
+    if (in.shutdown_confirmation_requested) {
+        // Check fresh PowerService status and apply normal navigation priorities.
+        // Show user-owned confirmation screen; never request power-off here.
     }
 }
 void confirmed_shutdown() {
@@ -162,7 +161,7 @@ void confirmed_shutdown() {
 }
 ```
 
-Retain `last_confirmation` across UI sleeps. Subscribe to `EventType::ShutdownConfirmation` and reconcile current status after overflow/startup. Power-off request refuses VBUS/unknown power and is asynchronous. Do not wait synchronously for shutdown inside an LVGL callback.
+Use the explicit `input::Activity` flag for loss-resistant confirmation-page selection. WatchUI owns sequence tracking; do not independently open the same page in the optional `EventType::ShutdownConfirmation` handler. `boot_button_pressed` and `power_button_pressed` (short POWER only) likewise require no application-side counter tracking. Power-off request refuses VBUS/unknown power and is asynchronous. Do not wait synchronously for shutdown inside an LVGL callback.
 
 ## General rules
 
@@ -170,4 +169,4 @@ The user application owns screen/display policy, formatting, predefined messages
 
 ## Stage 8.8 reference application
 
-The active policy is `DisplayPolicy.cpp`, with five registered screen classes and shared widget helpers in `UiHelpers.h`. All screen instances have static lifetime in `Application.cpp`; screen class implementation files contain behavior, not separate controller instances. No screen instance is exposed to policy. `ShutdownScreen` handles its buttons and uses normal `navigation::previous()` / `show()` for Cancel. For loss-resistant selected-screen reconciliation, override `Screen::on_activity()` (see [Screens](Screens.md)); no additional task or periodic tick is needed. See [ApplicationFlow](ApplicationFlow.md) for actual behavior. All application preferences can be changed through the compatibility setter and explicitly saved with the persistent settings API. Bluetooth and SD dependencies are declared explicitly and generated C discovery remains automatic.
+The active policy is `ApplicationController.cpp`, with five registered screen classes and shared widget helpers in `UiHelpers.h`. All screen instances have static lifetime in `Application.cpp`; screen class implementation files contain behavior, not separate controller instances. No screen instance is exposed to policy. `ShutdownScreen` handles its buttons and uses normal `navigation::previous()` / `show()` for Cancel. For loss-resistant selected-screen reconciliation, override `Screen::on_activity()` (see [Screens](Screens.md)); no additional task or periodic tick is needed. See [ApplicationFlow](ApplicationFlow.md) for actual behavior. All application preferences can be changed through the compatibility setter and explicitly saved with the persistent settings API. Bluetooth and SD dependencies are declared explicitly and generated C discovery remains automatic.
