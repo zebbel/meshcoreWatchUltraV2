@@ -1,6 +1,5 @@
 #include "StatusOverlay.h"
 #include "Display.h"
-#include "UiBindings.h"
 #include "AXP2101.h"
 #include "Bluetooth.h"
 #include "GPSService.h"

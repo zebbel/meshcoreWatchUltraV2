@@ -7,12 +7,12 @@
 #include "screens.h"
 #include "Buttons.h"
 #include "Bluetooth.h"
-#include "UiBindings.h"
 #include "watch_ui.h"
 #include "esp_log.h"
 #include "PowerService.h"
 #include "screens/ShutdownScreen.h"
 #include <initializer_list>
+#include "AXP2101.h"
 
 namespace watch_ui {
     // Private application variables and helper functions.
@@ -174,10 +174,10 @@ namespace watch_ui {
             const bool old_pairing = pairing;
             const bool had_power = power_known;
 
-            const auto b = application::ui_bindings::read_battery_info();
-            if(b.valid){
-                charging = b.charging;
-                plugged = b.charger_connected;
+            const auto battery = hardware::axp2101::get_battery_state();
+            if(battery.valid){
+                charging = battery.charging;
+                plugged = battery.charger_connected;
                 power_known = true;
             }
 

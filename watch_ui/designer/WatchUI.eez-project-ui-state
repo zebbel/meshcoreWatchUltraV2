@@ -196,7 +196,7 @@
                 {
                   "type": "tab",
                   "id": "#205faf8d-9d6f-463e-8dc6-410ff2556a61",
-                  "name": "StatusBarHost",
+                  "name": "status",
                   "component": "editor",
                   "config": {
                     "objectPath": "[WatchUI.eez-project]:/userPages/5",
