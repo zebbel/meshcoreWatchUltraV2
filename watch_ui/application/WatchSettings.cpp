@@ -1,6 +1,9 @@
 #include "WatchSettings.h"
 #include "SettingsStore.h"
-#include "Application.h"
+#include "Display.h"
+#include "Input.h"
+#include "Navigation.h"
+#include "screens.h"
 #include "watch_ui.h"
 #include "SD.h"
 #include "PowerService.h"
@@ -66,6 +69,41 @@ namespace {
         for (const auto &field : fields) if (field.read(a) != field.read(b)) return false;
         return true;
     }
+    esp_err_t apply_settings(const Settings &next, Settings &accepted) {
+        auto err = display::set_brightness(navigation::requested() == SCREEN_ID_CHARGING ? next.charging_brightness_percent : next.brightness_percent);
+        if(err != ESP_OK){
+            return err;
+        }
+        accepted.brightness_percent = next.brightness_percent;
+        accepted.charging_brightness_percent = next.charging_brightness_percent;
+
+        err = input::set_touch_wake_enabled(next.touch_wake);
+        if(err != ESP_OK){
+            return err;
+        }
+        accepted.touch_wake = next.touch_wake;
+
+        err = input::set_source_enabled(input::Source::Wrist, next.wrist_wake);
+        if(err != ESP_OK){
+            return err;
+        }
+        accepted.wrist_wake = next.wrist_wake;
+
+        auto gestures = input::get_gesture_settings();
+        if(next.double_tap_ms != gestures.double_tap_ms){
+            gestures.double_tap_ms = next.double_tap_ms;
+            err = input::configure_gestures(gestures);
+            if(err != ESP_OK){
+                return err;
+            }
+        }
+
+        // All framework requests were accepted. This also copies future
+        // application-only fields without another persistence/apply path.
+        accepted = next;
+        return ESP_OK;
+    }
+
     bool storage_allowed() {
         if (!is_owner_task()) return false;
         const auto status = power::get_status();
@@ -261,7 +299,7 @@ bool settings_dirty() { return !primary_confirmed || !equal(live, persisted); }
 esp_err_t set_settings(const Settings &next) {
     if (!is_owner_task()) return ESP_ERR_INVALID_STATE;
     if (!valid(next)) return ESP_ERR_INVALID_ARG;
-    return application::policy::apply_settings(next, live);
+    return apply_settings(next, live);
 }
 esp_err_t reset_settings() { return set_settings(Settings{}); }
 

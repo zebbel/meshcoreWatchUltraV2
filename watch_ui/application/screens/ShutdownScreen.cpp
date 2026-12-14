@@ -36,11 +36,11 @@ namespace watch_ui::application {
     }
 
     void ShutdownScreen::on_enter(){
-        // Only the explicit modal navigation path opens a confirmation.
-        if(!policy::is_modal_page(SCREEN_ID_SHUTDOWN)) return;
+        // Only an admitted long-POWER request can open a confirmation.
+        return_context_ = policy::take_shutdown_return();
         const auto status = power::get_status();
-        if(!ready_ || status.ui_suspend_requested || !confirmation_phase(status.phase)){
-            (void)policy::dismiss_modal(SCREEN_ID_SHUTDOWN);
+        if(return_context_.page == navigation::none || !ready_ || status.ui_suspend_requested || !confirmation_phase(status.phase)){
+            (void)policy::return_from_shutdown(return_context_);
             return;
         }
         active_ = true;
@@ -68,6 +68,7 @@ namespace watch_ui::application {
     void ShutdownScreen::close(){
         stop_timeout();
         active_ = requested_ = failed_ = pointer_held_ = false;
+        return_context_ = {};
         if(ready_){
             ui_helpers::set_enabled(objects.shutdown_confirm, false);
             ui_helpers::set_enabled(objects.shutdown_cancel, false);
@@ -80,15 +81,14 @@ namespace watch_ui::application {
 
     void ShutdownScreen::arm_timeout(){
         if(!active_ || requested_ || pointer_held_) return;
-        timeout_ms_ = get_settings().shutdown_confirmation_timeout_ms;
-        const auto result = start_timer(confirmation_timer, timeout_ms_, false, TimerMode::ScreenVisible);
+        const auto result = start_timer(confirmation_timer, get_settings().shutdown_confirmation_timeout_ms, false, TimerMode::ScreenVisible);
         if(result != ESP_OK) ESP_LOGW(tag, "Confirmation timer: %s", esp_err_to_name(result));
     }
 
     void ShutdownScreen::on_activity(const input::Activity &activity){
         if(!active_){
             // Retry an aborted entry if a concurrent hold rejected its return.
-            if(policy::is_modal_page(SCREEN_ID_SHUTDOWN)) (void)policy::dismiss_modal(SCREEN_ID_SHUTDOWN);
+            (void)policy::return_from_shutdown(return_context_);
             return;
         }
         const bool was_held = pointer_held_;
@@ -113,7 +113,7 @@ namespace watch_ui::application {
             }
         }
         if(pointer_held_) stop_timeout();
-        else if(was_held || (visible && activity.touch_activity) || timeout_ms_ != get_settings().shutdown_confirmation_timeout_ms) arm_timeout();
+        else if(was_held || (visible && activity.touch_activity)) arm_timeout();
     }
 
     bool ShutdownScreen::on_event(const UIEvent &event){
@@ -189,8 +189,10 @@ namespace watch_ui::application {
 
     void ShutdownScreen::cancel(bool timed_out){
         if(!active_ || requested_) return;
-        if(policy::dismiss_modal(SCREEN_ID_SHUTDOWN, timed_out) == ESP_OK) stop_timeout();
-        else arm_timeout(); // Keep the prompt usable if navigation was rejected.
+        const auto result = policy::return_from_shutdown(return_context_, timed_out);
+        // Stop on actual exit, not on request acceptance. A hold may discard
+        // the queued departure. Rearm if the one-shot has already expired.
+        if(result != ESP_OK || !is_timer_running(confirmation_timer)) arm_timeout();
     }
 
     void ShutdownScreen::confirm_cb(lv_event_t *event){

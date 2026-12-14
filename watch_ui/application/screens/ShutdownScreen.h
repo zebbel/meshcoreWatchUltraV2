@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Screen.h"
+#include "Application.h"
 #include "PowerService.h"
 #include "lvgl.h"
 
@@ -30,6 +31,7 @@ namespace watch_ui::application {
         void present(const char *message, bool confirm_enabled, bool cancel_enabled);
         bool ready_ = false, active_ = false, requested_ = false, failed_ = false;
         bool pointer_held_ = false;
-        uint32_t previous_transaction_ = 0, boot_sequence_ = 0, timeout_ms_ = 0;
+        policy::ShutdownReturnContext return_context_{};
+        uint32_t previous_transaction_ = 0, boot_sequence_ = 0;
     };
 }

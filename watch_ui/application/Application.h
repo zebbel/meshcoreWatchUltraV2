@@ -9,12 +9,15 @@ namespace watch_ui::application{
     // delegates the actual state machine to the policy/controller module.
     namespace policy{
         void init();
-        esp_err_t apply_settings(const Settings &next, Settings &accepted);
         bool on_event(const UIEvent &event);
         bool on_timer(TimerId id);
-        // Generic modal navigation on the UI owner. Screen controllers own
-        // their workflow and decide when leaving is permitted.
-        bool is_modal_page(navigation::ScreenId page);
-        esp_err_t dismiss_modal(navigation::ScreenId page, bool timed_out = false);
+        // Captured before selecting Shutdown, transferred to its controller
+        // on entry. A missing page means there was no admitted confirmation.
+        struct ShutdownReturnContext {
+            navigation::ScreenId page = navigation::none;
+            bool awake = false;
+        };
+        ShutdownReturnContext take_shutdown_return();
+        esp_err_t return_from_shutdown(const ShutdownReturnContext &context, bool timed_out = false);
     }
 }

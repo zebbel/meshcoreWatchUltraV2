@@ -46,7 +46,7 @@ private:
 }
 ```
 
-In the existing `Application.cpp`, the static `main_screen` instance is registered with `navigation::register_screen(SCREEN_ID_MAIN, objects.main, main_screen)`. Info, Charging, Pairing and Shutdown use the same registration pattern. Every controller is private to `Application.cpp`; `ShutdownScreen` owns its confirmation workflow and uses the application's generic modal-navigation return API. Keep `policy::init()` and the global event/timer hooks unless intentionally changing the application behavior; the normal startup policy is dark unless charging or pairing requires wake.
+In the existing `Application.cpp`, the static `main_screen` instance is registered with `navigation::register_screen(SCREEN_ID_MAIN, objects.main, main_screen)`. Info, Charging, Pairing and Shutdown use the same registration pattern. Every controller is private to `Application.cpp`; `ShutdownScreen` owns its confirmation workflow and uses the application's shutdown return API. Keep `policy::init()` and the global event/timer hooks unless intentionally changing the application behavior; the normal startup policy is dark unless charging or pairing requires wake.
 
 ## Navigation API
 

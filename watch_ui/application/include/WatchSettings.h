@@ -11,7 +11,8 @@ namespace watch_ui {
     };
 
     Settings get_settings();
-    // Apply to RAM only. If a hardware request fails, previously accepted
+    // Apply to RAM only. Active timeout intervals remain unchanged until
+    // their next start. If a hardware request fails, previously accepted
     // fields remain effective; inspect get_settings() before retrying/saving.
     esp_err_t set_settings(const Settings &settings);
     // Synchronous SD operations, only at startup or explicit user actions.
