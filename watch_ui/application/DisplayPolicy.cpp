@@ -11,16 +11,14 @@
 #include "esp_log.h"
 #include "PowerService.h"
 #include "screens/ShutdownScreen.h"
-#include <initializer_list>
 #include "AXP2101.h"
 
 namespace watch_ui {
     // Private application variables and helper functions.
     namespace{
         constexpr TimerId inactivity_timer = 0;
-        namespace power_service = services::power_service;
 
-        navigation::ScreenId page = SCREEN_ID_INFO;
+        navigation::ScreenId active_page = SCREEN_ID_INFO;
         bool charging = false;
         bool plugged = false;
         bool power_known = false;
@@ -34,34 +32,26 @@ namespace watch_ui {
         void arm_timeout();
         bool update_watch_state(bool read_link);
 
-        void check(esp_err_t err, const char *operation){
-            if(err != ESP_OK) ESP_LOGW("WatchApp", "%s: %s", operation, esp_err_to_name(err));
-        }
-
         // Identifies pages that have an inactivity timeout.
-        bool interactive(){ return page == SCREEN_ID_INFO || page == SCREEN_ID_MAIN; }
-
-        // Stops the inactivity timer if it is currently running.
-        void cancel_timeout(){
-            if(timer::is_running(inactivity_timer)) check(timer::stop(inactivity_timer), "stop timeout");
-        }
+        bool interactive(){ return active_page == SCREEN_ID_INFO || active_page == SCREEN_ID_MAIN; }
 
         // Starts the inactivity timer if the current application state requires one.
         void arm_timeout(){
-            cancel_timeout();
+            // Stops the inactivity timer if it is currently running.
+            if(timer::is_running(inactivity_timer)) timer::stop(inactivity_timer), "stop timeout";
             if(held) return;
             const auto status = display::get_status();
             const auto &screen = application::get_shutdown_screen();
             if(status.state != display::State::awake || !status.requested_awake || screen.in_progress()) return;
             if(screen.active()){
-                check(timer::start(inactivity_timer, application::settings_store::current().shutdown_confirmation_timeout_ms, false, TimerMode::DisplayAwake), "shutdown prompt timeout");
+                timer::start(inactivity_timer, application::settings_store::current().shutdown_confirmation_timeout_ms, false, TimerMode::DisplayAwake);
                 return;
             }
             if(!interactive() || pairing) return;
 
             const auto &settings = application::settings_store::current();
-            const uint32_t ms = page == SCREEN_ID_MAIN ? settings.main_timeout_ms : settings.inactivity_ms;
-            check(timer::start(inactivity_timer, ms, false, TimerMode::DisplayAwake), "start timeout");
+            const uint32_t ms = active_page == SCREEN_ID_MAIN ? settings.main_timeout_ms : settings.inactivity_ms;
+            timer::start(inactivity_timer, ms, false, TimerMode::DisplayAwake);
         }
 
         /*
@@ -72,13 +62,10 @@ namespace watch_ui {
         */
         void show(navigation::ScreenId next){
             const auto err = navigation::show(next);
-            if(err != ESP_OK){
-                check(err, "select page");
-                return;
-            }
+            if(err != ESP_OK) return;
 
-            page = next;
-            check(display::wake(), "wake display");
+            active_page = next;
+            display::wake();
 
             // On initial wake, the display transition callback arms the timer instead.
             arm_timeout();
@@ -91,8 +78,9 @@ namespace watch_ui {
                 return;
             }
 
-            cancel_timeout();
-            check(display::sleep(), "sleep display");
+            // Stops the inactivity timer if it is currently running.
+            if(timer::is_running(inactivity_timer)) timer::stop(inactivity_timer), "stop timeout";
+            display::sleep();
         }
 
         // A shutdown prompt is a normal registered EEZ screen. Cache the
@@ -108,45 +96,43 @@ namespace watch_ui {
             if(err != ESP_OK){
                 // A concurrent forced hold can reject navigation. Keep the
                 // prompt intact instead of stranding a disabled screen.
-                check(err, "leave shutdown page");
                 arm_timeout();
                 return;
             }
             screen.close();
-            page = next;
+            active_page = next;
             if(awake){
-                check(display::wake(), "restore display");
+                display::wake();
                 arm_timeout();
             }else{
-                cancel_timeout();
-                check(display::sleep(), "restore sleeping display");
+                // Stops the inactivity timer if it is currently running.
+                if(timer::is_running(inactivity_timer)) timer::stop(inactivity_timer), "stop timeout";
+                display::sleep();
             }
         }
-        void open_shutdown_prompt(const power_service::Status &status){
+        void open_shutdown_prompt(const services::power_service::Status &status){
             auto &screen = application::get_shutdown_screen();
             if(!screen.open(status)) return;
-            return_page = page;
+            return_page = active_page;
             return_awake = display::get_status().requested_awake;
             const auto selected = navigation::show(SCREEN_ID_SHUTDOWN);
             if(selected != ESP_OK){
                 screen.close();
-                check(selected, "select shutdown page");
                 return;
             }
             const auto wake = display::wake();
             if(wake != ESP_OK){
                 screen.close();
                 (void)navigation::show(return_page);
-                check(wake, "wake shutdown page");
                 return;
             }
-            page = SCREEN_ID_SHUTDOWN;
+            active_page = SCREEN_ID_SHUTDOWN;
             arm_timeout();
         }
         // Reconcile cached sequence even if the optional event queue overflowed.
         // Opening a page never submits a shutdown request.
         bool reconcile_shutdown(){
-            const auto status = power_service::get_status();
+            const auto status = services::power_service::get_status();
             auto &screen = application::get_shutdown_screen();
             if(status.confirmation_sequence != confirmation_sequence){
                 confirmation_sequence = status.confirmation_sequence;
@@ -156,7 +142,7 @@ namespace watch_ui {
             screen.refresh(status);
             if(screen.active() && screen.failed()){
                 const auto display_status = display::get_status();
-                if(!display_status.shutdown_held && !display_status.requested_awake) check(display::wake(), "show shutdown failure");
+                if(!display_status.shutdown_held && !display_status.requested_awake) display::wake();
                 if(was_requested) arm_timeout();
             }
             return screen.active();
@@ -191,7 +177,7 @@ namespace watch_ui {
 
             // Pairing has the highest ordinary-navigation priority.
             if(pairing){
-                if(!old_pairing || page != SCREEN_ID_PAIRING || !display::get_status().requested_awake){
+                if(!old_pairing || active_page != SCREEN_ID_PAIRING || !display::get_status().requested_awake){
                     show(SCREEN_ID_PAIRING);
                     return true;
                 }
@@ -228,7 +214,8 @@ namespace watch_ui {
                 arm_timeout();
             }else{
                 held = false;
-                cancel_timeout();
+                // Stops the inactivity timer if it is currently running.
+                if(timer::is_running(inactivity_timer)) timer::stop(inactivity_timer), "stop timeout";
             }
         }
 
@@ -262,7 +249,9 @@ namespace watch_ui {
             if(reconcile_shutdown()){
                 if (application::get_shutdown_screen().in_progress()) return;
                 if (boot_press) close_shutdown_prompt();
-                else if (held) cancel_timeout();
+                else if (held)
+                    // Stops the inactivity timer if it is currently running.
+                    if(timer::is_running(inactivity_timer)) timer::stop(inactivity_timer), "stop timeout";
                 else if (was_held || in.touch_activity) arm_timeout();
                 return;
             }
@@ -272,7 +261,7 @@ namespace watch_ui {
 
             // BOOT button behavior.
             if(boot_press){
-                if(!status.requested_awake || page == SCREEN_ID_CHARGING) show(SCREEN_ID_MAIN);
+                if(!status.requested_awake || active_page == SCREEN_ID_CHARGING) show(SCREEN_ID_MAIN);
                 else if(interactive()) sleep_or_charge();
 
                 // Same-pass wrist or touch activity cannot undo the BOOT action.
@@ -291,19 +280,19 @@ namespace watch_ui {
             Releasing the touchscreen starts a full inactivity interval.
             Wrist activity alone never resets an already awake timer.
             */
-            if(held) cancel_timeout();
+            // Stops the inactivity timer if it is currently running.
+            if(held && timer::is_running(inactivity_timer)) timer::stop(inactivity_timer), "stop timeout";
             else if(was_held || in.touch_activity) arm_timeout();
         }
     }
 
     namespace application {
         esp_err_t policy::apply_settings(const Settings &next, Settings &accepted){
-            const bool timeout_changed = page == SCREEN_ID_MAIN ? next.main_timeout_ms != accepted.main_timeout_ms : next.inactivity_ms != accepted.inactivity_ms;
+            const bool timeout_changed = active_page == SCREEN_ID_MAIN ? next.main_timeout_ms != accepted.main_timeout_ms : next.inactivity_ms != accepted.inactivity_ms;
             const bool shutdown_timeout_changed = next.shutdown_confirmation_timeout_ms != accepted.shutdown_confirmation_timeout_ms;
 
-            auto err = display::set_brightness(page == SCREEN_ID_CHARGING ? next.charging_brightness_percent : next.brightness_percent);
+            auto err = display::set_brightness(active_page == SCREEN_ID_CHARGING ? next.charging_brightness_percent : next.brightness_percent);
             if(err != ESP_OK){
-                check(err, "brightness");
                 return err;
             }
             accepted.brightness_percent = next.brightness_percent;
@@ -311,14 +300,12 @@ namespace watch_ui {
 
             err = input::set_touch_wake_enabled(next.touch_wake);
             if(err != ESP_OK){
-                check(err, "touch wake");
                 return err;
             }
             accepted.touch_wake = next.touch_wake;
 
             err = input::set_source_enabled(input::Source::Wrist, next.wrist_wake);
             if(err != ESP_OK){
-                check(err, "wrist wake");
                 return err;
             }
             accepted.wrist_wake = next.wrist_wake;
@@ -328,7 +315,6 @@ namespace watch_ui {
                 gestures.double_tap_ms = next.double_tap_ms;
                 err = input::configure_gestures(gestures);
                 if(err != ESP_OK){
-                    check(err, "gestures");
                     return err;
                 }
             }
@@ -346,20 +332,20 @@ namespace watch_ui {
             gestures.double_tap = true;
             gestures.double_tap_ms = settings_store::current().double_tap_ms;
 
-            check(input::configure_gestures(gestures), "gestures");
+            input::configure_gestures(gestures);
 
             // Consume the touch that wakes the display.
-            check(input::set_wake_touch_policy(input::WakeTouchPolicy::Consume), "wake touch policy");
+            input::set_wake_touch_policy(input::WakeTouchPolicy::Consume);
 
-            check(input::set_source_enabled(input::Source::Touch, true), "touch source");
-            check(input::set_source_enabled(input::Source::Boot, true), "BOOT source");
+            input::set_source_enabled(input::Source::Touch, true);
+            input::set_source_enabled(input::Source::Boot, true);
 
             // Short POWER remains disabled. Mandatory long-key confirmation hints
             // are independent of this ordinary input gate.
-            check(input::set_source_enabled(input::Source::Power, false), "POWER source");
+            input::set_source_enabled(input::Source::Power, false);
 
-            check(input::set_activity_handler(on_activity), "activity observer");
-            check(display::set_transition_handler(on_display_transition), "display observer");
+            input::set_activity_handler(on_activity);
+            display::set_transition_handler(on_display_transition);
 
             for(const auto type : {
                 EventType::BatteryStatusChanged,
@@ -376,24 +362,23 @@ namespace watch_ui {
                 EventType::PowerStatusChanged,
                 EventType::ShutdownConfirmation
             }){
-                check(events::subscribe(type), "event subscription");
+                events::subscribe(type);
             }
 
             boot_sequence = hardware::buttons::get_status().boot.press_sequence;
 
-            confirmation_sequence = power_service::get_status().confirmation_sequence;
+            confirmation_sequence = services::power_service::get_status().confirmation_sequence;
 
             const auto loaded = load_settings();
             if(loaded == ESP_OK){
                 ESP_LOGI("WatchApp", "Application settings loaded");
             }else{
                 if (loaded == ESP_ERR_NOT_FOUND) ESP_LOGI("WatchApp", "No saved application settings; using defaults");
-                else check(loaded, "load application settings; using defaults");
-                check(reset_settings(), "apply default settings");
+                reset_settings();
             }
 
             // Start dark unless charging or pairing requires the display to wake.
-            if(!update_watch_state(true)) check(navigation::show(SCREEN_ID_INFO), "initial selection");
+            if(!update_watch_state(true)) navigation::show(SCREEN_ID_INFO);
         }
 
         bool policy::on_event(const UIEvent &event){
@@ -426,16 +411,16 @@ namespace watch_ui {
                     if(update_watch_state(true) || pairing) return true;
 
                     // Gestures are meaningful only on the fully visible page.
-                    if(!display::get_status().requested_awake || navigation::visible() != page) return false;
+                    if(!display::get_status().requested_awake || navigation::visible() != active_page) return false;
 
                     // Tap on Charging: show Info.
-                    if(page == SCREEN_ID_CHARGING){
+                    if(active_page == SCREEN_ID_CHARGING){
                         show(SCREEN_ID_INFO);
                         return true;
                     }
 
                     // Double tap on Info: show Main.
-                    if(page == SCREEN_ID_INFO && event.type() == EventType::DoubleTap){
+                    if(active_page == SCREEN_ID_INFO && event.type() == EventType::DoubleTap){
                         show(SCREEN_ID_MAIN);
                         return true;
                     }
