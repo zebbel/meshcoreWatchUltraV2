@@ -47,8 +47,8 @@ namespace watch_ui {
             const auto &settings = application::settings_store::current();
             uint32_t ms = settings.main_timeout_ms;
             switch (navigation::requested()){
-                case SCREEN_ID_MAIN:
-                    ms = settings.inactivity_ms;
+                case SCREEN_ID_INFO:
+                    ms = settings.info_timeout_ms;
                     break;
             }
 
@@ -212,7 +212,7 @@ namespace watch_ui {
     }
 
     namespace application {
-        void policy::init(){
+        void controller::init(){
             input::GestureSettings gestures{};
             gestures.tap = true;
             gestures.double_tap = true;
@@ -267,7 +267,7 @@ namespace watch_ui {
             if(!reconcile_watch_state(true)) navigation::show(SCREEN_ID_INFO);
         }
 
-        bool policy::on_event(const UIEvent &event){
+        bool controller::on_event(const UIEvent &event){
             switch(event.type()){
                 // Battery and charger events.
                 case EventType::BatteryStatusChanged:
@@ -314,7 +314,7 @@ namespace watch_ui {
             }
         }
 
-        bool policy::on_timer(TimerId id){
+        bool controller::on_timer(TimerId id){
             if(id != inactivity_timer) return false;
             // Recheck the hardware context before changing the display state.
             if(!reconcile_watch_state(true) && !pairing && !held && interactive()){

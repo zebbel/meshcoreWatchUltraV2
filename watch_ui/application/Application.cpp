@@ -34,15 +34,15 @@ namespace watch_ui::application {
 
         // The application controller decides whether startup stays dark, wakes to
         // charging, or is overridden by an active pairing flow.
-        policy::init();
+        controller::init();
     }
 
     bool on_event(const UIEvent &event){
         status_overlay::on_event(event);
-        return policy::on_event(event);
+        return controller::on_event(event);
     }
 
     void on_timer(TimerId id){
-        if(!settings_store::on_timer(id)) (void)policy::on_timer(id);
+        if(!settings_store::on_timer(id)) (void)controller::on_timer(id);
     }
 }
