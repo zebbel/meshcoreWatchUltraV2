@@ -1,6 +1,7 @@
 set(WATCH_UI_APPLICATION_SOURCES
     "${CMAKE_CURRENT_LIST_DIR}/Application.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/ApplicationController.cpp"
+    "${CMAKE_CURRENT_LIST_DIR}/DailySteps.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/WatchSettings.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/StatusOverlay.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/screens/InfoScreen.cpp"

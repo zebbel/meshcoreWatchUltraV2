@@ -1,4 +1,5 @@
 #include "Application.h"
+#include "DailySteps.h"
 #include "Display.h"
 #include "Input.h"
 #include "SettingsStore.h"
@@ -162,6 +163,7 @@ namespace watch_ui {
         Touch activity resets the inactivity timer.
         */
         void activity_handler(const input::Activity &in){
+            application::daily_steps::update();
             const bool was_held = held;
             held = in.pointer_held;
 

@@ -1,4 +1,5 @@
 #include "Application.h"
+#include "DailySteps.h"
 #include "SettingsStore.h"
 #include "StatusOverlay.h"
 #include "Navigation.h"
@@ -31,6 +32,8 @@ namespace watch_ui::application {
         if (!ok) ESP_LOGE("WatchUI", "Screen registration failed");
 
         status_overlay::init();
+        events::subscribe(EventType::MotionStatusChanged);
+        daily_steps::update();
 
         // The application controller decides whether startup stays dark, wakes to
         // charging, or is overridden by an active pairing flow.
@@ -38,6 +41,8 @@ namespace watch_ui::application {
     }
 
     bool on_event(const UIEvent &event){
+        if(event.type() == EventType::MotionStatusChanged || event.type() == EventType::Overflow)
+            daily_steps::update();
         status_overlay::on_event(event);
         // return true prevents the screen on_event() call
         return controller::on_event(event);

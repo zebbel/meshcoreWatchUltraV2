@@ -27,7 +27,9 @@ typedef struct _objects_t {
     lv_obj_t *pairing;
     lv_obj_t *shutdown;
     lv_obj_t *status_overlay;
-    lv_obj_t *time_label_1;
+    lv_obj_t *info_time_label;
+    lv_obj_t *info_steps_const;
+    lv_obj_t *info_steps;
     lv_obj_t *charge_percent_label;
     lv_obj_t *charge_prcentage_arc;
     lv_obj_t *obj0;

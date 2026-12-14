@@ -1,5 +1,6 @@
 #include "InfoScreen.h"
-#include "TimeService.h"
+#include "LocalTime.h"
+#include "DailySteps.h"
 #include "UiHelpers.h"
 #include "screens.h"
 #include <cstdio>
@@ -10,33 +11,22 @@ namespace watch_ui::application {
     namespace {
         constexpr TimerId clock_timer = 1;
 
-        // The EU switches at 01:00 UTC on the last Sunday of March/October.
-        // Derive that Sunday from UTC's day/weekday; never change process TZ or RTC.
-        bool is_cest(const std::tm &utc) {
-            if (utc.tm_mon < 2 || utc.tm_mon > 9) return false;
-            if (utc.tm_mon > 2 && utc.tm_mon < 9) return true;
-            const int last_sunday = 31 - (utc.tm_wday + 31 - utc.tm_mday) % 7;
-            const bool at_or_after = utc.tm_mday > last_sunday ||
-                (utc.tm_mday == last_sunday && utc.tm_hour >= 1);
-            return utc.tm_mon == 2 ? at_or_after : !at_or_after;
-        }
-
         void refresh_clock(){
-            uint32_t seconds = 0;
-            if(services::time_service::read_utc(seconds) != ESP_OK){
-                ui_helpers::set_text(objects.time_label_1, "--:--");
+            std::tm local{};
+            if(!local_time::read(local)){
+                ui_helpers::set_text(objects.info_time_label, "--:--");
                 return;
             }
-            std::time_t time = static_cast<std::time_t>(seconds);
-            std::tm utc{};
-            if(!gmtime_r(&time, &utc)){
-                ui_helpers::set_text(objects.time_label_1, "--:--"); return; 
-            }
-            // No date is displayed, so only adjust the hour and retain UTC minutes.
-            const unsigned hour = (utc.tm_hour + (is_cest(utc) ? 2 : 1)) % 24;
             char text[8]{};
-            std::snprintf(text, sizeof(text), "%02u:%02u", hour, static_cast<unsigned>(utc.tm_min) % 60);
-            ui_helpers::set_text(objects.time_label_1, text);
+            std::snprintf(text, sizeof(text), "%02u:%02u", static_cast<unsigned>(local.tm_hour),
+                          static_cast<unsigned>(local.tm_min));
+            ui_helpers::set_text(objects.info_time_label, text);
+        }
+
+        void refresh_steps(){
+            char text[16];
+            std::snprintf(text, sizeof(text), "%lu", static_cast<unsigned long>(daily_steps::get_steps()));
+            ui_helpers::set_text(objects.info_steps, text);
         }
     }
 
@@ -44,15 +34,18 @@ namespace watch_ui::application {
         subscribe(EventType::Overflow);
         // Only the clock belongs to Info; the shared status bar is global.
         subscribe(EventType::MeshCoreStateChanged);
+        subscribe(EventType::MotionStatusChanged);
         start_timer(clock_timer, 1000, true, TimerMode::ScreenVisible);
     }
 
     void InfoScreen::on_enter(){
         refresh_clock();
+        refresh_steps();
     }
 
     void InfoScreen::on_wake(){
         refresh_clock();
+        refresh_steps();
     }
 
     bool InfoScreen::on_event(const UIEvent &event) {
@@ -60,6 +53,9 @@ namespace watch_ui::application {
             case EventType::Overflow:
             case EventType::MeshCoreStateChanged:
                 refresh_clock();
+                return true;
+            case EventType::MotionStatusChanged:
+                refresh_steps();
                 return true;
             default: return false;
         }

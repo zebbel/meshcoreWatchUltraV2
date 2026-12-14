@@ -32,9 +32,9 @@ void create_screen_info() {
     {
         lv_obj_t *parent_obj = obj;
         {
-            // time_label_1
+            // info_time_label
             lv_obj_t *obj = lv_label_create(parent_obj);
-            objects.time_label_1 = obj;
+            objects.info_time_label = obj;
             lv_obj_set_pos(obj, 0, 0);
             lv_obj_set_size(obj, 410, LV_SIZE_CONTENT);
             lv_obj_set_style_text_align(obj, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN | LV_STATE_DEFAULT);
@@ -42,6 +42,28 @@ void create_screen_info() {
             lv_obj_set_style_text_font(obj, &ui_font_clock96, LV_PART_MAIN | LV_STATE_DEFAULT);
             lv_obj_set_style_text_color(obj, lv_color_hex(0xffffff), LV_PART_MAIN | LV_STATE_DEFAULT);
             lv_label_set_text_static(obj, "14:30");
+        }
+        {
+            // info_steps_const
+            lv_obj_t *obj = lv_label_create(parent_obj);
+            objects.info_steps_const = obj;
+            lv_obj_set_pos(obj, 0, 115);
+            lv_obj_set_size(obj, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+            lv_obj_set_style_text_color(obj, lv_color_hex(0xffffff), LV_PART_MAIN | LV_STATE_DEFAULT);
+            lv_obj_set_style_text_font(obj, &lv_font_montserrat_14, LV_PART_MAIN | LV_STATE_DEFAULT);
+            lv_obj_set_style_align(obj, LV_ALIGN_CENTER, LV_PART_MAIN | LV_STATE_DEFAULT);
+            lv_label_set_text_static(obj, "Steps");
+        }
+        {
+            // info_steps
+            lv_obj_t *obj = lv_label_create(parent_obj);
+            objects.info_steps = obj;
+            lv_obj_set_pos(obj, 0, 92);
+            lv_obj_set_size(obj, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+            lv_obj_set_style_align(obj, LV_ALIGN_CENTER, LV_PART_MAIN | LV_STATE_DEFAULT);
+            lv_obj_set_style_text_color(obj, lv_color_hex(0xffffff), LV_PART_MAIN | LV_STATE_DEFAULT);
+            lv_obj_set_style_text_font(obj, &lv_font_montserrat_28, LV_PART_MAIN | LV_STATE_DEFAULT);
+            lv_label_set_text_static(obj, "2698");
         }
     }
     
