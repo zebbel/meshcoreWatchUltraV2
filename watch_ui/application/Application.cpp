@@ -39,6 +39,7 @@ namespace watch_ui::application {
 
     bool on_event(const UIEvent &event){
         status_overlay::on_event(event);
+        // return true prevents the screen on_event() call
         return controller::on_event(event);
     }
 

@@ -162,7 +162,7 @@ namespace watch_ui {
         Touch and wrist wake the Info page.
         Touch activity resets the inactivity timer.
         */
-        void on_activity(const input::Activity &in){
+        void activity_handler(const input::Activity &in){
             const bool was_held = held;
             held = in.pointer_held;
 
@@ -230,7 +230,7 @@ namespace watch_ui {
             // are independent of this ordinary input gate.
             input::set_source_enabled(input::Source::Power, false);
 
-            input::set_activity_handler(on_activity);
+            input::set_activity_handler(activity_handler);
             display::set_transition_handler(on_display_transition);
 
             for(const auto type : {
@@ -274,7 +274,7 @@ namespace watch_ui {
                 case EventType::ChargerConnected:
                 case EventType::ChargerDisconnected:
                     reconcile_watch_state(false);
-                    return false;
+                    return false; // Allow the visible screen to update its widgets as well.
 
                 // Events that require Bluetooth and battery state reconciliation.
                 case EventType::BluetoothLinkChanged:
@@ -307,10 +307,10 @@ namespace watch_ui {
                         return true;
                     }
 
-                    return false;
+                    return false; // Allow the visible screen to update its widgets as well.
 
                 default:
-                    return false;
+                    return false; // Allow the visible screen to update its widgets as well.
             }
         }
 
