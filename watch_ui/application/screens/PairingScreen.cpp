@@ -1,17 +1,14 @@
 #include "PairingScreen.h"
 #include "Bluetooth.h"
 #include "screens.h"
+#include "UiHelpers.h"
 #include <cstdio>
 #include <cstring>
 
 namespace watch_ui::application {
     namespace{
-        void set_text(lv_obj_t *obj, const char *text){
-            if (obj && std::strcmp(lv_label_get_text(obj), text) != 0) lv_label_set_text(obj, text);
-        }
-
         void clear_pairing_screen(){
-            set_text(objects.obj0, "------"); 
+            ui_helpers::set_text(objects.obj0, "------"); 
         }
 
         void refresh_pairing_screen(){
@@ -23,7 +20,7 @@ namespace watch_ui::application {
             }
             char text[8]{};
             std::snprintf(text, sizeof(text), "%06u", static_cast<unsigned>(status.active_pairing_pin));
-            set_text(objects.obj0, text);
+            ui_helpers::set_text(objects.obj0, text);
         }
     }
 

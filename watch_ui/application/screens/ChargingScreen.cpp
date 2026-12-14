@@ -4,28 +4,15 @@
 #include "Display.h"
 #include "WatchSettings.h"
 #include "StatusOverlay.h"
-#include <cstdio>
-#include <cstring>
+#include "UiHelpers.h"
 
 namespace watch_ui::application{
     namespace{
-        void set_text(lv_obj_t *obj, const char *text){
-            if (obj && std::strcmp(lv_label_get_text(obj), text) != 0) lv_label_set_text(obj, text);
-        }
-
-        void set_percentage(lv_obj_t *label, const auto &battery) {
-            char text[8] = "--%";
-            if (battery.percentage_valid)
-                std::snprintf(text, sizeof(text), "%u%%", static_cast<unsigned>(battery.percentage));
-            set_text(label, text);
-        }
-
         void refresh_charging_screen() {
             const auto battery = hardware::axp2101::get_battery_state();
-            set_percentage(objects.charge_percent_label, battery);
+            ui_helpers::set_percentage(objects.charge_percent_label, battery.percentage, battery.percentage_valid);
             const int value = battery.percentage_valid ? battery.percentage : 0;
-            if (objects.charge_prcentage_arc && lv_arc_get_value(objects.charge_prcentage_arc) != value)
-                lv_arc_set_value(objects.charge_prcentage_arc, value);
+            if (objects.charge_prcentage_arc && lv_arc_get_value(objects.charge_prcentage_arc) != value) lv_arc_set_value(objects.charge_prcentage_arc, value);
         }
     }
 

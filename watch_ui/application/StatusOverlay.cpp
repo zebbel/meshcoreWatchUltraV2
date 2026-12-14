@@ -5,11 +5,10 @@
 #include "GPSService.h"
 #include "IconsBattery.h"
 #include "IconsGPS.h"
+#include "UiHelpers.h"
 #include "screens.h"
 #include "lvgl.h"
-#include "esp_log.h"
 #include <cstdio>
-#include <cstring>
 
 namespace watch_ui::application::status_overlay{
     namespace{
@@ -17,48 +16,27 @@ namespace watch_ui::application::status_overlay{
         bool ready = false;
         lv_obj_t *status_overlay = nullptr;
 
-        // The top-layer widget is decorative; let touches reach the active page.
-        void make_passive(lv_obj_t *obj){
-            lv_obj_remove_flag(obj, LV_OBJ_FLAG_CLICKABLE);
-            lv_obj_remove_flag(obj, LV_OBJ_FLAG_CLICK_FOCUSABLE);
-            lv_obj_remove_flag(obj, LV_OBJ_FLAG_SCROLLABLE);
-            const auto count = lv_obj_get_child_count(obj);
-            for(uint32_t i = 0; i < count; ++i){
-                make_passive(lv_obj_get_child(obj, static_cast<int32_t>(i)));
-            }
-        }
-
-        void set_text(lv_obj_t *obj, const char *text) {
-            if (obj && std::strcmp(lv_label_get_text(obj), text) != 0) lv_label_set_text(obj, text);
-        }
-
         void set_battery_text(lv_obj_t *label, const auto &battery) {
             char text[8] = "--%";
             if(battery.percentage_valid) std::snprintf(text, sizeof(text), "%u%%", static_cast<unsigned>(battery.percentage));
-            set_text(label, text);
+            ui_helpers::set_text(label, text);
         }
         
         void set_battery_icon(lv_obj_t *icon, const auto &battery) {
             if (!icon) return;
             const int value = battery.percentage_valid ? battery.percentage : 0;
 
-            if(value >= 95) battery.charging ? set_text(icon, ICON_CHARGING_100) : set_text(icon, ICON_BATTERY_100);
-            else if(value >= 90) battery.charging ? set_text(icon, ICON_CHARGING_90) : set_text(icon, ICON_BATTERY_90);
-            else if(value >= 80) battery.charging ? set_text(icon, ICON_CHARGING_80) : set_text(icon, ICON_BATTERY_80);
-            else if(value >= 70) battery.charging ? set_text(icon, ICON_CHARGING_70) : set_text(icon, ICON_BATTERY_70);
-            else if(value >= 60) battery.charging ? set_text(icon, ICON_CHARGING_60) : set_text(icon, ICON_BATTERY_60);
-            else if(value >= 50) battery.charging ? set_text(icon, ICON_CHARGING_50) : set_text(icon, ICON_BATTERY_50);
-            else if(value >= 40) battery.charging ? set_text(icon, ICON_CHARGING_40) : set_text(icon, ICON_BATTERY_40);
-            else if(value >= 30) battery.charging ? set_text(icon, ICON_CHARGING_30) : set_text(icon, ICON_BATTERY_30);
-            else if(value >= 20) battery.charging ? set_text(icon, ICON_CHARGING_20) : set_text(icon, ICON_BATTERY_20);
-            else if(value >= 10) battery.charging ? set_text(icon, ICON_CHARGING_10) : set_text(icon, ICON_BATTERY_10);
-            else battery.charging ? set_text(icon, ICON_CHARGING_0) : set_text(icon, ICON_BATTERY_0);
-        }
-
-        void set_hidden(lv_obj_t *obj, bool hidden) {
-            if (!obj || lv_obj_has_flag(obj, LV_OBJ_FLAG_HIDDEN) == hidden) return;
-            if (hidden) lv_obj_add_flag(obj, LV_OBJ_FLAG_HIDDEN);
-            else lv_obj_remove_flag(obj, LV_OBJ_FLAG_HIDDEN);
+            if(value >= 95) battery.charging ? ui_helpers::set_text(icon, ICON_CHARGING_100) : ui_helpers::set_text(icon, ICON_BATTERY_100);
+            else if(value >= 90) battery.charging ? ui_helpers::set_text(icon, ICON_CHARGING_90) : ui_helpers::set_text(icon, ICON_BATTERY_90);
+            else if(value >= 80) battery.charging ? ui_helpers::set_text(icon, ICON_CHARGING_80) : ui_helpers::set_text(icon, ICON_BATTERY_80);
+            else if(value >= 70) battery.charging ? ui_helpers::set_text(icon, ICON_CHARGING_70) : ui_helpers::set_text(icon, ICON_BATTERY_70);
+            else if(value >= 60) battery.charging ? ui_helpers::set_text(icon, ICON_CHARGING_60) : ui_helpers::set_text(icon, ICON_BATTERY_60);
+            else if(value >= 50) battery.charging ? ui_helpers::set_text(icon, ICON_CHARGING_50) : ui_helpers::set_text(icon, ICON_BATTERY_50);
+            else if(value >= 40) battery.charging ? ui_helpers::set_text(icon, ICON_CHARGING_40) : ui_helpers::set_text(icon, ICON_BATTERY_40);
+            else if(value >= 30) battery.charging ? ui_helpers::set_text(icon, ICON_CHARGING_30) : ui_helpers::set_text(icon, ICON_BATTERY_30);
+            else if(value >= 20) battery.charging ? ui_helpers::set_text(icon, ICON_CHARGING_20) : ui_helpers::set_text(icon, ICON_BATTERY_20);
+            else if(value >= 10) battery.charging ? ui_helpers::set_text(icon, ICON_CHARGING_10) : ui_helpers::set_text(icon, ICON_BATTERY_10);
+            else battery.charging ? ui_helpers::set_text(icon, ICON_CHARGING_0) : ui_helpers::set_text(icon, ICON_BATTERY_0);
         }
 
         void set_bluetooth_icon(lv_obj_t *obj) {
@@ -70,7 +48,7 @@ namespace watch_ui::application::status_overlay{
 
             // Preserve the connected color chosen in EEZ before applying gray.
             static const auto connected_color = lv_obj_get_style_text_color(obj, LV_PART_MAIN);
-            set_hidden(obj, !enabled);
+            ui_helpers::set_hidden(obj, !enabled);
             if (!enabled) return;
             const auto color = connected ? connected_color : lv_color_hex(COLOR_DISABLED);
             if (!lv_color_eq(lv_obj_get_style_text_color(obj, LV_PART_MAIN), color)) lv_obj_set_style_text_color(obj, color, LV_PART_MAIN);
@@ -88,7 +66,7 @@ namespace watch_ui::application::status_overlay{
 
             if (!lv_color_eq(lv_obj_get_style_text_color(obj, LV_PART_MAIN), color)) lv_obj_set_style_text_color(obj, color, LV_PART_MAIN);
 
-            set_text(obj, symbol);
+            ui_helpers::set_text(obj, symbol);
         }
     }
 
@@ -104,7 +82,7 @@ namespace watch_ui::application::status_overlay{
             lv_obj_set_parent(lv_obj_get_child(objects.status_overlay, 0), status_overlay);
         }
 
-        make_passive(status_overlay);
+        ui_helpers::make_passive(status_overlay);
         ready = true;
     }
 
