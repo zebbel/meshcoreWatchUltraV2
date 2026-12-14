@@ -26,6 +26,7 @@ struct Slot {
 };
 std::array<Slot, count> slots{};
 ScreenId selected_id = navigation::none, pending = navigation::none;
+ScreenId previous_id = navigation::none;
 ScreenId physical_id = navigation::none;
 bool registration_open = false, initialized = false, finished = false;
 bool display_awake = false, suspended = false, loaded = false, dirty = false;
@@ -106,6 +107,7 @@ bool apply_selection(bool rendering) {
     dirty = true;
     sync_context(true);
     if (current() && current()->screen) current()->screen->on_exit();
+    previous_id = selected_id;
     selected_id = id;
     dirty = physical_id != selected_id;
     if (current()->screen) current()->screen->on_enter();
@@ -220,6 +222,7 @@ esp_err_t show(ScreenId id) {
     return ESP_OK;
 }
 ScreenId selected() { return allowed() ? selected_id : none; }
+ScreenId previous() { return allowed() ? previous_id : none; }
 ScreenId requested() { return allowed() ? (pending != none ? pending : selected_id) : none; }
 ScreenId visible() { return allowed() && screen_visible() ? selected_id : none; }
 bool is_transitioning() { return allowed() && !screen_manager::ready(); }

@@ -31,4 +31,4 @@ Static source diff, registration and reference review, unchanged application sou
 The Stage 11 GPS regression remains outstanding; no GPS code changed here.
 
 
-**Later refactor:** The direct `get_shutdown_screen()` accessor described above has been superseded by screen-owned shutdown workflow and return navigation. See [Shutdown workflow refactor](ShutdownWorkflow.md).
+**Later refactor:** The direct `get_shutdown_screen()` accessor described above has been superseded by ordinary Shutdown page navigation. See [Shutdown workflow refactor](ShutdownWorkflow.md).

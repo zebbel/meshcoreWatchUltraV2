@@ -20,8 +20,6 @@ touch_wake=true
 wrist_wake=true
 double_tap_ms=300
 
-[shutdown]
-confirmation_timeout_ms=30000
 ```
 
 | C++ member | File key | Range |
@@ -33,9 +31,8 @@ confirmation_timeout_ms=30000
 | `wrist_wake` | `input.wrist_wake` | true/false |
 | `charging_brightness_percent` | `display.charging_brightness_percent` | 0–100 |
 | `double_tap_ms` | `input.double_tap_ms` | 1–4294967295 ms |
-| `shutdown_confirmation_timeout_ms` | `shutdown.confirmation_timeout_ms` | 1–4294967295 ms |
 
-All durations are integer milliseconds. Zero intervals are invalid. Brightness zero is permitted by the existing display API. The confirmation timeout changes only the duration of the ordinary confirmation prompt; physical key timing, shutdown authorization, battery-only checks, USB protection, shutdown drain/recovery deadlines and PMU safety are not configurable here.
+All durations are integer milliseconds. Zero intervals are invalid. Brightness zero is permitted by the existing display API. Shutdown uses the normal Info inactivity timeout. The retired `[shutdown] confirmation_timeout_ms` key is ignored in existing files and omitted on explicit save. Physical key timing, shutdown authorization and PowerService deadlines are not configurable here.
 
 The parser accepts LF/CRLF, a UTF-8 BOM, surrounding spaces/tabs, blank lines, full-line `#` or `;` comments, and `true`/`false` or `1`/`0` for booleans. Section/key names are case-sensitive. Values of known integer fields must be unsigned decimal with no suffix, sign, inline comment or extra text. Unknown well-formed section/key pairs are ignored; missing known keys retain their defaults. Duplicate known keys, malformed lines, embedded NUL/control characters, out-of-range values and read errors reject the entire configuration. Maximum file size is 8192 bytes and maximum line length is 192 bytes (excluding LF, including CR if present). A file containing no known fields is valid and supplies defaults. An explicit save writes only current schema keys, so unknown keys and user comments are not retained; keep a copy before downgrading firmware or editing the file externally.
 
@@ -87,7 +84,7 @@ The structure's default member, validation, reader, writer and dirty comparison 
 
 - Build ESP-IDF and flash without erasing SD/NVS; verify correct existing identity, contacts, channels and normal boot behavior.
 - With no application settings file, check defaults and that boot creates no settings directory/file. With SD removed, verify UI still starts with defaults (existing MeshCore SD limitations remain).
-- Create `application/settings.ini` on the card with distinct valid values while the watch is powered off. Reinsert and boot; verify both brightness values, Info/Main timeouts, touch/wrist wake, double-tap and shutdown prompt timing.
+- Create `application/settings.ini` on the card with distinct valid values while the watch is powered off. Reinsert and boot; verify both brightness values, Info/Main timeouts, touch/wrist wake, double-tap and ordinary Shutdown inactivity timing.
 - Try a partial file and unknown keys; verify defaults fill missing fields. Try invalid brightness, zero timeout, duplicate known key, malformed line and oversized file; verify defaults at boot and unchanged original file. Restore a valid file.
 - From an owner-side application callback, change a setting using `set_settings()`. Verify immediate hardware/input requests and timeout changes at the next timer start, `settings_dirty()`, unchanged file, and loss of unsaved changes on reboot. Call `save_settings()` explicitly and verify all keys are written, dirty clears, and settings survive reboot. Save twice and check backup contains the prior file. Remove the primary with watch powered off and verify backup recovery; explicitly save to restore the primary.
 - Call `reset_settings()` without saving, then reboot to confirm previous saved settings remain. Reset and save explicitly to persist defaults.

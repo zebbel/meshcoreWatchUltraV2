@@ -46,7 +46,7 @@ private:
 }
 ```
 
-In the existing `Application.cpp`, the static `main_screen` instance is registered with `navigation::register_screen(SCREEN_ID_MAIN, objects.main, main_screen)`. Info, Charging, Pairing and Shutdown use the same registration pattern. Every controller is private to `Application.cpp`; `ShutdownScreen` owns its confirmation workflow and uses the application's shutdown return API. Keep `policy::init()` and the global event/timer hooks unless intentionally changing the application behavior; the normal startup policy is dark unless charging or pairing requires wake.
+In the existing `Application.cpp`, the static `main_screen` instance is registered with `navigation::register_screen(SCREEN_ID_MAIN, objects.main, main_screen)`. Info, Charging, Pairing and Shutdown use the same registration pattern. Every controller is private to `Application.cpp`; `ShutdownScreen` is an ordinary screen and uses `navigation::previous()` for Cancel. Keep `policy::init()` and the global event/timer hooks unless intentionally changing the application behavior; the normal startup policy is dark unless charging or pairing requires wake.
 
 ## Navigation API
 
@@ -57,6 +57,7 @@ Namespace `watch_ui::navigation`, header `Navigation.h`. Calls and queries are o
 | `esp_err_t register_screen(ScreenId id, lv_obj_t *object, Screen &screen)` | During `application::init()` only, after generated objects exist. Reject wrong ID/object, duplicate instance or ID, and wrong task/closed registration. Static instance must remain alive; no unregister. |
 | `esp_err_t show(ScreenId id)` | Accept a deferred latest-wins selection request. Does not wake the display. `ESP_OK` means accepted, not loaded. Invalid ID -> `ESP_ERR_INVALID_ARG`; unavailable/wrong owner/fault/shutdown -> `ESP_ERR_INVALID_STATE`. Same selected ID is a no-op when applied. |
 | `ScreenId selected()` | Logical selection, including while asleep; `none` before initialization or off owner. |
+| `ScreenId previous()` | Last committed logical selection; `none` before first change or off owner. Same-page and discarded requests do not change it. |
 | `ScreenId requested()` | Latest queued selection if any, otherwise selected; `none` before initialization or off owner. A shutdown hold can discard an uncommitted request. |
 | `ScreenId visible()` | Selected ID only when its generated transition completed and the panel is successfully awake; otherwise `none`. Visibility is software state, not optical measurement. |
 | `bool is_transitioning()` | Selected generated target is not yet ready (including a load deferred until wake); false off owner. Use display status to distinguish sleep/fault. |

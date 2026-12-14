@@ -70,11 +70,11 @@ flowchart TD
 ## Code map
 
 - `Application.cpp`: owns and registers all five static screen instances and delegates event/timer hooks. No screen instance accessor.
-- `DisplayPolicy.cpp`: global page selection, cached power/BOOT reconciliation, pairing priority, gestures, ordinary inactivity timeout and shutdown entry/return navigation.
-- `screens/*Screen.cpp`: per-screen lifecycle and subscriptions; Info owns a screen-visible one-second clock timer; Pairing clears its label on exit/sleep; Shutdown owns confirmation, BOOT/Cancel, timeout, eligibility, request/result and error recovery.
+- `DisplayPolicy.cpp`: global page selection, cached power/BOOT reconciliation, pairing priority, gestures, ordinary inactivity timeout and normal Shutdown page selection.
+- `screens/*Screen.cpp`: per-screen lifecycle and subscriptions; Info owns a screen-visible one-second clock timer; Pairing clears its label on exit/sleep; Shutdown owns Confirm/Cancel, eligibility and request/result display.
 - `StatusOverlay.cpp`: moves the EEZ overlay page objects to the runtime LVGL top layer; updates indicators on relevant global hints and before display wake.
 - `UiHelpers.h`: shared change-detecting LVGL helpers. Screen controllers and StatusOverlay own their data interpretation; the Info clock's German summer-time conversion does not change RTC or system timezone.
-- `WatchSettings.h` / `WatchSettingsFields.inc`: public settings API and shared schema, including the original display/input preferences and configurable charging brightness, double tap and confirmation timeout.
+- `WatchSettings.h` / `WatchSettingsFields.inc`: public settings API and shared schema, including the original display/input preferences and configurable charging brightness and double tap.
 - `WatchSettings.cpp`: loads settings once at startup, owns the accepted RAM values and performs explicit SD saves. See [ApplicationSettings](ApplicationSettings.md).
 
 The actual charging rule takes precedence when fully charged while still plugged in: the ordinary Charging hold ends and Info sleeps after its timeout. A completed pairing likewise returns to Charging only if actually charging; otherwise Info. USB disconnect wakes Info even if already full.
@@ -109,10 +109,4 @@ Revision 7 native shutdown screen, graceful shutdown, charging protection and wa
 
 ## Shutdown workflow ownership refactor
 
-This supersedes the earlier policy-owned prompt timer and direct screen accessor described in the historical Stage 9.2 notes above. `DisplayPolicy` reconciles the authoritative long-POWER confirmation sequence and opens the Shutdown page. It captures previous navigation/display context before selecting Shutdown and transfers it to the screen on entry. Policy retains current charging/pairing priority. No `ShutdownScreen` instance or workflow state is exposed to it. `ShutdownScreen::on_enter()` initializes the confirmation and its screen-visible one-shot timer; `on_exit()` clears local state, and `on_sleep()` stops the timer. `on_wake()` re-evaluates power and rearms the timer only if no shutdown has been accepted. The timer begins when the screen is visible, rather than during its transition.
-
-The selected-screen `on_activity()` hook is delivered on the existing owner pass and works even when visible-screen events are unavailable. It reconciles the transaction status, handles BOOT cancellation, and stops/rearms the timer around a held touch. A failed accepted transaction enables Cancel, wakes the selected screen if needed after the power hold ends, and restarts the configured prompt timeout. Input from the hold does not confirm or cancel a recovered transaction. Power off still requires the explicit eligible visible-screen click, followed by unchanged PowerService preflight/final checks. Both buttons stay disabled during an accepted transaction.
-
-`policy::return_from_shutdown(context, timed_out)` requests a deferred return; the screen retains its saved page/display target and workflow until `on_exit()`. `navigation::requested()` distinguishes a queued return from the actual selected screen. Policy blocks ordinary navigation while Shutdown is requested or selected, without maintaining a separate modal flag or active-page cache. A forced hold can discard a pending return without losing screen-owned context. Cancel restores current pairing/charging priority, otherwise the previous ordinary page and requested awake state. Timeout restores pairing/charging or sleeps. No additional task, periodic polling, generated EEZ changes or PowerService modification.
-
-Native build and physical regression for this refactor are pending. Suggested checks are recorded in [Shutdown workflow refactor](ShutdownWorkflow.md).
+The current Shutdown page is an ordinary screen; see [Shutdown workflow](ShutdownWorkflow.md). Long POWER selects it through normal navigation, Cancel uses `navigation::previous()` captured on entry, and ordinary charging/pairing/BOOT/inactivity behavior continues. Shutdown uses the Info inactivity interval and does not restore the former display awake state. The earlier Stage 9.2 notes above are historical. PowerService authorization and hardware interlocks remain unchanged.
