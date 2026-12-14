@@ -46,7 +46,7 @@ private:
 }
 ```
 
-In the existing `Application.cpp`, the static `main_screen` instance is registered with `navigation::register_screen(SCREEN_ID_MAIN, objects.main, main_screen)`. Info, Charging, Pairing and Shutdown use the same registration pattern. `get_shutdown_screen()` provides policy access to the already registered shutdown controller. Keep `policy::init()` and the global event/timer hooks unless intentionally changing the application behavior; the normal startup policy is dark unless charging or pairing requires wake.
+In the existing `Application.cpp`, the static `main_screen` instance is registered with `navigation::register_screen(SCREEN_ID_MAIN, objects.main, main_screen)`. Info, Charging, Pairing and Shutdown use the same registration pattern. Every controller is private to `Application.cpp`; `ShutdownScreen` owns its confirmation workflow and uses the application's generic modal-navigation return API. Keep `policy::init()` and the global event/timer hooks unless intentionally changing the application behavior; the normal startup policy is dark unless charging or pairing requires wake.
 
 ## Navigation API
 
@@ -57,6 +57,7 @@ Namespace `watch_ui::navigation`, header `Navigation.h`. Calls and queries are o
 | `esp_err_t register_screen(ScreenId id, lv_obj_t *object, Screen &screen)` | During `application::init()` only, after generated objects exist. Reject wrong ID/object, duplicate instance or ID, and wrong task/closed registration. Static instance must remain alive; no unregister. |
 | `esp_err_t show(ScreenId id)` | Accept a deferred latest-wins selection request. Does not wake the display. `ESP_OK` means accepted, not loaded. Invalid ID -> `ESP_ERR_INVALID_ARG`; unavailable/wrong owner/fault/shutdown -> `ESP_ERR_INVALID_STATE`. Same selected ID is a no-op when applied. |
 | `ScreenId selected()` | Logical selection, including while asleep; `none` before initialization or off owner. |
+| `ScreenId requested()` | Latest queued selection if any, otherwise selected; `none` before initialization or off owner. A shutdown hold can discard an uncommitted request. |
 | `ScreenId visible()` | Selected ID only when its generated transition completed and the panel is successfully awake; otherwise `none`. Visibility is software state, not optical measurement. |
 | `bool is_transitioning()` | Selected generated target is not yet ready (including a load deferred until wake); false off owner. Use display status to distinguish sleep/fault. |
 
@@ -81,6 +82,7 @@ All callbacks run in the existing WatchUI task and must be bounded and nonblocki
 | `on_enter()` | New logical selection, including asleep; not a claim that fade has completed. |
 | `on_wake()` | Selected screen on actual display wake, before blank transition service and full-frame show. Not called solely for awake navigation. |
 | `on_sleep()` | Selected screen before ordinary sleep or forced shutdown suspension; no duplicate for a panel already asleep. Not called just for navigation. |
+| `on_activity(const input::Activity&)` | Existing owner-pass snapshot after the optional global activity observer and before deferred requests/timers. Only the logically selected registered screen; also available asleep/transitioning, but not while a different selection is pending, shutdown-held, or faulted. No independent wake/deadline. |
 | `on_event(const UIEvent&)` | Unconsumed eligible subscribed event, only for the selected, loaded, awake screen. Return consumption; raw press captures the contact, live gesture/move/release may cancel the remaining native interaction. See [Input](Input.md). |
 | `on_timer(TimerId)` | Eligible expiration of this instance's timer. Inactive screens can receive Always/DisplayAwake timers as requested. |
 
@@ -101,6 +103,12 @@ sequenceDiagram
 ```
 
 Selecting while asleep calls exit/enter without waking the panel or running LVGL. Its generated physical load and `ui_tick()` are deferred until wake, so EEZ's private current-screen index may still describe the previously loaded/queued screen during sleep. On wake, settle any prior in-flight fade while blank, load the selected target, invoke lifecycle wake before rendering, refresh generated bindings and complete a full frame before showing. LVGL completion is observed using `LV_EVENT_SCREEN_LOADED`; startup discovery uses `lv_display_get_screen_loading`. No fixed 250 ms assumed success. A bounded 2 s completion guard per generated transition faults headless on timeout; failed render/load does not create visibility. Fault cleanup disables visible routing and cancels pending selection without fabricating a normal sleep callback. A pending shutdown during blank wake prevents show when observed. Normal awake transition retains the generated 200 ms fade. LVGL pointer interaction is cancelled/disabled during transition; on completion it resumes only after a held contact is safely released. This is transition safety; [Input](Input.md) defines per-contact capture, cancellation and waking-contact forwarding. Clear screen-local input state in `on_exit`/`on_sleep`, because departed screens need not receive a cancellation callback.
+
+## Selected-screen activity
+
+Override `on_activity(const input::Activity &activity)` when a screen needs loss-resistant reconciliation or accepted pointer/BOOT observations even when its visible event routing is unavailable. The default method is empty. The snapshot is the same one supplied to the optional global activity observer; it does not consume, synthesize or capture raw pointer events. Do not treat it as a physical edge counter or periodic tick. Keep the callback bounded and owner-only. Use `navigation::visible()` and `display::get_status()` before allowing visible-page input. Do not issue safety-sensitive actions merely because an activity callback ran.
+
+`ShutdownScreen` uses this hook to reconcile the current power transaction after a failed shutdown, cancel with BOOT, and pause/restart its screen-owned confirmation timer around held touch. Other existing screens do not override the hook. See [Input](Input.md).
 
 ## Screen-owned timers and events
 

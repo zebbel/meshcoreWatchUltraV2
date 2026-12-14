@@ -1,6 +1,7 @@
 #pragma once
 #include "Timer.h"
 #include "UIEvents.h"
+#include "Input.h"
 
 namespace watch_ui {
     // Register a static instance during application::init(). All methods and
@@ -16,6 +17,9 @@ namespace watch_ui {
         virtual void on_exit() {}
         virtual void on_wake() {}
         virtual void on_sleep() {}
+        // Existing owner-pass snapshot, including while logically selected but
+        // asleep/transitioning. Not an input capture hook or periodic tick.
+        virtual void on_activity(const input::Activity &) {}
         virtual bool on_event(const UIEvent &) { return false; }
         virtual void on_timer(TimerId) {}
         esp_err_t start_timer(TimerId id, uint32_t ms, bool repeat = false,

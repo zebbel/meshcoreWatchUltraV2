@@ -29,3 +29,6 @@ Static source diff, registration and reference review, unchanged application sou
 7. Normal display sleep/wake, time settings, software reboot and messaging smoke test.
 
 The Stage 11 GPS regression remains outstanding; no GPS code changed here.
+
+
+**Later refactor:** The direct `get_shutdown_screen()` accessor described above has been superseded by screen-owned shutdown workflow and generic modal navigation. See [Shutdown workflow refactor](ShutdownWorkflow.md).

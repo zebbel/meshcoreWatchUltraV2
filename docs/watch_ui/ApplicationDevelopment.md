@@ -44,10 +44,10 @@ The examples in the linked pages are instructional only, not compiled alternativ
 |---|---|
 | `application/Application.cpp` | Owns all five static screen instances, registers them, and forwards framework callbacks to the display policy. |
 | `application/DisplayPolicy.cpp` | Your ordinary wake, sleep, timeout, brightness and source policy. Initial behavior migrated from Stage 7. |
-| `application/Application.h` | Private policy declarations and `get_shutdown_screen()` accessor; required framework hooks are in `WatchApplication.h`. |
+| `application/Application.h` | Private policy declarations and generic modal navigation interface; required framework hooks are in `WatchApplication.h`. |
 | `application/include/WatchSettings.h` | Public settings API; defaults and validation ranges come from `WatchSettingsFields.inc`. |
 | `application/WatchSettings.cpp` | Settings RAM owner, INI codec, explicit SD save/load and recovery. |
-| `application/StatusBar.cpp` / `StatusBar.h` | One passive EEZ status widget on the LVGL top layer; centralized event/wake refresh. See [StatusBar](StatusBar.md). |
+| `application/StatusOverlay.cpp` / `StatusOverlay.h` | Passive EEZ overlay objects on the LVGL top layer; centralized event/wake refresh. |
 | `application/sources.cmake` | Explicit user application source list, included by existing WatchUI component. |
 | `application/screens/` | Info, Main, Charging, Pairing, Shutdown and future screen classes; instances live in Application.cpp. |
 | `watch_ui/watch_ui/include/Screen.h`, `Navigation.h` | Static registration, lifecycle, selection, screen timer/subscription interfaces. |
@@ -170,4 +170,4 @@ The user application owns screen/display policy, formatting, predefined messages
 
 ## Stage 8.8 reference application
 
-The active policy is `DisplayPolicy.cpp`, with five registered screen classes and shared widget helpers in `UiBindings.cpp`. All screen instances have static lifetime in `Application.cpp`; screen class implementation files contain behavior, not separate controller instances. `get_shutdown_screen()` is the application-private accessor used by the policy. See [ApplicationFlow](ApplicationFlow.md) for actual behavior. All application preferences can be changed through the compatibility setter and explicitly saved with the persistent settings API. Bluetooth and SD dependencies are declared explicitly and generated C discovery remains automatic.
+The active policy is `DisplayPolicy.cpp`, with five registered screen classes and shared widget helpers in `UiHelpers.h`. All screen instances have static lifetime in `Application.cpp`; screen class implementation files contain behavior, not separate controller instances. No screen instance is exposed to policy. `ShutdownScreen` owns its workflow and uses the generic modal return API. For loss-resistant selected-screen reconciliation, override `Screen::on_activity()` (see [Screens](Screens.md)); no additional task or periodic tick is needed. See [ApplicationFlow](ApplicationFlow.md) for actual behavior. All application preferences can be changed through the compatibility setter and explicitly saved with the persistent settings API. Bluetooth and SD dependencies are declared explicitly and generated C discovery remains automatic.

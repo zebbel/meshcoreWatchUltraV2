@@ -20,10 +20,6 @@ namespace watch_ui::application {
         ShutdownScreen shutdown_screen;
     }
 
-    ShutdownScreen &get_shutdown_screen(){
-        return shutdown_screen;
-    }
-
     void init(){
         // Register all EEZ screens that participate in the application state machine.
         bool ok = true;

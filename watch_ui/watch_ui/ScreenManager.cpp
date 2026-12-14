@@ -188,6 +188,12 @@ bool subscribed(const Screen &screen, EventType type) {
     return s && (s->subscriptions & bit(type));
 }
 bool will_change_selection() { return pending!=navigation::none && pending!=selected_id; }
+void dispatch_activity(const input::Activity &activity) {
+    if (!allowed() || !finished || suspended || will_change_selection() ||
+        services::power_service::get_status().ui_suspend_requested ||
+        display::get_status().state == display::State::fault) return;
+    if (auto *s = current(); s && s->screen) s->screen->on_activity(activity);
+}
 bool dispatch(const UIEvent &item, bool *consumed) {
     if (!screen_visible() || (pending != navigation::none && pending != selected_id)) return false;
     auto *s = current();
@@ -214,6 +220,7 @@ esp_err_t show(ScreenId id) {
     return ESP_OK;
 }
 ScreenId selected() { return allowed() ? selected_id : none; }
+ScreenId requested() { return allowed() ? (pending != none ? pending : selected_id) : none; }
 ScreenId visible() { return allowed() && screen_visible() ? selected_id : none; }
 bool is_transitioning() { return allowed() && !screen_manager::ready(); }
 }

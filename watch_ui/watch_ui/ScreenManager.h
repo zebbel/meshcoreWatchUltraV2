@@ -21,4 +21,6 @@ namespace watch_ui::screen_manager {
     esp_err_t set_subscription(const Screen &screen, EventType type, bool enabled);
     bool subscribed(const Screen &screen, EventType type);
     bool dispatch(const UIEvent &item, bool *consumed = nullptr);
+    // Selected controller only, after global activity and before timers.
+    void dispatch_activity(const input::Activity &activity);
 }

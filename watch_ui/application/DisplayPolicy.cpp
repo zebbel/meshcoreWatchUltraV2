@@ -10,7 +10,6 @@
 #include "watch_ui.h"
 #include "esp_log.h"
 #include "PowerService.h"
-#include "screens/ShutdownScreen.h"
 #include "AXP2101.h"
 
 namespace watch_ui {
@@ -26,28 +25,25 @@ namespace watch_ui {
         bool held = false;
         uint32_t boot_sequence = 0;
         uint32_t confirmation_sequence = 0;
+        navigation::ScreenId modal_page = navigation::none;
         navigation::ScreenId return_page = SCREEN_ID_INFO;
         bool return_awake = false;
-        void close_shutdown_prompt(bool timed_out = false);
         void arm_timeout();
         bool update_watch_state(bool read_link);
 
         // Identifies pages that have an inactivity timeout.
         bool interactive(){ return active_page == SCREEN_ID_INFO || active_page == SCREEN_ID_MAIN; }
 
-        // Starts the inactivity timer if the current application state requires one.
+        void cancel_timeout(){
+            if(timer::is_running(inactivity_timer)) (void)timer::stop(inactivity_timer);
+        }
+
+        // Only ordinary pages use this global inactivity timer.
         void arm_timeout(){
-            // Stops the inactivity timer if it is currently running.
-            if(timer::is_running(inactivity_timer)) timer::stop(inactivity_timer), "stop timeout";
-            if(held) return;
+            cancel_timeout();
+            if(held || modal_page != navigation::none || !interactive() || pairing) return;
             const auto status = display::get_status();
-            const auto &screen = application::get_shutdown_screen();
-            if(status.state != display::State::awake || !status.requested_awake || screen.in_progress()) return;
-            if(screen.active()){
-                timer::start(inactivity_timer, application::settings_store::current().shutdown_confirmation_timeout_ms, false, TimerMode::DisplayAwake);
-                return;
-            }
-            if(!interactive() || pairing) return;
+            if(status.state != display::State::awake || !status.requested_awake) return;
 
             const auto &settings = application::settings_store::current();
             const uint32_t ms = active_page == SCREEN_ID_MAIN ? settings.main_timeout_ms : settings.inactivity_ms;
@@ -78,74 +74,49 @@ namespace watch_ui {
                 return;
             }
 
-            // Stops the inactivity timer if it is currently running.
-            if(timer::is_running(inactivity_timer)) timer::stop(inactivity_timer), "stop timeout";
+            cancel_timeout();
             display::sleep();
         }
 
-        // A shutdown prompt is a normal registered EEZ screen. Cache the
-        // previous page/display target; ordinary navigation is suspended only
-        // while this screen owns the explicit confirmation interaction.
-        void close_shutdown_prompt(bool timed_out){
-            auto &screen = application::get_shutdown_screen();
-            if(!screen.active() || screen.in_progress()) return;
-            update_watch_state(true); // cache current charging/pairing before exit
-            const auto next = pairing ? SCREEN_ID_PAIRING : charging ? SCREEN_ID_CHARGING : return_page == SCREEN_ID_MAIN ? SCREEN_ID_MAIN : SCREEN_ID_INFO;
-            const bool awake = pairing || charging || (!timed_out && return_awake);
-            const auto err = navigation::show(next);
-            if(err != ESP_OK){
-                // A concurrent forced hold can reject navigation. Keep the
-                // prompt intact instead of stranding a disabled screen.
-                arm_timeout();
+        // Save navigation context, not screen-specific workflow state.
+        void open_modal(navigation::ScreenId next){
+            if(modal_page != navigation::none) return;
+            const auto previous = navigation::requested();
+            if(previous == navigation::none || previous == next) return;
+            const bool was_awake = display::get_status().requested_awake;
+            if(navigation::show(next) != ESP_OK) return;
+            if(display::wake() != ESP_OK){
+                (void)navigation::show(previous);
                 return;
             }
-            screen.close();
-            active_page = next;
-            if(awake){
-                display::wake();
-                arm_timeout();
-            }else{
-                // Stops the inactivity timer if it is currently running.
-                if(timer::is_running(inactivity_timer)) timer::stop(inactivity_timer), "stop timeout";
-                display::sleep();
-            }
+            return_page = previous;
+            return_awake = was_awake;
+            modal_page = active_page = next;
+            cancel_timeout();
         }
-        void open_shutdown_prompt(const services::power_service::Status &status){
-            auto &screen = application::get_shutdown_screen();
-            if(!screen.open(status)) return;
-            return_page = active_page;
-            return_awake = display::get_status().requested_awake;
-            const auto selected = navigation::show(SCREEN_ID_SHUTDOWN);
-            if(selected != ESP_OK){
-                screen.close();
-                return;
-            }
-            const auto wake = display::wake();
-            if(wake != ESP_OK){
-                screen.close();
-                (void)navigation::show(return_page);
-                return;
-            }
-            active_page = SCREEN_ID_SHUTDOWN;
+
+        // Keep modal ownership until the deferred selection actually leaves it.
+        // A forced hold can discard an uncommitted navigation request.
+        void reconcile_modal_navigation(){
+            if(modal_page == navigation::none) return;
+            const auto target = navigation::requested();
+            if(navigation::selected() == modal_page || target == modal_page) return;
+            modal_page = navigation::none;
+            active_page = target;
             arm_timeout();
         }
-        // Reconcile cached sequence even if the optional event queue overflowed.
-        // Opening a page never submits a shutdown request.
-        bool reconcile_shutdown(){
+
+        // The confirmation sequence remains authoritative even if a UI event
+        // was coalesced or dropped. Opening a page never requests power-off.
+        void reconcile_confirmation(){
+            reconcile_modal_navigation();
+            using namespace services::power_service;
             const auto status = services::power_service::get_status();
-            auto &screen = application::get_shutdown_screen();
-            if(status.confirmation_sequence != confirmation_sequence){
-                confirmation_sequence = status.confirmation_sequence;
-                open_shutdown_prompt(status);
-            }
-            const bool was_requested = screen.in_progress();
-            screen.refresh(status);
-            if(screen.active() && screen.failed()){
-                const auto display_status = display::get_status();
-                if(!display_status.shutdown_held && !display_status.requested_awake) display::wake();
-                if(was_requested) arm_timeout();
-            }
-            return screen.active();
+            if(status.confirmation_sequence == confirmation_sequence) return;
+            confirmation_sequence = status.confirmation_sequence;
+            // Do not open a new confirmation over an already running shutdown.
+            if(status.ui_suspend_requested || (status.phase != Phase::idle && status.phase != Phase::failed)) return;
+            open_modal(SCREEN_ID_SHUTDOWN);
         }
 
         /*
@@ -155,6 +126,7 @@ namespace watch_ui {
         Only genuine state transitions change pages or reset their timeouts.
         */
         bool update_watch_state(bool read_link){
+            reconcile_modal_navigation();
             const bool old_charging = charging;
             const bool old_plugged = plugged;
             const bool old_pairing = pairing;
@@ -171,9 +143,8 @@ namespace watch_ui {
             const bool connected = bluetooth_status.state == hardware::bluetooth::State::connected || bluetooth_status.state == hardware::bluetooth::State::authenticated;
             if(read_link) pairing = connected && !bluetooth_status.authenticated && bluetooth_status.active_pairing_pin != 0;
 
-            // While the explicit shutdown page is active, update snapshots
-            // without replacing it with a charging or pairing page.
-            if(application::get_shutdown_screen().active()) return false;
+            // Keep normal navigation context current without replacing a modal page.
+            if(modal_page != navigation::none) return false;
 
             // Pairing has the highest ordinary-navigation priority.
             if(pairing){
@@ -214,8 +185,7 @@ namespace watch_ui {
                 arm_timeout();
             }else{
                 held = false;
-                // Stops the inactivity timer if it is currently running.
-                if(timer::is_running(inactivity_timer)) timer::stop(inactivity_timer), "stop timeout";
+                cancel_timeout();
             }
         }
 
@@ -243,19 +213,10 @@ namespace watch_ui {
 
             const bool waking_input = boot_press || in.touch_press || in.wrist;
 
-            // Recheck ordinary state under the shutdown page; no ordinary navigation
-            // gestures or BOOT actions may confirm the power-off request.
             const bool changed = update_watch_state(waking_input);
-            if(reconcile_shutdown()){
-                if (application::get_shutdown_screen().in_progress()) return;
-                if (boot_press) close_shutdown_prompt();
-                else if (held)
-                    // Stops the inactivity timer if it is currently running.
-                    if(timer::is_running(inactivity_timer)) timer::stop(inactivity_timer), "stop timeout";
-                else if (was_held || in.touch_activity) arm_timeout();
-                return;
-            }
-            if(changed || pairing) return;
+            reconcile_confirmation();
+            // Modal pages receive their own activity callback from the framework.
+            if(modal_page != navigation::none || changed || pairing) return;
 
             const auto status = display::get_status();
 
@@ -280,8 +241,7 @@ namespace watch_ui {
             Releasing the touchscreen starts a full inactivity interval.
             Wrist activity alone never resets an already awake timer.
             */
-            // Stops the inactivity timer if it is currently running.
-            if(held && timer::is_running(inactivity_timer)) timer::stop(inactivity_timer), "stop timeout";
+            if(held) cancel_timeout();
             else if(was_held || in.touch_activity) arm_timeout();
         }
     }
@@ -289,7 +249,6 @@ namespace watch_ui {
     namespace application {
         esp_err_t policy::apply_settings(const Settings &next, Settings &accepted){
             const bool timeout_changed = active_page == SCREEN_ID_MAIN ? next.main_timeout_ms != accepted.main_timeout_ms : next.inactivity_ms != accepted.inactivity_ms;
-            const bool shutdown_timeout_changed = next.shutdown_confirmation_timeout_ms != accepted.shutdown_confirmation_timeout_ms;
 
             auto err = display::set_brightness(active_page == SCREEN_ID_CHARGING ? next.charging_brightness_percent : next.brightness_percent);
             if(err != ESP_OK){
@@ -322,7 +281,9 @@ namespace watch_ui {
             // All framework requests were accepted. This also copies future
             // application-only fields without another persistence/apply path.
             accepted = next;
-            if((timeout_changed && interactive()) || (shutdown_timeout_changed && get_shutdown_screen().active())) arm_timeout();
+            if(timeout_changed && interactive()) arm_timeout();
+            // Let the selected modal controller observe its own updated settings.
+            if(modal_page != navigation::none) (void)input::request_activity_update();
             return ESP_OK;
         }
 
@@ -388,7 +349,7 @@ namespace watch_ui {
                 case EventType::ChargerConnected:
                 case EventType::ChargerDisconnected:
                     update_watch_state(false);
-                    reconcile_shutdown();
+                    reconcile_confirmation();
                     return false;
 
                 // Events that require Bluetooth and battery state reconciliation.
@@ -398,15 +359,16 @@ namespace watch_ui {
                 case EventType::PowerStatusChanged:
                 case EventType::ShutdownConfirmation:
                     update_watch_state(true);
-                    reconcile_shutdown();
+                    reconcile_confirmation();
                     return false; // Allow the visible screen to update its widgets as well.
 
                 // Touchscreen gestures.
                 case EventType::Tap:
                 case EventType::DoubleTap:
 
-                    // The shutdown page owns ordinary pointer gestures.
-                    if(reconcile_shutdown()) return true;
+                    reconcile_confirmation();
+                    // Ordinary navigation gestures must not dismiss a modal page.
+                    if(modal_page != navigation::none) return true;
                     // Pairing overrides ordinary navigation.
                     if(update_watch_state(true) || pairing) return true;
 
@@ -432,20 +394,35 @@ namespace watch_ui {
             }
         }
 
-        void policy::dismiss_shutdown(){
-            close_shutdown_prompt();
+        bool policy::is_modal_page(navigation::ScreenId page){
+            return page != navigation::none && modal_page == page;
         }
-        
-        void policy::shutdown_action_changed(){
-            arm_timeout();
+
+        esp_err_t policy::dismiss_modal(navigation::ScreenId page, bool timed_out){
+            if(!is_modal_page(page) || navigation::selected() != page || navigation::requested() != page) return ESP_ERR_INVALID_STATE;
+            update_watch_state(true); // Refresh priority before restoring navigation.
+
+            navigation::ScreenId next = return_page;
+            if (pairing) next = SCREEN_ID_PAIRING;
+            else if (charging) next = SCREEN_ID_CHARGING;
+            else if (next == SCREEN_ID_PAIRING || next == SCREEN_ID_CHARGING) next = SCREEN_ID_INFO;
+            
+            const bool awake = pairing || charging || (!timed_out && return_awake);
+            const auto result = navigation::show(next);
+            if(result != ESP_OK) return result;
+
+            // The screen remains the logical modal owner until on_exit. If a
+            // hold cancels this queued return, its workflow remains intact.
+            if(awake) (void)display::wake();
+            else (void)display::sleep();
+            (void)input::request_activity_update();
+            return ESP_OK;
         }
 
         bool policy::on_timer(TimerId id){
             if(id != inactivity_timer) return false;
-            if(reconcile_shutdown()){
-                if(!application::get_shutdown_screen().in_progress() && !held) close_shutdown_prompt(true);
-                return true;
-            }
+            reconcile_confirmation();
+            if(modal_page != navigation::none) return true;
 
             // Recheck the hardware context before changing the display state.
             if(!update_watch_state(true) && !pairing && !held && interactive()){

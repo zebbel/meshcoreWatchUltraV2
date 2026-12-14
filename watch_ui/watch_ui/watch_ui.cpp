@@ -521,12 +521,11 @@ void task(void *) {
                     screen_manager::finish_registration();
                     // Seed the last-valid normal charger indication before the first
                     // frame, just as the old owner retained its initial sample.
-                    if (activity_handler) {
-                        input::Activity initial_input{};
-                        initial_input.charger_valid = seen.vbus_valid;
-                        initial_input.charger_connected = seen.vbus;
-                        activity_handler(initial_input);
-                    }
+                    input::Activity initial_input{};
+                    initial_input.charger_valid = seen.vbus_valid;
+                    initial_input.charger_connected = seen.vbus;
+                    if (activity_handler) activity_handler(initial_input);
+                    screen_manager::dispatch_activity(initial_input);
                     apply_requests();
                 }
             }
@@ -624,6 +623,7 @@ void task(void *) {
         activity.touch_activity = touch_activity;
         activity.pointer_held = awake && (pointer_pressed || (tracker.active() && captured && !began_asleep));
         if (activity_handler) activity_handler(activity);
+        screen_manager::dispatch_activity(activity);
         if (input_changed || touch_activity) refresh_pending = true;
         apply_requests();
         if (faulted) continue;

@@ -12,6 +12,7 @@ namespace watch_ui::navigation {
     esp_err_t show(ScreenId id);
     // Owner-only queries (return none/false off owner).
     ScreenId selected();
+    ScreenId requested(); // pending latest target, otherwise selected
     ScreenId visible();
     bool is_transitioning();
 }

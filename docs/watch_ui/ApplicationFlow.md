@@ -69,11 +69,11 @@ flowchart TD
 
 ## Code map
 
-- `Application.cpp`: owns and registers all five static screen instances, delegates event/timer hooks, and exposes the application-private `get_shutdown_screen()` accessor.
-- `DisplayPolicy.cpp`: global page selection, cached power/BOOT reconciliation, pairing priority, gestures and timeout.
-- `screens/*Screen.cpp`: per-screen enter/wake and event subscriptions; Info owns a screen-visible one-second clock timer; Pairing clears its label on exit/sleep.
-- `StatusBar.cpp`: moves the single EEZ host widget wrapper to the LVGL top layer; updates it on global battery/link hints and before display wake. See [StatusBar](StatusBar.md).
-- `UiBindings.cpp`: reads actual public snapshots, updates the shared status bar and screen-specific widgets only when values differ; German summer-time conversion does not change RTC or system timezone.
+- `Application.cpp`: owns and registers all five static screen instances and delegates event/timer hooks. No screen instance accessor.
+- `DisplayPolicy.cpp`: global page selection, cached power/BOOT reconciliation, pairing priority, gestures, ordinary inactivity timeout and generic modal navigation/return context.
+- `screens/*Screen.cpp`: per-screen lifecycle and subscriptions; Info owns a screen-visible one-second clock timer; Pairing clears its label on exit/sleep; Shutdown owns confirmation, BOOT/Cancel, timeout, eligibility, request/result and error recovery.
+- `StatusOverlay.cpp`: moves the EEZ overlay page objects to the runtime LVGL top layer; updates indicators on relevant global hints and before display wake.
+- `UiHelpers.h`: shared change-detecting LVGL helpers. Screen controllers and StatusOverlay own their data interpretation; the Info clock's German summer-time conversion does not change RTC or system timezone.
 - `WatchSettings.h` / `WatchSettingsFields.inc`: public settings API and shared schema, including the original display/input preferences and configurable charging brightness, double tap and confirmation timeout.
 - `WatchSettings.cpp`: loads settings once at startup, owns the accepted RAM values and performs explicit SD saves. See [ApplicationSettings](ApplicationSettings.md).
 
@@ -106,3 +106,13 @@ No generated changes. Existing `objects.shutdown_status` shows `Power off watch?
 
 
 Revision 7 native shutdown screen, graceful shutdown, charging protection and wall charger behavior were user-confirmed. Stage 9.3 leaves the EEZ application and generated widgets unchanged.
+
+## Shutdown workflow ownership refactor
+
+This supersedes the earlier policy-owned prompt timer and direct screen accessor described in the historical Stage 9.2 notes above. `DisplayPolicy` reconciles the authoritative long-POWER confirmation sequence and opens the modal page. It preserves previous navigation/display context and current charging/pairing priority. No `ShutdownScreen` instance or workflow state is exposed to it. `ShutdownScreen::on_enter()` initializes the confirmation and its screen-visible one-shot timer; `on_exit()` clears local state, and `on_sleep()` stops the timer. `on_wake()` re-evaluates power and rearms the timer only if no shutdown has been accepted. The timer begins when the screen is visible, rather than during its transition.
+
+The selected-screen `on_activity()` hook is delivered on the existing owner pass and works even when visible-screen events are unavailable. It reconciles the transaction status, handles BOOT cancellation, and stops/rearms the timer around a held touch. A failed accepted transaction enables Cancel, wakes the selected screen if needed after the power hold ends, and restarts the configured prompt timeout. Input from the hold does not confirm or cancel a recovered transaction. Power off still requires the explicit eligible visible-screen click, followed by unchanged PowerService preflight/final checks. Both buttons stay disabled during an accepted transaction.
+
+The generic `policy::dismiss_modal(page, timed_out)` requests a deferred return; the screen does not clear its workflow until `on_exit()`. `navigation::requested()` distinguishes a queued return from the actual selected screen. Modal context is retained until selection leaves it, including if a forced hold discards a pending return. Cancel restores current pairing/charging priority, otherwise the previous ordinary page and requested awake state. Timeout restores pairing/charging or sleeps. No additional task, periodic polling, generated EEZ changes or PowerService modification.
+
+Native build and physical regression for this refactor are pending. Suggested checks are recorded in [Shutdown workflow refactor](ShutdownWorkflow.md).
