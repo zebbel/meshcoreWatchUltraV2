@@ -811,7 +811,7 @@
                           "type": "LVGLLabelWidget",
                           "left": 0,
                           "top": -12,
-                          "width": 60,
+                          "width": 34,
                           "height": 18,
                           "customInputs": [],
                           "customOutputs": [],
@@ -853,7 +853,7 @@
                           },
                           "group": "",
                           "groupIndex": 0,
-                          "text": "Activity",
+                          "text": "GPS",
                           "textType": "literal",
                           "longMode": "WRAP",
                           "recolor": false,
@@ -974,19 +974,6 @@
               "localStyles": {
                 "objID": "e7a6a5b1-59d9-48b0-dfe9-01edb3bd2dae",
                 "definition": {
-                  "INDICATOR": {
-                    "DEFAULT": {
-                      "align": "CENTER",
-                      "layout": "FLEX",
-                      "flex_flow": "ROW",
-                      "flex_main_place": "START",
-                      "flex_cross_place": "CENTER",
-                      "flex_track_place": "CENTER",
-                      "pad_left": 120,
-                      "pad_right": 120,
-                      "pad_column": 10
-                    }
-                  },
                   "MAIN": {
                     "DEFAULT": {
                       "layout": "FLEX",
