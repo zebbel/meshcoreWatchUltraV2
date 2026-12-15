@@ -10,9 +10,12 @@ inline constexpr bool valid_repeater_retention(uint32_t seconds){
 inline constexpr bool valid_repeater_cleanup_interval(uint32_t seconds){
     return seconds>=min_repeater_cleanup_interval_seconds && seconds<=max_repeater_cleanup_interval_seconds;
 }
+inline constexpr bool valid_gps_timeout(uint32_t seconds){
+    return seconds>=min_gps_timeout_seconds && seconds<=max_gps_timeout_seconds;
+}
 inline constexpr bool valid_target_policy(const NodeSettings &s){
     return !s.repeating&&s.rx_delay_milli<=max_rx_delay_milli&&s.airtime_factor_milli<=max_airtime_factor_milli&&
-        s.gps_interval_seconds<=max_gps_interval_seconds &&
+        s.gps_interval_seconds<=max_gps_interval_seconds && valid_gps_timeout(s.gps_timeout_seconds) &&
         valid_repeater_retention(s.repeater_retention_seconds) && valid_repeater_cleanup_interval(s.repeater_cleanup_interval_seconds);
 }
 // Strict unsigned decimal seconds, shared by local CLI and companion variables.
@@ -42,6 +45,11 @@ inline bool parse_gps_period(const char *text,size_t n,uint32_t &out){
     uint32_t value=0;
     if(!parse_gps_interval(text,n,value)||value>max_gps_interval_seconds/unit)return false;
     out=value*unit;return true;
+}
+inline bool parse_gps_timeout(const char *text,size_t n,uint32_t &out){
+    uint32_t seconds=0;
+    if(!parse_gps_period(text,n,seconds)||!valid_gps_timeout(seconds))return false;
+    out=seconds;return true;
 }
 // Strict decimal seconds or s/m/h/d for the new local CLI settings. No
 // signed, fractional, whitespace or overflowed values; output changes only on success.

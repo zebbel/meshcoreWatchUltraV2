@@ -11,7 +11,7 @@ namespace meshcore::storage::internal {
         inline constexpr char settings_path[] = "/sdcard/meshCore/settings.bin";
         inline constexpr char contacts_path[] = "/sdcard/meshCore/contacts.bin";
         inline constexpr char channels_path[] = "/sdcard/meshCore/channels.bin";
-        inline constexpr uint8_t format_version = 1, previous_settings_version = 2, retention_settings_version = 3, gps_settings_version = 4, settings_version = 5;
+        inline constexpr uint8_t format_version = 1, previous_settings_version = 2, retention_settings_version = 3, gps_settings_version = 4, repeater_settings_version = 5, settings_version = 6;
         inline constexpr int64_t interval_us = int64_t(storage_config::write_interval_seconds) * 1000000;
         inline constexpr size_t max_contacts = storage_config::max_contacts, max_channels = storage_config::max_channels;
         static_assert(max_contacts <= 65535 && max_channels <= 255);
@@ -37,6 +37,7 @@ namespace meshcore::storage::internal {
                 a.multi_acks==b.multi_acks && a.autoadd_config==b.autoadd_config &&
                 a.autoadd_max_hops==b.autoadd_max_hops && a.path_hash_mode==b.path_hash_mode && a.message_retention_seconds==b.message_retention_seconds &&
                 a.gps_enabled==b.gps_enabled && a.gps_interval_seconds==b.gps_interval_seconds &&
+                a.gps_timeout_seconds==b.gps_timeout_seconds &&
                 a.repeater_retention_seconds==b.repeater_retention_seconds && a.repeater_cleanup_interval_seconds==b.repeater_cleanup_interval_seconds;
         }
         inline bool same_contact(const ContactRecord &a, const ContactRecord &b){

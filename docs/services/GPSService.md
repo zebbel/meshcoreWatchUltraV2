@@ -15,7 +15,7 @@ P --> U
 P -->|Eligible position only| M["MeshCore platform callback"]
 ```
 
-Periodic acquisition releases on valid fix or 120 s timeout, then schedules next attempt. Continuous holds until disable/reconfiguration/fault. Continuous fault retry 300 s; release retry 5 s. Current receiver data freshness is 3 s. Periodic cache lifetime is two configured intervals (default interval when zero); continuous requires live fix. Preserve original timestamp and accuracy. Boot-local cache; no automatic RF send. Shutdown suspends ownership without changing saved/temporary intent; new one-shot/continuous requests are rejected while suspended. Runtime config mailbox may still accept configuration, without starting acquisition during the hold.
+Periodic acquisition releases on valid fix or configured timeout (default 300 s, range 30–900 s), then schedules next attempt. Continuous holds until disable/reconfiguration/fault. Continuous fault retry 300 s; release retry 5 s. Current receiver data freshness is 3 s. Periodic cache lifetime is two configured intervals (default interval when zero); continuous requires live fix. Preserve original timestamp and accuracy. Boot-local cache; no automatic RF send. Shutdown suspends ownership without changing saved/temporary intent; new one-shot/continuous requests are rejected while suspended. Runtime config mailbox may still accept configuration, without starting acquisition during the hold.
 
 ## Authenticated local companion CLI (Stage 10.4)
 
@@ -25,21 +25,23 @@ These commands use the existing owner-to-Main platform bridge; they do not call 
 | --- | --- |
 | `gps` | Saved on/off and period, applied service phase, receiver power/consumer count, fix state/age, temporary request and pending-config indication. The receiver can be on with configured position acquisition off because TimeService owns a separate request. |
 | `gps fix` | Current live or eligible cached coordinates (six decimal places), satellite count and cached age. No valid fix: report phase or stale age without stale coordinates. Local inspection is independent of sharing permission. |
-| `gps once` | Coalesced one-shot position acquisition, including when configured off. Does not change saved settings; returns `OK - position acquisition queued`. Existing 120 s timeout/release policy. |
+| `gps once` | Coalesced one-shot position acquisition, including when configured off. Does not change saved settings; returns `OK - position acquisition queued`. Uses the configured acquisition timeout. |
 | `gps once -s` | Queue position acquisition and independent TimeService sync. Existing named receiver ownership is shared. If only position is admitted, report partial admission explicitly. |
 | `gps sync` | Queue independent TimeService GPS synchronization. Does not change saved position acquisition or sharing. |
 | `gps period` | Read saved interval in seconds (`0 (continuous)` for zero). |
 | `gps period <duration>` | Strict unsigned decimal seconds or suffix `s`, `m`, `h`, `d`, up to 86,400 seconds inclusive. Set interval and enable saved acquisition in one existing owner settings operation. Zero enables continuous mode. Examples: `gps period 5m`, `gps period 1h`, `gps period 1d`. |
+| `gps timeout` | Read saved acquisition timeout in seconds. |
+| `gps timeout <duration>` | Set timeout in seconds or with duration suffix, range 30–900 s; e.g. `gps timeout 5m`. Does not enable GPS or change its interval. Applies to periodic and one-shot acquisition only. |
 | `gps on` / `gps off` | Existing saved acquisition toggle; temporary UI/one-shot and independent time ownership remain separate. |
 | `get gps`, `get gps.interval`, `set gps.interval <seconds>` | Existing aliases retained. The legacy interval setter still accepts decimal seconds only and does not enable acquisition. |
 
-Settings use the existing dirty-save lifecycle. Smartphone v14 custom variables `gps`, `gps_interval`, `gps_source` and the older source-selection alias are unchanged; there is no schema or wire-layout change. Local replies retain the existing optional three-byte CLI prefix. `gps once`, `gps once -s` and `gps sync` use the existing shutdown-aware mailboxes; no extra worker, polling or periodic RF transmission.
+Settings use the existing dirty-save lifecycle. Smartphone v14 custom variables `gps`, `gps_interval`, `gps_source` and the older source-selection alias are unchanged; the v14 wire layout is unchanged. Local settings format v6 appends the timeout; v1–v5 files load with the 300 s default. Files saved in v6 are not readable by older firmware. Local replies retain the existing optional three-byte CLI prefix. `gps once`, `gps once -s` and `gps sync` use the existing shutdown-aware mailboxes; no extra worker, polling or periodic RF transmission.
 
 ### Position protection and upstream comparison
 
 The native UBX NAV-PVT decoder already checks the position fix type, `gnssFixOK`, `invalidLlh`, coordinate bounds and frame checksum/length. Stage 10.4 additionally rechecks fix type and coordinate bounds at the GPSService snapshot boundary, along with existing running/configured/current and monotonic freshness checks. An invalid observation does not overwrite the retained fix or complete a position acquisition. The original periodic cache expiry and independent sharing/source gates remain unchanged.
 
-Upstream v1.19.0 `GpsGuard.h` is optional (`GPS_GUARD`). Its reference fence, HDOP/satellite thresholds, stable-fix count and jump-speed policy are not silently enabled on this mobile watch. They require a separate mobile-appropriate policy and hardware validation. These native validity checks are not a complete anti-spoofing guard. See [TimeService](TimeService.md) and the [Stage 10 handover](https://github.com/zebbel/meshcoreWatchUltraV2/blob/78129ddf770861697f8d8234c309270e7ace37af/MESHCORE_V1_19_UPDATE_HANDOVER.md) for the corresponding time-policy decision. `gps guard`, `gps fence`, `gps ref`, configurable `gps firstfix`, `gps fix_stats` and `gps diag` are outside the approved increment; existing timeout and diagnostics stay unchanged.
+Upstream v1.19.0 `GpsGuard.h` is optional (`GPS_GUARD`). Its reference fence, HDOP/satellite thresholds, stable-fix count and jump-speed policy are not silently enabled on this mobile watch. They require a separate mobile-appropriate policy and hardware validation. These native validity checks are not a complete anti-spoofing guard. See [TimeService](TimeService.md) and the [Stage 10 handover](https://github.com/zebbel/meshcoreWatchUltraV2/blob/78129ddf770861697f8d8234c309270e7ace37af/MESHCORE_V1_19_UPDATE_HANDOVER.md) for the corresponding time-policy decision. `gps guard`, `gps fence`, `gps ref`, configurable `gps firstfix`, `gps fix_stats` and `gps diag` are outside the approved increment; the local `gps timeout` setting is independent of those upstream guard features.
 
 ## API
 
@@ -54,9 +56,9 @@ Upstream v1.19.0 `GpsGuard.h` is optional (`GPS_GUARD`). Its reference fence, HD
 | `esp_err_t stop_continuous()` | Release only temporary continuous override, not saved policy or TimeService request. |
 | `Status get_status()` | Task-safe cache copy; position age/validity recalculated; no I/O. |
 
-`default_interval_seconds=300`, `max_interval_seconds=86400`, `acquisition_timeout_seconds=120`, `continuous_fault_retry_seconds=300`, `cleanup_retry_seconds=5`.
+`default_interval_seconds=300`, `max_interval_seconds=86400`, `default_timeout_seconds=300`, `min_timeout_seconds=30`, `max_timeout_seconds=900`, `continuous_fault_retry_seconds=300`, `cleanup_retry_seconds=5`.
 
-`Config { bool enabled=false; uint32_t interval_seconds=default_interval_seconds; }`. Enabled with zero interval means continuous.
+`Config { bool enabled=false; uint32_t interval_seconds=default_interval_seconds; uint32_t timeout_seconds=default_timeout_seconds; }`. Enabled with zero interval means continuous. Timeout-only changes update an active periodic deadline from its original start without restarting the receiver; continuous mode has no deadline.
 
 - `Mode`: disabled, periodic, continuous.
 - `Phase`: disabled, waiting, acquiring, tracking, releasing.
@@ -83,6 +85,7 @@ Upstream v1.19.0 `GpsGuard.h` is optional (`GPS_GUARD`). Its reference fence, HD
 | `mode, effective_mode, phase` | Saved-config mode, effective override mode and acquisition phase. |
 | `owns_receiver, continuous_requested, position_requested` | This service ownership and temporary requests. |
 | `next_acquisition_us, acquisition_deadline_us, next_release_retry_us, last_fix_us` | Absolute monotonic times; -1 unavailable. |
+| `acquisition_started_us, acquisition_finished_us, acquisition_elapsed_seconds` | Latest successful receiver request to first accepted fix or termination; monotonic seconds computed by `get_status()`, retained until the next successful receiver request. Start -1 means no acquisition yet; finish -1 means still acquiring when start is valid. Independent of satellite message validity. No additional event or timer. |
 | `attempts, acquisitions_with_fix, acquisition_failures, timeouts, receiver_faults` | Acquisition counters. |
 | `last_error, release_error` | Service/cleanup errors. |
 | `receiver_state, powered, power_known, receiver_configured` | Receiver lifecycle and hardware validity. |
@@ -107,6 +110,19 @@ if (s.position.state == PS::live || s.position.state == PS::cached) {
 ```
 
 `GpsStatusChanged`, `GpsFixAcquired` and `GpsFixLost` are best-effort hints. No per-PVT event, no fabricated location. Keep existing application GPS default disabled. Detailed previous policy and position-sharing record: [legacy GPSService](../GPSService.md).
+
+## Elapsed acquisition time in UI
+
+```cpp
+const auto gps = services::gps_service::get_status();
+// Before the first acquisition, display an unavailable marker.
+if(gps.acquisition_started_us >= 0){
+    const uint32_t elapsed = gps.acquisition_elapsed_seconds;
+    // Display elapsed seconds using the application UI helper.
+}
+```
+
+The value is updated at read time even without satellite data. Refresh on existing GPS events or a display-awake screen timer if a regular one-second update is desired before the first NAV-SAT message. It freezes at the first accepted position fix (including in continuous mode), or at cancellation, timeout or receiver fault. It describes GPSService ownership, not a TimeService-only request.
 
 ## Live satellite diagnostics
 

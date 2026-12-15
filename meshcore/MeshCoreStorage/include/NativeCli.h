@@ -98,7 +98,8 @@ inline void format_gps_status(const NodeSettings &saved,const GpsCliStatus &s,ch
     if(gps_fix_usable(s))std::snprintf(fix,sizeof(fix),"%s fix, %u sats %llus ago",s.fix==Fix::live?"live":"cached",
         unsigned(s.satellites),static_cast<unsigned long long>(s.age_us/1000000));
     else std::strcpy(fix,s.fix==Fix::stale?"stale fix":"no fix");
-    const bool pending=s.enabled!=saved.gps_enabled||s.interval_seconds!=saved.gps_interval_seconds;
+    const bool pending=s.enabled!=saved.gps_enabled||s.interval_seconds!=saved.gps_interval_seconds||
+        s.timeout_seconds!=saved.gps_timeout_seconds;
     const char *power=!s.power_known?"unknown":s.powered?"on":"off";
     const char *temporary=s.continuous_requested?", temporary continuous":s.position_requested?", one-shot":"";
     std::snprintf(out,cap,"> %s, %s, rx %s (%u), %s, %s%s%s",saved.gps_enabled?"on":"off",gps_phase(s.phase),
@@ -196,6 +197,12 @@ inline size_t run(Context ctx,const char *input,char *out,size_t cap){
             // Apply both settings atomically through the existing owner path.
             s.gps_interval_seconds=interval;s.gps_enabled=true;apply();
         }else say("Error, invalid gps period");
+    }
+    else if(is("gps timeout"))std::snprintf(out,cap,"> %lu",static_cast<unsigned long>(s.gps_timeout_seconds));
+    else if((p=arg("gps timeout "))){
+        uint32_t seconds=0;
+        if(storage::parse_gps_timeout(p,std::strlen(p),seconds)){s.gps_timeout_seconds=seconds;apply();}
+        else say("Error, invalid gps timeout (30-900s)");
     }
     else if(is("get gps"))std::snprintf(out,cap,"> %s",s.gps_enabled?"on":"off");
     else if(is("get gps.interval"))std::snprintf(out,cap,"> %lu",static_cast<unsigned long>(s.gps_interval_seconds));

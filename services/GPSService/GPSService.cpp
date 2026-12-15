@@ -27,7 +27,7 @@ namespace {
         return state.position_requested?Mode::periodic:state.mode;
     }
     bool equal(const Config &a,const Config &b){
-        return a.enabled==b.enabled && a.interval_seconds==b.interval_seconds;
+        return a.enabled==b.enabled && a.interval_seconds==b.interval_seconds && a.timeout_seconds==b.timeout_seconds;
     }
     int64_t next_delay(){
         return int64_t(state.effective_mode==Mode::continuous?continuous_fault_retry_seconds:state.config.interval_seconds)*second;
@@ -111,6 +111,16 @@ namespace {
         live_observed=live_observed && p.received_at_us==state.position.received_at_us;
         age_position(state,now,live_observed);
     }
+    void finish_elapsed(int64_t now){
+        if(state.acquisition_started_us>=0 && state.acquisition_finished_us<0)
+            state.acquisition_finished_us=now<state.acquisition_started_us?state.acquisition_started_us:now;
+    }
+    void age_elapsed(Status &s,int64_t now){
+        if(s.acquisition_started_us<0){s.acquisition_elapsed_seconds=0;return;}
+        const auto end=s.acquisition_finished_us>=0?s.acquisition_finished_us:now;
+        const auto elapsed=end>s.acquisition_started_us?(end-s.acquisition_started_us)/second:0;
+        s.acquisition_elapsed_seconds=elapsed>UINT32_MAX?UINT32_MAX:static_cast<uint32_t>(elapsed);
+    }
     bool status_changed(const Status &a,const Status &b){
         return a.config_revision!=b.config_revision || a.phase!=b.phase || a.effective_mode!=b.effective_mode ||
             a.continuous_requested!=b.continuous_requested || a.position_requested!=b.position_requested ||
@@ -121,7 +131,8 @@ namespace {
             a.receiver_generation!=b.receiver_generation || a.latest_fix!=b.latest_fix ||
             a.receiver_error!=b.receiver_error || a.receiver_cleanup_error!=b.receiver_cleanup_error ||
             a.last_error!=b.last_error || a.release_error!=b.release_error || a.position.state!=b.position.state ||
-            a.satellite_data_valid!=b.satellite_data_valid || a.satellite_received_at_us!=b.satellite_received_at_us;
+            a.satellite_data_valid!=b.satellite_data_valid || a.satellite_received_at_us!=b.satellite_received_at_us ||
+            a.acquisition_started_us!=b.acquisition_started_us || a.acquisition_finished_us!=b.acquisition_finished_us;
     }
     void publish(){
         // Main is the sole writer; readers only copy under the same lock.
@@ -154,6 +165,7 @@ namespace {
         publish();
     }
     void idle(int64_t now,bool immediate){
+        finish_elapsed(now);
         state.phase=state.effective_mode==Mode::disabled?Phase::disabled:Phase::waiting;
         state.next_acquisition_us=state.effective_mode==Mode::disabled?-1:now+(immediate?0:next_delay());
         state.acquisition_deadline_us=-1;
@@ -161,6 +173,7 @@ namespace {
         attempt_has_fix=false;
     }
     void begin_release(bool restart,int64_t now){
+        finish_elapsed(now);
         restart_after_release=restart;
         state.phase=Phase::releasing;
         state.next_acquisition_us=-1;
@@ -184,9 +197,12 @@ namespace {
     void apply(const Config &config,bool changed,bool continuous,bool requested,bool force,int64_t now){
         const auto old=state.effective_mode;
         const bool config_changed=changed && !equal(config,state.config);
+        const bool mode_config_changed=config_changed &&
+            (config.enabled!=state.config.enabled || config.interval_seconds!=state.config.interval_seconds);
         if(config_changed){
             state.config=config;state.mode=mode_for(config);++state.config_revision;state.last_error=ESP_OK;
-            ESP_LOGI(tag,"Configuration applied: enabled=%u interval=%lu s",unsigned(config.enabled),static_cast<unsigned long>(config.interval_seconds));
+            ESP_LOGI(tag,"Configuration applied: enabled=%u interval=%lu s timeout=%lu s",unsigned(config.enabled),
+                static_cast<unsigned long>(config.interval_seconds),static_cast<unsigned long>(config.timeout_seconds));
         }
         if(continuous)state.continuous_requested=requested;
         // Continuous acquisition already seeks a fix; no separate deadline or
@@ -194,7 +210,11 @@ namespace {
         if(force)state.position_requested=true;
         state.effective_mode=effective_mode();
         if(state.effective_mode==Mode::continuous)state.position_requested=false;
-        const bool restart=old!=state.effective_mode || (config_changed && state.effective_mode!=Mode::continuous);
+        const bool restart=old!=state.effective_mode || (mode_config_changed && state.effective_mode!=Mode::continuous);
+        // A timeout-only edit must not restart acquisition or reset elapsed time.
+        if(config_changed && !restart && state.owns_receiver && state.phase==Phase::acquiring &&
+           state.effective_mode==Mode::periodic && state.acquisition_started_us>=0)
+            state.acquisition_deadline_us=state.acquisition_started_us+int64_t(state.config.timeout_seconds)*second;
         if(restart){
             if(state.owns_receiver){
                 if(state.phase==Phase::releasing)restart_after_release=true;
@@ -229,7 +249,8 @@ void init(){
     ESP_LOGI(tag,"Initialized; application GPS disabled");
 }
 esp_err_t configure(const Config &config){
-    if(config.interval_seconds>max_interval_seconds)return ESP_ERR_INVALID_ARG;
+    if(config.interval_seconds>max_interval_seconds || config.timeout_seconds<min_timeout_seconds ||
+       config.timeout_seconds>max_timeout_seconds)return ESP_ERR_INVALID_ARG;
     portENTER_CRITICAL(&lock);const bool ready=initialized;
     if(ready){pending=config;config_pending=true;}
     portEXIT_CRITICAL(&lock);
@@ -247,7 +268,7 @@ Status get_status(){
     portENTER_CRITICAL(&lock);auto copy=published;portEXIT_CRITICAL(&lock);
     const auto now=scheduler::now_us();
     age_position(copy,now,copy.position.state==PositionState::live);
-    age_satellites(copy,now);return copy;
+    age_satellites(copy,now);age_elapsed(copy,now);return copy;
 }
 void set_power_suspended(bool value){
     if(power_suspended==value)return;
@@ -289,7 +310,8 @@ void loop(){
         now=scheduler::now_us();
         if(err!=ESP_OK){fail(err,false,false,now);schedule();return;}
         state.owns_receiver=true;state.phase=Phase::acquiring;state.next_acquisition_us=-1;
-        state.acquisition_deadline_us=state.effective_mode==Mode::periodic?now+int64_t(acquisition_timeout_seconds)*second:-1;
+        state.acquisition_started_us=now;state.acquisition_finished_us=-1;
+        state.acquisition_deadline_us=state.effective_mode==Mode::periodic?now+int64_t(state.config.timeout_seconds)*second:-1;
         state.last_error=ESP_OK;state.release_error=ESP_OK;
         ESP_LOGI(tag,"Acquisition started (%s)",state.effective_mode==Mode::periodic?"periodic":"continuous");
     }
@@ -301,6 +323,7 @@ void loop(){
         state.last_fix_us=sample.position.received_at_us;
         if(!attempt_has_fix){
             attempt_has_fix=true;increment(state.acquisitions_with_fix);
+            finish_elapsed(sample.position.received_at_us);
             ESP_LOGI(tag,"Valid position acquired; satellites=%u",unsigned(sample.position.satellites));
         }
         if(state.effective_mode==Mode::periodic){finish_one_shot();begin_release(false,now);}

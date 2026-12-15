@@ -14,15 +14,18 @@ namespace services {
         // hardware call, or callback into Services while the owner holds its lock.
         static_assert(meshcore::default_gps_interval_seconds==gps_service::default_interval_seconds);
         static_assert(meshcore::max_gps_interval_seconds==gps_service::max_interval_seconds);
+        static_assert(meshcore::default_gps_timeout_seconds==gps_service::default_timeout_seconds);
+        static_assert(meshcore::min_gps_timeout_seconds==gps_service::min_timeout_seconds);
+        static_assert(meshcore::max_gps_timeout_seconds==gps_service::max_timeout_seconds);
         bool policy_available=false;
         gps_service::Config forwarded{};
         void apply_gps_preferences(){
             if(!startup::is_ready())return;
             meshcore::NodeSettings settings{};
             const bool available=meshcore::get_settings(settings);
-            const gps_service::Config desired{available&&settings.gps_enabled,settings.gps_interval_seconds};
+            const gps_service::Config desired{available&&settings.gps_enabled,settings.gps_interval_seconds,settings.gps_timeout_seconds};
             if(available==policy_available && desired.enabled==forwarded.enabled &&
-               desired.interval_seconds==forwarded.interval_seconds)return;
+               desired.interval_seconds==forwarded.interval_seconds && desired.timeout_seconds==forwarded.timeout_seconds)return;
             const auto err=gps_service::configure(desired);
             if(err==ESP_OK){forwarded=desired;policy_available=available;}
             else ESP_LOGW("services","GPS preferences unavailable: %s",esp_err_to_name(err));

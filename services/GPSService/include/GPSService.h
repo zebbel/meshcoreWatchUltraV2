@@ -6,7 +6,9 @@
 namespace services::gps_service {
     constexpr uint32_t default_interval_seconds=300;
     constexpr uint32_t max_interval_seconds=86400;
-    constexpr uint32_t acquisition_timeout_seconds=120;
+    constexpr uint32_t default_timeout_seconds=300;
+    constexpr uint32_t min_timeout_seconds=30;
+    constexpr uint32_t max_timeout_seconds=900;
     constexpr uint32_t continuous_fault_retry_seconds=300;
     constexpr uint32_t cleanup_retry_seconds=5;
 
@@ -15,6 +17,7 @@ namespace services::gps_service {
     struct Config {
         bool enabled=false;
         uint32_t interval_seconds=default_interval_seconds;
+        uint32_t timeout_seconds=default_timeout_seconds;
     };
     enum class Mode : uint8_t { disabled, periodic, continuous };
     enum class Phase : uint8_t { disabled, waiting, acquiring, tracking, releasing };
@@ -50,6 +53,10 @@ namespace services::gps_service {
         // Negative deadlines/timestamp mean unavailable. All times are monotonic us.
         int64_t next_acquisition_us=-1, acquisition_deadline_us=-1;
         int64_t next_release_retry_us=-1, last_fix_us=-1;
+        // Latest position acquisition, including continuous mode. Retained until
+        // the next attempt; finish at first valid fix or termination.
+        int64_t acquisition_started_us=-1, acquisition_finished_us=-1;
+        uint32_t acquisition_elapsed_seconds=0; // Recomputed by get_status().
         uint32_t attempts=0, acquisitions_with_fix=0, acquisition_failures=0;
         uint32_t timeouts=0, receiver_faults=0;
         esp_err_t last_error=ESP_OK, release_error=ESP_OK;
@@ -90,7 +97,8 @@ namespace services::gps_service {
     // Both calls are idempotent and latest-wins; stop releases only this override.
     esp_err_t start_continuous();
     esp_err_t stop_continuous();
-    // Task-safe copy. Position age/validity re-evaluated at read time. Other
+    // Task-safe copy. Position age/validity and acquisition elapsed time
+    // re-evaluated at read time. Other
     // fields are the last Main publication. No hardware I/O; not ISR-safe.
     Status get_status();
 }

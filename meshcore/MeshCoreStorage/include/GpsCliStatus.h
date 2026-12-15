@@ -8,7 +8,7 @@ namespace meshcore {
         enum class Phase : uint8_t { disabled, waiting, acquiring, tracking, releasing };
         enum class Fix : uint8_t { unavailable, live, cached, stale };
         bool enabled=false, powered=false, power_known=true;
-        uint32_t interval_seconds=0;
+        uint32_t interval_seconds=0, timeout_seconds=0;
         Phase phase=Phase::disabled;
         bool position_requested=false, continuous_requested=false;
         uint8_t active_consumers=0, satellites=0;

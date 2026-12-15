@@ -57,6 +57,7 @@ namespace companion_platform {
             if(!s.initialized)return ESP_ERR_INVALID_STATE;
             Status result{};
             result.enabled=s.config.enabled;result.interval_seconds=s.config.interval_seconds;
+            result.timeout_seconds=s.config.timeout_seconds;
             result.powered=s.powered;result.power_known=s.power_known;
             result.position_requested=s.position_requested;result.continuous_requested=s.continuous_requested;
             result.active_consumers=s.active_consumers;
