@@ -23,9 +23,7 @@ namespace watch_ui::application {
         }
 
         void refresh_steps(){
-            char text[16];
-            std::snprintf(text, sizeof(text), "%lu", static_cast<unsigned long>(daily_steps::get_steps()));
-            ui_helpers::set_text(objects.info_steps, text);
+            ui_helpers::set_text(objects.info_steps, daily_steps::get_steps());
         }
     }
 

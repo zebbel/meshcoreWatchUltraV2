@@ -1,27 +1,58 @@
 #include "GPSScreen.h"
+#include "GPSService.h"
+#include "UiHelpers.h"
+#include "screens.h"
 
 namespace watch_ui::application {
     namespace {
-        
+        void refresh_satelites(){
+            const auto gps = services::gps_service::get_status();
+
+            if(gps.satellite_data_valid){
+                ui_helpers::set_text(objects.gps_visible_value, gps.satellites_visible);
+                ui_helpers::set_text(objects.gps_received_value, gps.satellites_received);
+                ui_helpers::set_text(objects.gps_tracked_value, gps.satellites_tracked);
+                ui_helpers::set_text(objects.gps_used_value, gps.satellites_used);
+            }else{
+                ui_helpers::set_text(objects.gps_visible_value, "--");
+                ui_helpers::set_text(objects.gps_received_value, "--");
+                ui_helpers::set_text(objects.gps_tracked_value, "--");
+                ui_helpers::set_text(objects.gps_used_value, "--");
+            }
+        }
     }
 
     void GPSScreen::init() {
-
+        lv_obj_add_event_cb(objects.gps_switch, gps_switch_cb, LV_EVENT_VALUE_CHANGED, this);
     }
 
     void GPSScreen::on_enter(){
+        const auto gps = services::gps_service::get_status();
 
+        if(gps.continuous_requested){
+            lv_obj_add_state(objects.gps_switch, LV_STATE_CHECKED);
+        }else{
+            lv_obj_remove_state(objects.gps_switch, LV_STATE_CHECKED);
+        }
+        
+        refresh_satelites();
     }
 
     void GPSScreen::on_wake(){
-
+        refresh_satelites();
     }
 
     bool GPSScreen::on_event(const UIEvent &event){
         return false;
     }
 
-    void GPSScreen::on_timer(TimerId id){
+    void GPSScreen::gps_switch_cb(lv_event_t *event){
+        auto *obj = lv_event_get_target_obj(event);
 
+        if(lv_obj_has_state(obj, LV_STATE_CHECKED)){
+            services::gps_service::start_continuous();
+        }else{
+            services::gps_service::stop_continuous();
+        }
     }
 }

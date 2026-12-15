@@ -2225,10 +2225,10 @@
             {
               "objID": "a2c6ab20-a1cc-4e26-eea2-0159a373d46a",
               "type": "LVGLLabelWidget",
-              "left": 152,
-              "top": 148,
-              "width": 73,
-              "height": 22,
+              "left": 150,
+              "top": 92,
+              "width": 100,
+              "height": 30,
               "customInputs": [],
               "customOutputs": [],
               "style": {
@@ -2261,7 +2261,7 @@
                   "MAIN": {
                     "DEFAULT": {
                       "text_color": "#FFFFFF",
-                      "text_font": "MONTSERRAT_20"
+                      "text_font": "MONTSERRAT_28"
                     }
                   }
                 }
@@ -2277,10 +2277,10 @@
             {
               "objID": "fe1ff0af-39da-4374-e6db-311552acf50d",
               "type": "LVGLLabelWidget",
-              "left": 252,
-              "top": 148,
-              "width": 13,
-              "height": 22,
+              "left": 276,
+              "top": 92,
+              "width": 19,
+              "height": 30,
               "customInputs": [],
               "customOutputs": [],
               "style": {
@@ -2313,7 +2313,7 @@
                   "MAIN": {
                     "DEFAULT": {
                       "text_color": "#FFFFFF",
-                      "text_font": "MONTSERRAT_20"
+                      "text_font": "MONTSERRAT_28"
                     }
                   }
                 }
@@ -2329,10 +2329,10 @@
             {
               "objID": "166c6031-1436-4e59-d661-e627e52b80d8",
               "type": "LVGLLabelWidget",
-              "left": 127,
-              "top": 179,
-              "width": 98,
-              "height": 22,
+              "left": 115,
+              "top": 123,
+              "width": 135,
+              "height": 30,
               "customInputs": [],
               "customOutputs": [],
               "style": {
@@ -2365,7 +2365,7 @@
                   "MAIN": {
                     "DEFAULT": {
                       "text_color": "#FFFFFF",
-                      "text_font": "MONTSERRAT_20"
+                      "text_font": "MONTSERRAT_28"
                     }
                   }
                 }
@@ -2381,10 +2381,10 @@
             {
               "objID": "ca030ca5-d2c6-4378-f24e-2dfddcb361e6",
               "type": "LVGLLabelWidget",
-              "left": 252,
-              "top": 179,
-              "width": 13,
-              "height": 22,
+              "left": 276,
+              "top": 123,
+              "width": 19,
+              "height": 30,
               "customInputs": [],
               "customOutputs": [],
               "style": {
@@ -2417,7 +2417,7 @@
                   "MAIN": {
                     "DEFAULT": {
                       "text_color": "#FFFFFF",
-                      "text_font": "MONTSERRAT_20"
+                      "text_font": "MONTSERRAT_28"
                     }
                   }
                 }
@@ -2433,10 +2433,10 @@
             {
               "objID": "ba6ee87a-bd33-4d77-ae56-c0fa5ce091af",
               "type": "LVGLLabelWidget",
-              "left": 139,
-              "top": 210,
-              "width": 86,
-              "height": 22,
+              "left": 131,
+              "top": 154,
+              "width": 119,
+              "height": 30,
               "customInputs": [],
               "customOutputs": [],
               "style": {
@@ -2469,7 +2469,7 @@
                   "MAIN": {
                     "DEFAULT": {
                       "text_color": "#FFFFFF",
-                      "text_font": "MONTSERRAT_20"
+                      "text_font": "MONTSERRAT_28"
                     }
                   }
                 }
@@ -2485,10 +2485,10 @@
             {
               "objID": "bc343558-2564-4d0e-bd31-31d3b53ce0a2",
               "type": "LVGLLabelWidget",
-              "left": 252,
-              "top": 210,
-              "width": 13,
-              "height": 22,
+              "left": 276,
+              "top": 154,
+              "width": 19,
+              "height": 30,
               "customInputs": [],
               "customOutputs": [],
               "style": {
@@ -2499,7 +2499,7 @@
               },
               "timeline": [],
               "eventHandlers": [],
-              "identifier": "gps_traced_value",
+              "identifier": "gps_tracked_value",
               "leftUnit": "px",
               "topUnit": "px",
               "widthUnit": "content",
@@ -2521,7 +2521,7 @@
                   "MAIN": {
                     "DEFAULT": {
                       "text_color": "#FFFFFF",
-                      "text_font": "MONTSERRAT_20"
+                      "text_font": "MONTSERRAT_28"
                     }
                   }
                 }
@@ -2537,10 +2537,10 @@
             {
               "objID": "7d142773-be34-4338-e700-155c5cef3bb2",
               "type": "LVGLLabelWidget",
-              "left": 168,
-              "top": 241,
-              "width": 57,
-              "height": 22,
+              "left": 172,
+              "top": 185,
+              "width": 78,
+              "height": 30,
               "customInputs": [],
               "customOutputs": [],
               "style": {
@@ -2573,7 +2573,7 @@
                   "MAIN": {
                     "DEFAULT": {
                       "text_color": "#FFFFFF",
-                      "text_font": "MONTSERRAT_20"
+                      "text_font": "MONTSERRAT_28"
                     }
                   }
                 }
@@ -2589,10 +2589,10 @@
             {
               "objID": "24e24b43-4165-4619-eeed-7c54a44db117",
               "type": "LVGLLabelWidget",
-              "left": 252,
-              "top": 241,
-              "width": 13,
-              "height": 22,
+              "left": 276,
+              "top": 185,
+              "width": 19,
+              "height": 30,
               "customInputs": [],
               "customOutputs": [],
               "style": {
@@ -2625,7 +2625,7 @@
                   "MAIN": {
                     "DEFAULT": {
                       "text_color": "#FFFFFF",
-                      "text_font": "MONTSERRAT_20"
+                      "text_font": "MONTSERRAT_28"
                     }
                   }
                 }
@@ -2637,6 +2637,46 @@
               "longMode": "WRAP",
               "recolor": false,
               "useStaticText": true
+            },
+            {
+              "objID": "4a891a7c-b9fc-46c9-92bb-3cd3694c3194",
+              "type": "LVGLSwitchWidget",
+              "left": 186,
+              "top": 268,
+              "width": 50,
+              "height": 25,
+              "customInputs": [],
+              "customOutputs": [],
+              "style": {
+                "objID": "6cc53506-2f78-4f61-9b6c-1cb1903a8dd8",
+                "useStyle": "default",
+                "conditionalStyles": [],
+                "childStyles": []
+              },
+              "timeline": [],
+              "eventHandlers": [],
+              "identifier": "gps_switch",
+              "leftUnit": "px",
+              "topUnit": "px",
+              "widthUnit": "px",
+              "heightUnit": "px",
+              "children": [],
+              "widgetFlags": "CHECKABLE|CLICK_FOCUSABLE|GESTURE_BUBBLE|PRESS_LOCK|SCROLL_CHAIN_HOR|SCROLL_CHAIN_VER|SCROLL_ELASTIC|SCROLL_MOMENTUM|SCROLL_ON_FOCUS|SCROLL_WITH_ARROW|SNAPPABLE",
+              "hiddenFlagType": "literal",
+              "clickableFlag": true,
+              "clickableFlagType": "literal",
+              "flagScrollbarMode": "",
+              "flagScrollDirection": "",
+              "scrollSnapX": "",
+              "scrollSnapY": "",
+              "checkedStateType": "literal",
+              "disabledStateType": "literal",
+              "states": "",
+              "localStyles": {
+                "objID": "d0c625ee-723f-45e0-8c93-e1b3ad1cca6d"
+              },
+              "group": "",
+              "groupIndex": 0
             }
           ],
           "widgetFlags": "CLICKABLE|PRESS_LOCK|CLICK_FOCUSABLE|GESTURE_BUBBLE|SNAPPABLE|SCROLLABLE|SCROLL_ELASTIC|SCROLL_MOMENTUM|SCROLL_CHAIN_HOR|SCROLL_CHAIN_VER",

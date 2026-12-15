@@ -572,81 +572,88 @@ void create_screen_gps() {
             // gps_visible_label
             lv_obj_t *obj = lv_label_create(parent_obj);
             objects.gps_visible_label = obj;
-            lv_obj_set_pos(obj, 152, 148);
+            lv_obj_set_pos(obj, 150, 92);
             lv_obj_set_size(obj, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
             lv_obj_set_style_text_color(obj, lv_color_hex(0xffffff), LV_PART_MAIN | LV_STATE_DEFAULT);
-            lv_obj_set_style_text_font(obj, &lv_font_montserrat_20, LV_PART_MAIN | LV_STATE_DEFAULT);
+            lv_obj_set_style_text_font(obj, &lv_font_montserrat_28, LV_PART_MAIN | LV_STATE_DEFAULT);
             lv_label_set_text_static(obj, "Visible:");
         }
         {
             // gps_visible_value
             lv_obj_t *obj = lv_label_create(parent_obj);
             objects.gps_visible_value = obj;
-            lv_obj_set_pos(obj, 252, 148);
+            lv_obj_set_pos(obj, 276, 92);
             lv_obj_set_size(obj, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
             lv_obj_set_style_text_color(obj, lv_color_hex(0xffffff), LV_PART_MAIN | LV_STATE_DEFAULT);
-            lv_obj_set_style_text_font(obj, &lv_font_montserrat_20, LV_PART_MAIN | LV_STATE_DEFAULT);
+            lv_obj_set_style_text_font(obj, &lv_font_montserrat_28, LV_PART_MAIN | LV_STATE_DEFAULT);
             lv_label_set_text_static(obj, "0");
         }
         {
             // gps_received_label
             lv_obj_t *obj = lv_label_create(parent_obj);
             objects.gps_received_label = obj;
-            lv_obj_set_pos(obj, 127, 179);
+            lv_obj_set_pos(obj, 115, 123);
             lv_obj_set_size(obj, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
             lv_obj_set_style_text_color(obj, lv_color_hex(0xffffff), LV_PART_MAIN | LV_STATE_DEFAULT);
-            lv_obj_set_style_text_font(obj, &lv_font_montserrat_20, LV_PART_MAIN | LV_STATE_DEFAULT);
+            lv_obj_set_style_text_font(obj, &lv_font_montserrat_28, LV_PART_MAIN | LV_STATE_DEFAULT);
             lv_label_set_text_static(obj, "Received:");
         }
         {
             // gps_received_value
             lv_obj_t *obj = lv_label_create(parent_obj);
             objects.gps_received_value = obj;
-            lv_obj_set_pos(obj, 252, 179);
+            lv_obj_set_pos(obj, 276, 123);
             lv_obj_set_size(obj, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
             lv_obj_set_style_text_color(obj, lv_color_hex(0xffffff), LV_PART_MAIN | LV_STATE_DEFAULT);
-            lv_obj_set_style_text_font(obj, &lv_font_montserrat_20, LV_PART_MAIN | LV_STATE_DEFAULT);
+            lv_obj_set_style_text_font(obj, &lv_font_montserrat_28, LV_PART_MAIN | LV_STATE_DEFAULT);
             lv_label_set_text_static(obj, "0");
         }
         {
             // gps_tracked_label
             lv_obj_t *obj = lv_label_create(parent_obj);
             objects.gps_tracked_label = obj;
-            lv_obj_set_pos(obj, 139, 210);
+            lv_obj_set_pos(obj, 131, 154);
             lv_obj_set_size(obj, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
             lv_obj_set_style_text_color(obj, lv_color_hex(0xffffff), LV_PART_MAIN | LV_STATE_DEFAULT);
-            lv_obj_set_style_text_font(obj, &lv_font_montserrat_20, LV_PART_MAIN | LV_STATE_DEFAULT);
+            lv_obj_set_style_text_font(obj, &lv_font_montserrat_28, LV_PART_MAIN | LV_STATE_DEFAULT);
             lv_label_set_text_static(obj, "Tracked:");
         }
         {
-            // gps_traced_value
+            // gps_tracked_value
             lv_obj_t *obj = lv_label_create(parent_obj);
-            objects.gps_traced_value = obj;
-            lv_obj_set_pos(obj, 252, 210);
+            objects.gps_tracked_value = obj;
+            lv_obj_set_pos(obj, 276, 154);
             lv_obj_set_size(obj, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
             lv_obj_set_style_text_color(obj, lv_color_hex(0xffffff), LV_PART_MAIN | LV_STATE_DEFAULT);
-            lv_obj_set_style_text_font(obj, &lv_font_montserrat_20, LV_PART_MAIN | LV_STATE_DEFAULT);
+            lv_obj_set_style_text_font(obj, &lv_font_montserrat_28, LV_PART_MAIN | LV_STATE_DEFAULT);
             lv_label_set_text_static(obj, "0");
         }
         {
             // gps_used_label
             lv_obj_t *obj = lv_label_create(parent_obj);
             objects.gps_used_label = obj;
-            lv_obj_set_pos(obj, 168, 241);
+            lv_obj_set_pos(obj, 172, 185);
             lv_obj_set_size(obj, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
             lv_obj_set_style_text_color(obj, lv_color_hex(0xffffff), LV_PART_MAIN | LV_STATE_DEFAULT);
-            lv_obj_set_style_text_font(obj, &lv_font_montserrat_20, LV_PART_MAIN | LV_STATE_DEFAULT);
+            lv_obj_set_style_text_font(obj, &lv_font_montserrat_28, LV_PART_MAIN | LV_STATE_DEFAULT);
             lv_label_set_text_static(obj, "Used:");
         }
         {
             // gps_used_value
             lv_obj_t *obj = lv_label_create(parent_obj);
             objects.gps_used_value = obj;
-            lv_obj_set_pos(obj, 252, 241);
+            lv_obj_set_pos(obj, 276, 185);
             lv_obj_set_size(obj, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
             lv_obj_set_style_text_color(obj, lv_color_hex(0xffffff), LV_PART_MAIN | LV_STATE_DEFAULT);
-            lv_obj_set_style_text_font(obj, &lv_font_montserrat_20, LV_PART_MAIN | LV_STATE_DEFAULT);
+            lv_obj_set_style_text_font(obj, &lv_font_montserrat_28, LV_PART_MAIN | LV_STATE_DEFAULT);
             lv_label_set_text_static(obj, "0");
+        }
+        {
+            // gps_switch
+            lv_obj_t *obj = lv_switch_create(parent_obj);
+            objects.gps_switch = obj;
+            lv_obj_set_pos(obj, 186, 268);
+            lv_obj_set_size(obj, 50, 25);
         }
     }
     

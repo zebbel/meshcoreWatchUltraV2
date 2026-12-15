@@ -66,9 +66,10 @@ typedef struct _objects_t {
     lv_obj_t *gps_received_label;
     lv_obj_t *gps_received_value;
     lv_obj_t *gps_tracked_label;
-    lv_obj_t *gps_traced_value;
+    lv_obj_t *gps_tracked_value;
     lv_obj_t *gps_used_label;
     lv_obj_t *gps_used_value;
+    lv_obj_t *gps_switch;
 } objects_t;
 
 extern objects_t objects;

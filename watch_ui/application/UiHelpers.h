@@ -3,6 +3,7 @@
 #include "lvgl.h"
 #include <cstdio>
 #include <cstring>
+#include <cstdint>
 #include <stdint.h>
 
 namespace watch_ui::application::ui_helpers {
@@ -12,6 +13,12 @@ namespace watch_ui::application::ui_helpers {
         if (!obj || !text || std::strcmp(lv_label_get_text(obj), text) == 0) return false;
         lv_label_set_text(obj, text);
         return true;
+    }
+
+    inline bool set_text(lv_obj_t *obj, uint32_t value) {
+        char text[16];
+        std::snprintf(text, sizeof(text), "%lu", static_cast<unsigned long>(value));
+        return set_text(obj, text);
     }
 
     inline bool set_text_color(lv_obj_t *obj, lv_color_t color) {

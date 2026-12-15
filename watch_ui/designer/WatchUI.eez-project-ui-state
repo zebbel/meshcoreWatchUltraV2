@@ -1,8 +1,7 @@
 {
   "navigation": {
     "selectedUserPageObject": "[WatchUI.eez-project]:/userPages/0",
-    "selectedFontObject": "[WatchUI.eez-project]:/fonts/6",
-    "selectedBitmapObject": "[WatchUI.eez-project]:/bitmaps/-1",
+    "selectedFontObject": "[WatchUI.eez-project]:/fonts/3",
     "subnavigationSelectedItems": {
       "variables-tab/sub-navigation/selected-item": "Global"
     }
@@ -190,17 +189,17 @@
             {
               "type": "tabset",
               "id": "EDITORS",
-              "weight": 48.48419540229885,
+              "weight": 55.55034396497811,
               "enableDeleteWhenEmpty": false,
               "enableClose": false,
               "children": [
                 {
                   "type": "tab",
                   "id": "#205faf8d-9d6f-463e-8dc6-410ff2556a61",
-                  "name": "Main",
+                  "name": "info",
                   "component": "editor",
                   "config": {
-                    "objectPath": "[WatchUI.eez-project]:/userPages/2",
+                    "objectPath": "[WatchUI.eez-project]:/userPages/0",
                     "permanent": false
                   },
                   "icon": "svg:page"
@@ -210,7 +209,7 @@
             {
               "type": "row",
               "id": "#c663197b-b588-428a-8ccf-a08b26f0eb90",
-              "weight": 36.51580459770115,
+              "weight": 29.44965603502189,
               "children": [
                 {
                   "type": "tabset",
@@ -446,22 +445,10 @@
               "type": "tabset",
               "id": "RUNTIME-EDITORS",
               "weight": 1,
+              "selected": -1,
               "enableDeleteWhenEmpty": false,
               "enableClose": false,
-              "children": [
-                {
-                  "type": "tab",
-                  "id": "#ba04b2f5-a9c1-4dc2-990f-6f95958c41da",
-                  "name": "status_overlay",
-                  "component": "editor",
-                  "config": {
-                    "objectPath": "[WatchUI.eez-project]:/userPages/0",
-                    "permanent": false
-                  },
-                  "icon": "svg:page"
-                }
-              ],
-              "active": true
+              "children": []
             },
             {
               "type": "row",
@@ -629,8 +616,7 @@
                       "component": "bitmaps",
                       "enableClose": false
                     }
-                  ],
-                  "active": true
+                  ]
                 },
                 {
                   "type": "tabset",
@@ -1070,28 +1056,16 @@
       "selectionFront": {},
       "selectionBack": {
         "0": {
-          "0": {
-            "0": {
-              "0": {}
-            },
-            "1": {
-              "0": {}
-            },
-            "2": {
-              "0": {}
-            },
-            "3": {
-              "0": {
-                "$selected": true
-              }
-            }
+          "0": {},
+          "1": {
+            "$selected": true
           }
         }
       },
       "transform": {
         "translate": {
-          "x": -217.80000000000013,
-          "y": -351
+          "x": -402.0750000000006,
+          "y": -371.0000024878461
         },
         "scale": 1
       },
@@ -1107,12 +1081,6 @@
       "selectionBack": {
         "0": {
           "0": {
-            "0": {
-              "0": {}
-            },
-            "1": {
-              "0": {}
-            },
             "$selected": true
           }
         }
@@ -1120,7 +1088,7 @@
       "transform": {
         "translate": {
           "x": -217.80000000000013,
-          "y": -351
+          "y": -251
         },
         "scale": 1
       },
@@ -1220,25 +1188,6 @@
     },
     "[WatchUI.eez-project]:/userPages/3[flow-state]": {
       "selectionFront": {},
-      "selectionBack": {
-        "0": {}
-      },
-      "transform": {
-        "translate": {
-          "x": -205,
-          "y": -251
-        },
-        "scale": 1
-      },
-      "timeline": {
-        "isEditorActive": false,
-        "position": 0,
-        "secondToPx": 200,
-        "scrollLeft": 0
-      }
-    },
-    "[WatchUI.eez-project]:/userPages/6[flow-state]": {
-      "selectionFront": {},
       "selectionBack": {},
       "transform": {
         "translate": {
@@ -1261,30 +1210,21 @@
   "searchMatchWholeWord": false,
   "replaceEnabled": false,
   "replaceText": "",
-  "pageRuntimeFrontFace": true,
   "breakpoints": {},
   "watchExpressions": [],
   "showComponentDescriptions": true,
   "logsPanelFilter": "all",
   "selectedStylePropertyName": "",
-  "lvglPart": "MAIN",
+  "lvglPart": "INDICATOR",
   "lvglState": "DEFAULT",
   "lvglExpandedPropertiesGroup": [
     "BACKGROUND",
-    "TEXT",
     "POSITION AND SIZE",
-    "LAYOUT",
-    "PADDING",
-    "BORDER",
-    "OUTLINE",
-    "IMAGE",
-    "LINE",
-    "ARC",
-    "MISCELLANEOUS"
+    "TEXT"
   ],
   "showInactiveFlowsInDebugger": true,
   "globalFlowZoom": true,
   "flowZoom": 1,
   "implementationLanguage": "C",
-  "openDialogDefaultPath": "C:\\Users\\D.Stoelp\\Documents\\privat\\meshcore\\meshcoreWatchUltraV2\\watch_ui\\designer\\meshcore_menu.ttf"
+  "openDialogDefaultPath": "C:\\Users\\D.Stoelp\\Documents\\privat\\meshcore\\meshcoreWatchUltraV2\\watch_ui\\designer\\meshcore_gps.ttf"
 }
