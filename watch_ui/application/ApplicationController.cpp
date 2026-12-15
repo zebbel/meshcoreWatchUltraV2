@@ -30,7 +30,7 @@ namespace watch_ui {
         // Identifies pages that have an inactivity timeout.
         bool interactive(){
             const auto page = navigation::requested();
-            return page == SCREEN_ID_INFO || page == SCREEN_ID_MAIN || page == SCREEN_ID_SHUTDOWN;
+            return page == SCREEN_ID_INFO || page == SCREEN_ID_MAIN || page == SCREEN_ID_GPS || page == SCREEN_ID_SHUTDOWN;
         }
 
         void cancel_timeout(){

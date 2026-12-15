@@ -244,8 +244,6 @@ namespace watch_ui::application {
 
         for(const auto &item : items){
             if(item.button == button){
-                ESP_LOGI(tag, "Menu selected: %s", item.name);
-
                 if(button == objects.gps_button){
                     navigation::show(SCREEN_ID_GPS);
                 }

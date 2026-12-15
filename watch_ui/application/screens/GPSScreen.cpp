@@ -23,6 +23,9 @@ namespace watch_ui::application {
     }
 
     void GPSScreen::init() {
+        subscribe(EventType::GpsStatusChanged);
+        subscribe(EventType::Overflow);
+
         lv_obj_add_event_cb(objects.gps_switch, gps_switch_cb, LV_EVENT_VALUE_CHANGED, this);
     }
 
@@ -43,7 +46,15 @@ namespace watch_ui::application {
     }
 
     bool GPSScreen::on_event(const UIEvent &event){
-        return false;
+        switch(event.type()){
+            case EventType::GpsStatusChanged:
+            case EventType::Overflow:
+                refresh_satelites();
+                return true;
+
+            default:
+                return false;
+        }
     }
 
     void GPSScreen::gps_switch_cb(lv_event_t *event){
