@@ -107,3 +107,7 @@ if (s.position.state == PS::live || s.position.state == PS::cached) {
 ```
 
 `GpsStatusChanged`, `GpsFixAcquired` and `GpsFixLost` are best-effort hints. No per-PVT event, no fabricated location. Keep existing application GPS default disabled. Detailed previous policy and position-sharing record: [legacy GPSService](../GPSService.md).
+
+## Live satellite diagnostics
+
+`get_status()` exposes `satellite_data_valid`, `satellites_visible`, `satellites_received`, `satellites_tracked`, `satellites_used_nav_sat`, `satellite_count`, `satellite_epoch_ms`, `satellite_received_at_us` and `satellites[]`. The original `satellites_used` remains the NAV-PVT value. Use `satellite_count` as the array bound (maximum 64); visible may exceed it. Each entry contains `gnss_id`, `sv_id`, `cn0_dbhz`, `quality` and `used`. Data is independent of position and is cleared on expiry (3 seconds) or receiver shutdown. A valid zero count differs from unavailable data. Existing `GpsStatusChanged` hints are emitted for new satellite observations and expiry; consumers read the latest snapshot. For a live diagnostics page use the existing temporary continuous request and release it on exit; periodic mode can switch the receiver off after acquiring a fix. No acquisition or power policy is changed.

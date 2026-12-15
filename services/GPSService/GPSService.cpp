@@ -59,7 +59,35 @@ namespace {
         if(live && p.age_us<gps::freshness_us)p.state=PositionState::live;
         else p.state=p.age_us<cache_limit(s)?PositionState::cached:PositionState::stale;
     }
+    void clear_satellites(Status &s){
+        s.satellite_data_valid=false;
+        s.satellites_visible=s.satellites_received=s.satellites_tracked=0;
+        s.satellites_used_nav_sat=s.satellite_count=0;
+        s.satellite_epoch_ms=0;s.satellite_received_at_us=-1;
+        for(auto &entry:s.satellites)entry=Satellite{};
+    }
+    void age_satellites(Status &s,int64_t now){
+        if(!s.satellite_data_valid || s.satellite_received_at_us<0 ||
+           s.satellite_received_at_us>now || now-s.satellite_received_at_us>=gps::freshness_us)
+            clear_satellites(s);
+    }
+    void observe_satellites(const gps::Snapshot &sample){
+        const auto &sat=sample.satellites;
+        if(!sat.valid){clear_satellites(state);return;}
+        static_assert(max_satellites==gps::max_satellites);
+        state.satellite_data_valid=true;
+        state.satellites_visible=sat.visible;state.satellites_received=sat.received;
+        state.satellites_tracked=sat.tracked;state.satellites_used_nav_sat=sat.used;
+        state.satellite_count=sat.count;state.satellite_epoch_ms=sat.epoch_ms;
+        state.satellite_received_at_us=sat.received_at_us;
+        for(size_t i=0;i<max_satellites;++i){
+            const auto &v=sat.entries[i];
+            state.satellites[i]={v.gnss_id,v.sv_id,v.cn0_dbhz,v.quality,v.used};
+        }
+    }
     void observe(const gps::Snapshot &s,int64_t now){
+        observe_satellites(s);
+        age_satellites(state,now);
         state.receiver_state=static_cast<ReceiverState>(s.state);
         state.powered=s.powered;state.power_known=s.power_known;state.receiver_configured=s.configured;
         state.satellites_used=s.satellites_used;state.latest_fix=static_cast<FixType>(s.latest_fix);
@@ -92,7 +120,8 @@ namespace {
             a.receiver_configured!=b.receiver_configured || a.active_consumers!=b.active_consumers ||
             a.receiver_generation!=b.receiver_generation || a.latest_fix!=b.latest_fix ||
             a.receiver_error!=b.receiver_error || a.receiver_cleanup_error!=b.receiver_cleanup_error ||
-            a.last_error!=b.last_error || a.release_error!=b.release_error || a.position.state!=b.position.state;
+            a.last_error!=b.last_error || a.release_error!=b.release_error || a.position.state!=b.position.state ||
+            a.satellite_data_valid!=b.satellite_data_valid || a.satellite_received_at_us!=b.satellite_received_at_us;
     }
     void publish(){
         // Main is the sole writer; readers only copy under the same lock.
@@ -121,6 +150,7 @@ namespace {
         if(state.next_release_retry_us>=0)scheduler::request_deadline(state.next_release_retry_us);
         if(state.position.state==PositionState::live)scheduler::request_deadline(state.position.received_at_us+gps::freshness_us);
         else if(state.position.state==PositionState::cached)scheduler::request_deadline(state.position.received_at_us+cache_limit(state));
+        if(state.satellite_data_valid)scheduler::request_deadline(state.satellite_received_at_us+gps::freshness_us);
         publish();
     }
     void idle(int64_t now,bool immediate){
@@ -215,7 +245,9 @@ esp_err_t start_continuous(){return set_continuous(true);}
 esp_err_t stop_continuous(){return set_continuous(false);}
 Status get_status(){
     portENTER_CRITICAL(&lock);auto copy=published;portEXIT_CRITICAL(&lock);
-    age_position(copy,scheduler::now_us(),copy.position.state==PositionState::live);return copy;
+    const auto now=scheduler::now_us();
+    age_position(copy,now,copy.position.state==PositionState::live);
+    age_satellites(copy,now);return copy;
 }
 void set_power_suspended(bool value){
     if(power_suspended==value)return;

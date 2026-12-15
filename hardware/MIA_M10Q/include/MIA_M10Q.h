@@ -39,6 +39,19 @@ namespace hardware::gps {
         int64_t received_at_us = 0;
     };
 
+    constexpr size_t max_satellites = 64;
+    struct Satellite {
+        uint8_t gnss_id=0, sv_id=0, cn0_dbhz=0, quality=0;
+        bool used=false;
+    };
+    // Current NAV-SAT observation, independent of NAV-PVT position validity.
+    struct SatelliteStatus {
+        bool valid=false;
+        uint8_t visible=0, received=0, tracked=0, used=0, count=0;
+        uint32_t epoch_ms=0;
+        int64_t received_at_us=-1;
+        Satellite entries[max_satellites]{};
+    };
     struct Snapshot {
         State state = State::off;
         esp_err_t last_error = ESP_OK;
@@ -58,6 +71,7 @@ namespace hardware::gps {
         uint32_t configuration_attempts = 0;
         Position position{};
         Utc utc{};
+        SatelliteStatus satellites{};
     };
 
     // Task-context only, after Startup readiness. Names are copied. The first request

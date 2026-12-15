@@ -1,6 +1,7 @@
 #pragma once
 #include "esp_err.h"
 #include <stdint.h>
+#include <stddef.h>
 
 namespace services::gps_service {
     constexpr uint32_t default_interval_seconds=300;
@@ -34,6 +35,11 @@ namespace services::gps_service {
         int64_t received_at_us=-1, age_us=-1;
         uint32_t revision=0;
     };
+    constexpr size_t max_satellites = 64;
+    struct Satellite {
+        uint8_t gnss_id=0, sv_id=0, cn0_dbhz=0, quality=0;
+        bool used=false;
+    };
     struct Status {
         bool initialized=false;
         Config config{};
@@ -51,7 +57,13 @@ namespace services::gps_service {
         bool continuous_requested=false, position_requested=false;
         ReceiverState receiver_state=ReceiverState::off;
         bool powered=false, power_known=true, receiver_configured=false;
-        uint8_t satellites_used=0;
+        uint8_t satellites_used=0; // Existing NAV-PVT value.
+        bool satellite_data_valid=false;
+        uint8_t satellites_visible=0, satellites_received=0, satellites_tracked=0;
+        uint8_t satellites_used_nav_sat=0, satellite_count=0;
+        uint32_t satellite_epoch_ms=0;
+        int64_t satellite_received_at_us=-1;
+        Satellite satellites[max_satellites]{};
         FixType latest_fix=FixType::none;
         uint32_t receiver_generation=0;
         uint8_t active_consumers=0;

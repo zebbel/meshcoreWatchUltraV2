@@ -88,3 +88,7 @@ auto status = services::gps_service::get_status();
 
 
 Historical design and validation: [MIA_M10Q.md](../MIA_M10Q.md).
+
+## Satellite observations
+
+RAM-only configuration enables UBX-NAV-SAT on UART1 once per navigation epoch (1 Hz). The parser accepts the full version-1 variable-length message (8 + 12 × numSvs bytes), including all 255 possible records, and retains the first 64 entries. Counts include every entry, even when the stored list is truncated. `Snapshot::satellites` contains GNSS/SV identifiers, C/N0 (dB-Hz), raw quality indicator and navigation-used flag. `visible` is the receiver-reported list size, not guaranteed geometric visibility; `received` counts quality >= 2 with nonzero C/N0 (including detected but unusable); `tracked` counts quality >= 4; `used` counts the NAV-SAT used bit. Data expires after 3 seconds, on stop/fault or a new session. NAV-SAT does not reset the existing NAV-PVT watchdog or establish a position/UTC fix. No new task or hardware polling. Reference: u-blox M10 SPG 5.10 interface description UBX-21035062, NAV-SAT and CFG-MSGOUT.

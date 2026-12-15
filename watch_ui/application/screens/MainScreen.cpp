@@ -43,24 +43,24 @@ namespace watch_ui::application {
             for(uint32_t i = 1; i < item_count; ++i){
                 auto *slot = lv_obj_get_child(carousel, static_cast<int32_t>(i));
                 const auto d = std::abs(center_x(slot) - center);
-                if(d < distance){ nearest = slot; distance = d; }
+                if(d < distance){
+                    nearest = slot; 
+                    distance = d;
+                }
             }
             return nearest;
         }
 
         bool dragging(lv_obj_t *carousel){
             for(auto *indev = lv_indev_get_next(nullptr); indev; indev = lv_indev_get_next(indev)){
-                if(lv_indev_get_scroll_obj(indev) == carousel &&
-                   lv_indev_get_state(indev) == LV_INDEV_STATE_PRESSED) return true;
+                if(lv_indev_get_scroll_obj(indev) == carousel && lv_indev_get_state(indev) == LV_INDEV_STATE_PRESSED) return true;
             }
             return false;
         }
 
         bool accepts_input(){
             const auto status = display::get_status();
-            return status.state == display::State::awake && status.requested_awake && !status.shutdown_held &&
-                navigation::visible() == SCREEN_ID_MAIN && navigation::requested() == SCREEN_ID_MAIN &&
-                !navigation::is_transitioning();
+            return status.state == display::State::awake && status.requested_awake && !status.shutdown_held && navigation::visible() == SCREEN_ID_MAIN && navigation::requested() == SCREEN_ID_MAIN && !navigation::is_transitioning();
         }
 
         // LVGL circular scrolling example: recycle a boundary child and compensate
@@ -96,8 +96,7 @@ namespace watch_ui::application {
         const int32_t slot_width = lv_obj_get_width(items[0].slot);
         // Four equal slots must cover the viewport throughout the central band.
         // At either band edge the opposite boundary slot must be offscreen.
-        if(slot_width <= 0 || width < slot_width || (width - slot_width) % 2 != 0 ||
-           width > 3 * slot_width + 2 * gap){
+        if(slot_width <= 0 || width < slot_width || (width - slot_width) % 2 != 0 || width > 3 * slot_width + 2 * gap){
             ESP_LOGE(tag, "Unsupported carousel dimensions");
             return;
         }
@@ -150,31 +149,15 @@ namespace watch_ui::application {
         Item items[item_count];
         menu_items(items);
 
-        const int32_t pitch =
-            lv_obj_get_width(items[0].slot) + gap;
+        const int32_t pitch = lv_obj_get_width(items[0].slot) + gap;
 
         if(pitch <= 0) return;
 
         for(const auto &item : items){
-            const int32_t distance =
-                std::abs(center_x(item.slot) - center);
-
-            const int32_t scale = std::max(
-                min_scale,
-                full_scale -
-                (full_scale - neighbor_scale) *
-                distance / pitch
-            );
-
-            if(lv_obj_get_style_transform_scale_x(
-                item.button, LV_PART_MAIN) != scale)
-                lv_obj_set_style_transform_scale_x(
-                    item.button, scale, LV_PART_MAIN);
-
-            if(lv_obj_get_style_transform_scale_y(
-                item.button, LV_PART_MAIN) != scale)
-                lv_obj_set_style_transform_scale_y(
-                    item.button, scale, LV_PART_MAIN);
+            const int32_t distance = std::abs(center_x(item.slot) - center);
+            const int32_t scale = std::max(min_scale, full_scale - (full_scale - neighbor_scale) * distance / pitch);
+            if(lv_obj_get_style_transform_scale_x(item.button, LV_PART_MAIN) != scale) lv_obj_set_style_transform_scale_x(item.button, scale, LV_PART_MAIN);
+            if(lv_obj_get_style_transform_scale_y(item.button, LV_PART_MAIN) != scale) lv_obj_set_style_transform_scale_y(item.button, scale, LV_PART_MAIN);
         }
     }
 
@@ -218,10 +201,21 @@ namespace watch_ui::application {
         center_on(nearest_slot());
     }
 
-    void MainScreen::on_enter(){ active_ = true; settle(); }
-    void MainScreen::on_wake(){ active_ = true; settle(); }
-    void MainScreen::on_exit(){ active_ = false; settle(); }
-    void MainScreen::on_sleep(){ active_ = false; settle(); }
+    void MainScreen::on_enter(){
+        active_ = true; settle();
+    }
+
+    void MainScreen::on_wake(){
+        active_ = true; settle();
+    }
+
+    void MainScreen::on_exit(){
+        active_ = false; settle();
+    }
+
+    void MainScreen::on_sleep(){
+        active_ = false; settle();
+    }
 
     void MainScreen::on_scroll(lv_event_code_t code){
         if(!ready_ || !active_ || adjusting_) return;
@@ -244,11 +238,27 @@ namespace watch_ui::application {
 
     void MainScreen::on_click(lv_obj_t *button){
         if(!ready_ || !active_ || adjusting_ || !accepts_input()) return;
+
         Item items[item_count];
         menu_items(items);
+
         for(const auto &item : items){
             if(item.button == button){
                 ESP_LOGI(tag, "Menu selected: %s", item.name);
+
+                if(button == objects.gps_button){
+                    navigation::show(SCREEN_ID_GPS);
+                }
+                else if(button == objects.messages_button){
+                    // Open Messages screen
+                }
+                else if(button == objects.contacts_button){
+                    // Open Contacts screen
+                }
+                else if(button == objects.activity_button){
+                    // Open Activity screen
+                }
+
                 return;
             }
         }

@@ -111,6 +111,28 @@ bool decode_pvt(const Frame &frame, int64_t received_at_us, Pvt &out) {
     return true;
 }
 
+bool decode_sat(const Frame &frame, int64_t received_at_us, SatelliteStatus &out) {
+    if (frame.cls!=nav_class || frame.id!=sat_id || frame.size<sat_header_size) return false;
+    const auto *p=frame.payload;
+    const uint8_t count=p[5];
+    if (p[4]!=1 || frame.size!=sat_header_size+size_t(count)*sat_record_size) return false;
+    out=SatelliteStatus{};
+    out.valid=true;
+    out.epoch_ms=u32(p);
+    out.received_at_us=received_at_us;
+    out.visible=count; // Receiver-reported entries, including searching satellites.
+    for (size_t i=0;i<count;++i) {
+        const auto *v=p+sat_header_size+i*sat_record_size;
+        const uint32_t flags=u32(v+8);
+        const Satellite sat{v[0],v[1],v[2],static_cast<uint8_t>(flags&7),bool(flags&8)};
+        if (sat.quality>=2 && sat.cn0_dbhz>0) ++out.received;
+        if (sat.quality>=4) ++out.tracked;
+        if (sat.used) ++out.used;
+        if (out.count<max_satellites) out.entries[out.count++]=sat;
+    }
+    return true;
+}
+
 size_t build_configuration(uint8_t *out, size_t capacity) {
     // VALSET version 0, RAM layer only, no persistent BBR/flash changes.
     struct Key { uint32_t id; uint16_t value; uint8_t width; };
@@ -120,8 +142,9 @@ size_t build_configuration(uint8_t *out, size_t capacity) {
         {0x30210001u,1000,2}, // RATE-MEAS, ms
         {0x30210002u,1,2},    // RATE-NAV
         {0x20910007u,1,1},    // MSGOUT-UBX_NAV_PVT_UART1
+        {0x20910016u,1,1},    // MSGOUT-UBX_NAV_SAT_UART1
     };
-    constexpr size_t payload_size=4+5+5+6+6+5;
+    constexpr size_t payload_size=4+5+5+6+6+5+5;
     constexpr size_t frame_size=payload_size+8;
     if (!out || capacity<frame_size) return 0;
     out[0]=0xb5; out[1]=0x62; out[2]=cfg_class; out[3]=valset_id;

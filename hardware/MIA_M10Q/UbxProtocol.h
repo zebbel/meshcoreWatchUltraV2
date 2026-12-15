@@ -5,11 +5,12 @@
 #include <stdint.h>
 
 namespace hardware::gps::detail {
-    constexpr uint8_t nav_class = 0x01, pvt_id = 0x07;
+    constexpr uint8_t nav_class = 0x01, pvt_id = 0x07, sat_id = 0x35;
     constexpr uint8_t cfg_class = 0x06, valset_id = 0x8a;
     constexpr uint8_t ack_class = 0x05, ack_id = 0x01, nak_id = 0x00;
     constexpr size_t pvt_size = 92;
-    constexpr size_t max_payload = 256;
+    constexpr size_t sat_header_size = 8, sat_record_size = 12;
+    constexpr size_t max_payload = sat_header_size + 255 * sat_record_size;
 
     struct Frame {
         uint8_t cls = 0, id = 0;
@@ -40,6 +41,7 @@ namespace hardware::gps::detail {
     };
     // Strict M10 NAV-PVT length; independent validity of position and UTC.
     bool decode_pvt(const Frame &frame, int64_t received_at_us, Pvt &out);
+    bool decode_sat(const Frame &frame, int64_t received_at_us, SatelliteStatus &out);
     // Writes UBX-CFG-VALSET (RAM only). Returns frame length, zero if capacity insufficient.
     size_t build_configuration(uint8_t *out, size_t capacity);
 }

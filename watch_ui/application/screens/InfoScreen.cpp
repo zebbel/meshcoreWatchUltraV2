@@ -18,8 +18,7 @@ namespace watch_ui::application {
                 return;
             }
             char text[8]{};
-            std::snprintf(text, sizeof(text), "%02u:%02u", static_cast<unsigned>(local.tm_hour),
-                          static_cast<unsigned>(local.tm_min));
+            std::snprintf(text, sizeof(text), "%02u:%02u", static_cast<unsigned>(local.tm_hour), static_cast<unsigned>(local.tm_min));
             ui_helpers::set_text(objects.info_time_label, text);
         }
 

@@ -76,7 +76,7 @@ namespace {
         for (size_t i=0;i<max_consumers;++i) if (!consumers[i][0]) return static_cast<int>(i);
         return -1;
     }
-    void invalidate_current() { snapshot.position.current=false; snapshot.utc.current=false; }
+    void invalidate_current() { snapshot.position.current=false; snapshot.utc.current=false; snapshot.satellites.valid=false; }
     TickType_t wait_ticks(int64_t remaining_us) {
         if (remaining_us<=0) return 0;
         const auto ticks=(static_cast<uint64_t>(remaining_us)*configTICK_RATE_HZ+999999)/1000000;
@@ -209,7 +209,10 @@ namespace {
     }
 
     esp_err_t run_receiver(QueueHandle_t queue) {
-        detail::Parser parser;
+        // Single lifecycle-owned worker. Keep the larger variable-length UBX
+        // frame buffer off the task stack; reset parser state for every session.
+        static detail::Parser parser;
+        parser.reset();
         bool configured=false;
         unsigned attempts=0;
         int64_t deadline=esp_timer_get_time();
@@ -287,6 +290,13 @@ namespace {
                         if (detail::decode_pvt(frame,received,pvt)) {
                             deadline=received+stream_timeout_us;
                             store_pvt(pvt,received);
+                        } else if (frame.cls==detail::nav_class && frame.id==detail::sat_id) {
+                            SatelliteStatus satellites{};
+                            if (detail::decode_sat(frame,received,satellites)) {
+                                { DataGuard guard; if (guard.held && !stop_requested.load())
+                                    snapshot.satellites=satellites; }
+                                scheduler::wake();
+                            }
                         }
                     }
                 }
@@ -472,6 +482,10 @@ Snapshot get_snapshot() {
     const auto now=esp_timer_get_time();
     if (now-result.position.received_at_us>=freshness_us) result.position.current=false;
     if (now-result.utc.received_at_us>=freshness_us) result.utc.current=false;
+    if (!result.powered || !result.power_known || !result.configured ||
+        (result.state!=State::acquiring && result.state!=State::running) ||
+        result.satellites.received_at_us<0 || result.satellites.received_at_us>now ||
+        now-result.satellites.received_at_us>=freshness_us) result.satellites=SatelliteStatus{};
     return result;
 }
 }

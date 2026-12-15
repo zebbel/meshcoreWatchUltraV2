@@ -18,7 +18,8 @@ enum ScreensEnum {
     SCREEN_ID_CHARGING = 5,
     SCREEN_ID_PAIRING = 6,
     SCREEN_ID_SHUTDOWN = 7,
-    _SCREEN_ID_LAST = 7
+    SCREEN_ID_GPS = 8,
+    _SCREEN_ID_LAST = 8
 };
 
 typedef struct _objects_t {
@@ -29,6 +30,7 @@ typedef struct _objects_t {
     lv_obj_t *charging;
     lv_obj_t *pairing;
     lv_obj_t *shutdown;
+    lv_obj_t *gps;
     lv_obj_t *menu_carousel;
     lv_obj_t *messages_slot;
     lv_obj_t *messages_button;
@@ -59,6 +61,14 @@ typedef struct _objects_t {
     lv_obj_t *shutdown_confirm;
     lv_obj_t *shutdown_cancel;
     lv_obj_t *shutdown_status;
+    lv_obj_t *gps_visible_label;
+    lv_obj_t *gps_visible_value;
+    lv_obj_t *gps_received_label;
+    lv_obj_t *gps_received_value;
+    lv_obj_t *gps_tracked_label;
+    lv_obj_t *gps_traced_value;
+    lv_obj_t *gps_used_label;
+    lv_obj_t *gps_used_value;
 } objects_t;
 
 extern objects_t objects;
@@ -83,6 +93,9 @@ void tick_screen_pairing();
 
 void create_screen_shutdown();
 void tick_screen_shutdown();
+
+void create_screen_gps();
+void tick_screen_gps();
 
 void tick_screen_by_id(enum ScreensEnum screenId);
 void tick_screen(int screen_index);
