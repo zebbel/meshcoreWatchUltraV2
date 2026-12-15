@@ -11,6 +11,8 @@ extern const lv_font_t ui_font_clock96;
 extern const lv_font_t ui_font_battery_40;
 extern const lv_font_t ui_font_bluetooth_40;
 extern const lv_font_t ui_font_gps_40;
+extern const lv_font_t ui_font_menu_200;
+extern const lv_font_t ui_font_menu_64;
 
 #ifndef EXT_FONT_DESC_T
 #define EXT_FONT_DESC_T

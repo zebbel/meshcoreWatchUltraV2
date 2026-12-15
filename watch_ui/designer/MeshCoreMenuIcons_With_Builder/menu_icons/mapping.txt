@@ -1,0 +1,16 @@
+EEZ Studio ranges: 0xE000-0xE00B
+Decimal range: 57344-57355
+Reserved menu range: 0xE000-0xE00F (separate font)
+
+messages: U+E000   #60a5fa
+contacts: U+E001   #4ade80
+mesh: U+E002   #c084fc
+gps: U+E003   #fbbf24
+settings: U+E004   #cbd5e1
+statistics: U+E005   #2dd4bf
+activity: U+E006   #fb923c
+compass: U+E007   #f87171
+device_info: U+E008   #94a3b8
+bluetooth: U+E009   #60a5fa
+battery: U+E00A   #4ade80
+shutdown: U+E00B   #f87171
