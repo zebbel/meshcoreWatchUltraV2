@@ -8,16 +8,35 @@ namespace watch_ui::application {
         void refresh_satelites(){
             const auto gps = services::gps_service::get_status();
 
-            if(gps.satellite_data_valid){
-                ui_helpers::set_text(objects.gps_visible_value, gps.satellites_visible);
-                ui_helpers::set_text(objects.gps_received_value, gps.satellites_received);
-                ui_helpers::set_text(objects.gps_tracked_value, gps.satellites_tracked);
-                ui_helpers::set_text(objects.gps_used_value, gps.satellites_used);
-            }else{
-                ui_helpers::set_text(objects.gps_visible_value, "--");
-                ui_helpers::set_text(objects.gps_received_value, "--");
-                ui_helpers::set_text(objects.gps_tracked_value, "--");
-                ui_helpers::set_text(objects.gps_used_value, "--");
+            ui_helpers::set_text(objects.gps_visible_value, gps.satellites_visible);
+            ui_helpers::set_text(objects.gps_received_value, gps.satellites_received);
+            ui_helpers::set_text(objects.gps_tracked_value, gps.satellites_tracked);
+            ui_helpers::set_text(objects.gps_used_value, gps.satellites_used);
+
+            char text[20];
+            std::snprintf(text, sizeof(text), "%02u:%02u", static_cast<unsigned>(gps.acquisition_elapsed_seconds / 60), static_cast<unsigned>(gps.acquisition_elapsed_seconds % 60));
+            ui_helpers::set_text(objects.gps_elapsed_value, text);
+
+            switch(gps.effective_mode){
+                case services::gps_service::Mode::disabled:
+                    ui_helpers::set_text(objects.gps_mode_label, "Off");
+                    break;
+                case services::gps_service::Mode::continuous:
+                    ui_helpers::set_text(objects.gps_mode_label, "Continuos");
+                    break;
+                case services::gps_service::Mode::periodic:
+                    ui_helpers::set_text(objects.gps_mode_label, "Periodic");
+                    break;
+                default:
+                    break;
+            }
+
+            switch(gps.phase){
+                case services::gps_service::Phase::disabled:    ui_helpers::set_text(objects.gps_phase_label, "Off"); break;
+                case services::gps_service::Phase::waiting:     ui_helpers::set_text(objects.gps_phase_label, "Waiting"); break;
+                case services::gps_service::Phase::acquiring:   ui_helpers::set_text(objects.gps_phase_label, "Acquiring"); break;
+                case services::gps_service::Phase::tracking:    ui_helpers::set_text(objects.gps_phase_label, "Tracking"); break;
+                case services::gps_service::Phase::releasing:   ui_helpers::set_text(objects.gps_phase_label, "Stopping"); break;
             }
         }
     }

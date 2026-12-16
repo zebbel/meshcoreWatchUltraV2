@@ -177,8 +177,11 @@ namespace watch_ui {
 
             // BOOT button behavior.
             if(in.boot_button_pressed){
-                if(!status.requested_awake || navigation::requested() == SCREEN_ID_CHARGING) show(SCREEN_ID_MAIN);
-                else if(interactive()) sleep_or_charge();
+                if(!status.requested_awake || navigation::requested() != SCREEN_ID_MAIN){
+                    show(SCREEN_ID_MAIN);
+                }else{
+                    sleep_or_charge();
+                }
 
                 // Same-pass wrist or touch activity cannot undo the BOOT action.
                 return;
