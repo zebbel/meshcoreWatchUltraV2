@@ -133,32 +133,54 @@ bool decode_sat(const Frame &frame, int64_t received_at_us, SatelliteStatus &out
     return true;
 }
 
-size_t build_configuration(uint8_t *out, size_t capacity) {
-    // VALSET version 0, RAM layer only, no persistent BBR/flash changes.
+namespace {
     struct Key { uint32_t id; uint16_t value; uint8_t width; };
-    constexpr Key keys[] = {
+    size_t build_valset(uint8_t *out, size_t capacity, const Key *keys, size_t count) {
+        size_t payload_size=4;
+        for (size_t i=0;i<count;++i) payload_size+=4+keys[i].width;
+        if (!out || capacity<payload_size+8) return 0;
+        out[0]=0xb5; out[1]=0x62; out[2]=cfg_class; out[3]=valset_id;
+        out[4]=static_cast<uint8_t>(payload_size); out[5]=static_cast<uint8_t>(payload_size>>8);
+        out[6]=0; out[7]=1; out[8]=0; out[9]=0; // version 0, RAM only
+        size_t offset=10;
+        for (size_t i=0;i<count;++i) {
+            const auto &key=keys[i];
+            put_u32(out+offset,key.id); offset+=4;
+            out[offset++]=static_cast<uint8_t>(key.value);
+            if (key.width==2) out[offset++]=static_cast<uint8_t>(key.value>>8);
+        }
+        uint8_t a=0,b=0;
+        for (size_t i=2;i<offset;++i) { a=static_cast<uint8_t>(a+out[i]); b=static_cast<uint8_t>(b+a); }
+        out[offset++]=a; out[offset++]=b;
+        return offset;
+    }
+}
+
+size_t build_configuration(uint8_t *out, size_t capacity, bool streaming) {
+    // Keep acquisition and navigation running at 1 Hz; only change UART output.
+    const uint16_t rate=streaming ? 1 : 0;
+    const Key keys[] = {
         {0x10740001u,1,1},    // UART1OUTPROT-UBX
         {0x10740002u,0,1},    // UART1OUTPROT-NMEA
         {0x30210001u,1000,2}, // RATE-MEAS, ms
         {0x30210002u,1,2},    // RATE-NAV
-        {0x20910007u,1,1},    // MSGOUT-UBX_NAV_PVT_UART1
-        {0x20910016u,1,1},    // MSGOUT-UBX_NAV_SAT_UART1
+        {0x20910007u,rate,1}, // MSGOUT-UBX_NAV_PVT_UART1
+        {0x20910016u,rate,1}, // MSGOUT-UBX_NAV_SAT_UART1
     };
-    constexpr size_t payload_size=4+5+5+6+6+5+5;
-    constexpr size_t frame_size=payload_size+8;
-    if (!out || capacity<frame_size) return 0;
-    out[0]=0xb5; out[1]=0x62; out[2]=cfg_class; out[3]=valset_id;
-    out[4]=static_cast<uint8_t>(payload_size); out[5]=0;
-    out[6]=0; out[7]=1; out[8]=0; out[9]=0;
-    size_t offset=10;
-    for (const auto &key:keys) {
-        put_u32(out+offset,key.id); offset+=4;
-        out[offset++]=static_cast<uint8_t>(key.value);
-        if (key.width==2) out[offset++]=static_cast<uint8_t>(key.value>>8);
-    }
-    uint8_t a=0,b=0;
-    for (size_t i=2;i<offset;++i) { a=static_cast<uint8_t>(a+out[i]); b=static_cast<uint8_t>(b+a); }
-    out[offset++]=a; out[offset++]=b;
-    return offset;
+    return build_valset(out,capacity,keys,sizeof keys/sizeof keys[0]);
+}
+
+size_t build_pvt_output_configuration(uint8_t *out, size_t capacity, bool enabled) {
+    const Key key{0x20910007u,static_cast<uint16_t>(enabled ? 1 : 0),1};
+    return build_valset(out,capacity,&key,1);
+}
+
+size_t build_poll(uint8_t *out, size_t capacity, uint8_t cls, uint8_t id) {
+    if (!out || capacity<poll_size) return 0;
+    out[0]=0xb5; out[1]=0x62; out[2]=cls; out[3]=id;
+    out[4]=0; out[5]=0;
+    out[6]=static_cast<uint8_t>(cls+id);
+    out[7]=static_cast<uint8_t>(4*cls+3*id);
+    return poll_size;
 }
 }

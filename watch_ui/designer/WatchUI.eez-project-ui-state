@@ -1207,7 +1207,8 @@
       "selectionFront": {},
       "selectionBack": {
         "0": {
-          "10": {
+          "10": {},
+          "12": {
             "$selected": true
           }
         }
@@ -1238,7 +1239,7 @@
   "showComponentDescriptions": true,
   "logsPanelFilter": "all",
   "selectedStylePropertyName": "",
-  "lvglPart": "INDICATOR",
+  "lvglPart": "MAIN",
   "lvglState": "DEFAULT",
   "lvglExpandedPropertiesGroup": [
     "BACKGROUND",

@@ -7,6 +7,7 @@
 #include "sdmmc_cmd.h"
 #include "esp_log.h"
 #include "esp_pm.h"
+#include "PowerLockDiagnostics.h"
 #include "sdkconfig.h"
 #if !CONFIG_PM_ENABLE
 #error "SD requires the production power-management configuration"
@@ -92,10 +93,10 @@ namespace hardware::sd {
                 auto err=esp_pm_lock_create(ESP_PM_NO_LIGHT_SLEEP, 0, "sd-active", &pm_lock);
                 if(err!=ESP_OK) return err;
             }
-            return esp_pm_lock_acquire(pm_lock);
+            return power_lock_diagnostics::acquire(pm_lock, power_lock_diagnostics::Id::sd_active);
         }
         void release_pm(){
-            if(esp_pm_lock_release(pm_lock)!=ESP_OK) std::abort();
+            if(power_lock_diagnostics::release(pm_lock, power_lock_diagnostics::Id::sd_active)!=ESP_OK) std::abort();
         }
         // Lock order: SD mutex -> PM lock -> Board gate -> SDK bus lock.
         esp_err_t acquire_bus(TickType_t timeout){

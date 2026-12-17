@@ -4,6 +4,7 @@
 #include "esp_log.h"
 #include "esp_timer.h"
 #include "esp_pm.h"
+#include "PowerLockDiagnostics.h"
 #include <algorithm>
 #include <stddef.h>
 
@@ -55,7 +56,7 @@ namespace {
     public:
         RenderBoost() {
             if (render_lock) {
-                const auto err = esp_pm_lock_acquire(render_lock);
+                const auto err = power_lock_diagnostics::acquire(render_lock, power_lock_diagnostics::Id::lvgl_render);
                 held_ = err == ESP_OK;
                 if (!held_) ESP_LOGW(tag, "Render CPU lock acquire failed: %s", esp_err_to_name(err));
             }
@@ -63,7 +64,7 @@ namespace {
         ~RenderBoost() {
             // A failed release is an invariant violation; do not silently leak
             // a global PM lock and prevent sleep. Match System's PM policy.
-            if (held_) ESP_ERROR_CHECK(esp_pm_lock_release(render_lock));
+            if (held_) ESP_ERROR_CHECK(power_lock_diagnostics::release(render_lock, power_lock_diagnostics::Id::lvgl_render));
         }
         RenderBoost(const RenderBoost &) = delete;
         RenderBoost &operator=(const RenderBoost &) = delete;

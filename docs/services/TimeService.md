@@ -63,3 +63,21 @@ if (services::time_service::read_utc(utc) == ESP_OK) {
 ```
 
 Release only TimeService's named request; retry cleanup after 5 s if needed. GPSService may use fresh position from an independent TimeService acquisition. Shutdown suspends acquisition reversibly. Historical [TimeService record](../TimeService.md).
+
+
+## Low-power GNSS sampling
+
+The GPS UART worker normally polls NAV-PVT and NAV-SAT. A polled UTC value can be
+older than its host receipt time, so it is not used as a clock correction.
+When TimeService is eligible to sync (including opportunistic synchronization)
+and cannot accept the current UTC snapshot, it sends a coalesced
+`gps::request_utc_sample()` hint to an active receiver. This is separate from
+named ownership and does not start GPS. The worker opens a short, acknowledged
+periodic NAV-PVT output window only after a poll indicates usable UTC, then returns
+to poll-only output. TimeService consumes the fresh naturally emitted observation
+under its original quality, age, timeout, RTC and independent ownership rules.
+
+If the driver switches to synchronized streaming, naturally emitted PVT messages
+provide the timed UTC observations directly. The sleep guard covers their expected
+UART receive windows; unexpected early buffered data is discarded before relearning
+the stream phase so it cannot be used as a delayed UTC observation.

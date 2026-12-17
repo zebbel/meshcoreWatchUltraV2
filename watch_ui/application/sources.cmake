@@ -7,6 +7,7 @@ set(WATCH_UI_APPLICATION_SOURCES
     "${CMAKE_CURRENT_LIST_DIR}/screens/InfoScreen.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/screens/MainScreen.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/screens/GPSScreen.cpp"
+    "${CMAKE_CURRENT_LIST_DIR}/screens/SleepScreen.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/screens/ChargingScreen.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/screens/PairingScreen.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/screens/ShutdownScreen.cpp"

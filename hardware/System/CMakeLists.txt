@@ -1,7 +1,7 @@
 idf_component_register(
     SRCS "System.cpp"
     INCLUDE_DIRS "include"
-    PRIV_REQUIRES
+    PRIV_REQUIRES PowerLockDiagnostics
         esp_pm
         esp_common
         log

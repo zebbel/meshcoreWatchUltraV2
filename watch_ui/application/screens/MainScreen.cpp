@@ -13,7 +13,7 @@ namespace watch_ui::application {
         constexpr int32_t full_scale = 256;
         constexpr int32_t neighbor_scale = 141;
         constexpr int32_t min_scale = 102;
-        constexpr uint32_t item_count = 4;
+        constexpr uint32_t item_count = 5;
 
         struct Item {
             lv_obj_t *slot;
@@ -27,6 +27,7 @@ namespace watch_ui::application {
             items[1] = {objects.contacts_slot, objects.contacts_button, "Contacts"};
             items[2] = {objects.activity_slot, objects.activity_button, "Activity"};
             items[3] = {objects.gps_slot, objects.gps_button, "GPS"};
+            items[4] = {objects.sleep_slot, objects.sleep_button, "Sleep"};
         }
 
         int32_t center_x(const lv_obj_t *obj){
@@ -246,6 +247,9 @@ namespace watch_ui::application {
             if(item.button == button){
                 if(button == objects.gps_button){
                     navigation::show(SCREEN_ID_GPS);
+                }
+                else if(button == objects.sleep_button){
+                    navigation::show(SCREEN_ID_SLEEP);
                 }
                 else if(button == objects.messages_button){
                     // Open Messages screen

@@ -4,6 +4,7 @@
 #include "esp_err.h"
 #include "esp_log.h"
 #include "esp_pm.h"
+#include "PowerLockDiagnostics.h"
 #include "esp_freertos_hooks.h"
 #include "driver/usb_serial_jtag.h"
 #include "Scheduler.h"
@@ -13,11 +14,12 @@
 #error "Enable PM, FreeRTOS tickless idle and USB Serial/JTAG automatic light-sleep protection in sdkconfig (see docs/DEVELOPMENT.md)."
 #endif
 
-// A saved sdkconfig may retain the profiling selections from Stage 9 even
-// after their Kconfig selectors have been removed. Refuse an incomplete
-// migration; do not silently discard the rest of the user's SDK settings.
-#if CONFIG_PM_PROFILING || CONFIG_ESP_TIMER_PROFILING || CONFIG_PM_LIGHT_SLEEP_CALLBACKS
-#error "Stage 9.6: disable PM_PROFILING, ESP_TIMER_PROFILING and PM_LIGHT_SLEEP_CALLBACKS in saved sdkconfig; see docs/DEVELOPMENT.md."
+// Only the callback facility is required. The collector registers at runtime.
+#if !CONFIG_PM_LIGHT_SLEEP_CALLBACKS || CONFIG_ESP_TIMER_PROFILING
+#error "Enable PM_LIGHT_SLEEP_CALLBACKS and leave ESP_TIMER_PROFILING off; reconfigure."
+#endif
+#if (defined(CONFIG_PM_PROFILING) && CONFIG_PM_PROFILING) != (defined(CONFIG_MESHCORE_SLEEP_DIAGNOSTICS_EXTENDED) && CONFIG_MESHCORE_SLEEP_DIAGNOSTICS_EXTENDED)
+#error "PM_PROFILING must match MESHCORE_SLEEP_DIAGNOSTICS_EXTENDED; reconfigure."
 #endif
 #if CONFIG_FREERTOS_HZ != 100 || CONFIG_FREERTOS_IDLE_TIME_BEFORE_SLEEP != 2
 #error "Production power policy requires CONFIG_FREERTOS_HZ=100 and CONFIG_FREERTOS_IDLE_TIME_BEFORE_SLEEP=2."
@@ -56,7 +58,7 @@ namespace hardware::system {
         // Protect boot before automatic light sleep is enabled. The hardware
         // coordinator supplies the initial PMU sample after AXP2101 init.
         ESP_ERROR_CHECK(esp_pm_lock_create(ESP_PM_NO_LIGHT_SLEEP, 0, "usb_vbus", &usb_sleep_lock));
-        ESP_ERROR_CHECK(esp_pm_lock_acquire(usb_sleep_lock));
+        ESP_ERROR_CHECK(power_lock_diagnostics::acquire(usb_sleep_lock, power_lock_diagnostics::Id::usb_vbus));
         usb_sleep_locked = true;
         // CPU frequency scaling and automatic light sleep
         // Suppress unnecessary ESP-IDF sleep information.
@@ -72,8 +74,16 @@ namespace hardware::system {
         if(hook_error != ESP_OK) ESP_LOGW("System", "USB host idle hook unavailable: %s; PMU IRQ and ordinary samples remain", esp_err_to_name(hook_error));
         else ESP_LOGI("System", "USB host edge monitor ready (CPU0 idle hook)");
         ESP_LOGI("System", "Power management configured: 80-%d MHz, automatic light sleep enabled, USB protection enabled; VBUS guard held pending PMU sample", max_cpu_mhz);
-        ESP_LOGI("System", "Production PM: 100 Hz, 20 ms idle threshold, SDK IRAM fast path enabled, profiling disabled");
+        ESP_LOGI("System", "Production PM: 100 Hz, 20 ms idle threshold, SDK IRAM fast path enabled, SDK lock profiling=%s",
+#if CONFIG_PM_PROFILING
+            "enabled"
+#else
+            "disabled"
+#endif
+        );
     }
+
+    bool usb_host_connected(){ return main_usb_host; }
 
     bool consume_usb_host_change(bool &connected){
         // Consume before reading to retain a racing producer's next edge.
@@ -90,11 +100,11 @@ namespace hardware::system {
         const bool hold = !valid || connected;
         if(hold == usb_sleep_locked) return;
         if(hold){
-            ESP_ERROR_CHECK(esp_pm_lock_acquire(usb_sleep_lock));
+            ESP_ERROR_CHECK(power_lock_diagnostics::acquire(usb_sleep_lock, power_lock_diagnostics::Id::usb_vbus));
             usb_sleep_locked = true;
             ESP_LOGI("System", "VBUS sleep guard acquired (%s)", valid ? "external power possible" : "PMU state unknown");
         }else{
-            ESP_ERROR_CHECK(esp_pm_lock_release(usb_sleep_lock));
+            ESP_ERROR_CHECK(power_lock_diagnostics::release(usb_sleep_lock, power_lock_diagnostics::Id::usb_vbus));
             usb_sleep_locked = false;
             ESP_LOGI("System", "VBUS sleep guard released (battery operation)");
         }

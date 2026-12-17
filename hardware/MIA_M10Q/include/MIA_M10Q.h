@@ -61,7 +61,7 @@ namespace hardware::gps {
         bool powered = false;       // Successful PMU enable, cleared on successful disable.
         bool power_known = true;    // False after a failed PMU operation.
         bool uart_active = false;
-        bool sleep_guard_active = false;
+        bool sleep_guard_active = false; // Held during UART transactions or guarded streaming windows.
         bool configured = false;   // CFG-VALSET ACK received in this session.
         FixType latest_fix = FixType::none;
         uint8_t satellites_used = 0;
@@ -85,6 +85,9 @@ namespace hardware::gps {
     // or an EventBus callback. A non-last release never stops the receiver.
     esp_err_t release(const char *consumer);
     bool has_request(const char *consumer);
+    // Nonblocking, coalescing hint for a fresh, naturally emitted PVT UTC sample.
+    // Does not acquire receiver ownership or power on GPS; TimeService owns its request.
+    void request_utc_sample();
     // Thread-safe cached copy, no UART/I2C access; current flags also checked for age.
     // Main is signalled by Scheduler on new PVT/state. No periodic EventBus broadcasts.
     Snapshot get_snapshot();

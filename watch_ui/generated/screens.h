@@ -19,7 +19,8 @@ enum ScreensEnum {
     SCREEN_ID_PAIRING = 6,
     SCREEN_ID_SHUTDOWN = 7,
     SCREEN_ID_GPS = 8,
-    _SCREEN_ID_LAST = 8
+    SCREEN_ID_SLEEP = 9,
+    _SCREEN_ID_LAST = 9
 };
 
 typedef struct _objects_t {
@@ -31,7 +32,16 @@ typedef struct _objects_t {
     lv_obj_t *pairing;
     lv_obj_t *shutdown;
     lv_obj_t *gps;
+    lv_obj_t *sleep;
     lv_obj_t *menu_carousel;
+    lv_obj_t *gps_slot;
+    lv_obj_t *gps_button;
+    lv_obj_t *gps_label;
+    lv_obj_t *gps_icon;
+    lv_obj_t *sleep_slot;
+    lv_obj_t *sleep_button;
+    lv_obj_t *sleep_label;
+    lv_obj_t *sleep_icon;
     lv_obj_t *messages_slot;
     lv_obj_t *messages_button;
     lv_obj_t *messages_label;
@@ -44,10 +54,6 @@ typedef struct _objects_t {
     lv_obj_t *activity_button;
     lv_obj_t *activity_label;
     lv_obj_t *activity_icon;
-    lv_obj_t *gps_slot;
-    lv_obj_t *gps_button;
-    lv_obj_t *gps_label;
-    lv_obj_t *gps_icon;
     lv_obj_t *status_battery_icon;
     lv_obj_t *status_battery_text;
     lv_obj_t *status_bluetooth_icon;
@@ -101,6 +107,9 @@ void tick_screen_shutdown();
 
 void create_screen_gps();
 void tick_screen_gps();
+
+void create_screen_sleep();
+void tick_screen_sleep();
 
 void tick_screen_by_id(enum ScreensEnum screenId);
 void tick_screen(int screen_index);

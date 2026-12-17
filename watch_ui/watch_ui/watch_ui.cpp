@@ -16,6 +16,7 @@
 #include "BHI260AP.h"
 #include "Startup.h"
 #include "PowerService.h"
+#include "SleepDiagnosticsService.h"
 #include "ui.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -169,6 +170,7 @@ void publish_display() {
 }
 void set_display_state(display::State state) {
     if (display_status.state == state) return;
+    services::sleep_diagnostics_service::observe_display(state == display::State::sleeping);
     display_status.state = state;
     screen_manager::set_context(state == display::State::awake, shutdown_hold);
     publish_display();

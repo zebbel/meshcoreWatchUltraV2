@@ -22,6 +22,7 @@ namespace hardware::gps::detail {
     public:
         ParseResult feed(uint8_t byte);
         void reset();
+        bool at_boundary() const { return step_==Step::sync1; }
         const Frame &frame() const { return frame_; }
     private:
         enum class Step { sync1, sync2, cls, id, len_lo, len_hi, payload, check_a, check_b };
@@ -43,5 +44,10 @@ namespace hardware::gps::detail {
     bool decode_pvt(const Frame &frame, int64_t received_at_us, Pvt &out);
     bool decode_sat(const Frame &frame, int64_t received_at_us, SatelliteStatus &out);
     // Writes UBX-CFG-VALSET (RAM only). Returns frame length, zero if capacity insufficient.
-    size_t build_configuration(uint8_t *out, size_t capacity);
+    size_t build_configuration(uint8_t *out, size_t capacity, bool streaming=false);
+    // Select only the automatic NAV-PVT output rate without changing the navigation engine.
+    size_t build_pvt_output_configuration(uint8_t *out, size_t capacity, bool enabled);
+    // Zero-length UBX request for a periodic/polled message.
+    constexpr size_t poll_size = 8;
+    size_t build_poll(uint8_t *out, size_t capacity, uint8_t cls, uint8_t id);
 }
