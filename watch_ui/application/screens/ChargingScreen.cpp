@@ -10,7 +10,7 @@ namespace watch_ui::application{
     namespace{
         void refresh_charging_screen() {
             const auto battery = hardware::axp2101::get_battery_state();
-            ui_helpers::set_percentage(objects.charge_percent_label, battery.percentage, battery.percentage_valid);
+            ui_helpers::set_text(objects.charge_percent_label, battery.percentage, "%");
             const int value = battery.percentage_valid ? battery.percentage : 0;
             if (objects.charge_prcentage_arc && lv_arc_get_value(objects.charge_prcentage_arc) != value) lv_arc_set_value(objects.charge_prcentage_arc, value);
         }

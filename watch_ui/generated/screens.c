@@ -769,6 +769,118 @@ void create_screen_sleep() {
     lv_obj_set_pos(obj, 0, 0);
     lv_obj_set_size(obj, 410, 502);
     lv_obj_set_style_bg_color(obj, lv_color_hex(0x000000), LV_PART_MAIN | LV_STATE_DEFAULT);
+    {
+        lv_obj_t *parent_obj = obj;
+        {
+            // sleep_enable_switch
+            lv_obj_t *obj = lv_switch_create(parent_obj);
+            objects.sleep_enable_switch = obj;
+            lv_obj_set_pos(obj, 0, -160);
+            lv_obj_set_size(obj, 77, 35);
+            lv_obj_set_style_align(obj, LV_ALIGN_CENTER, LV_PART_MAIN | LV_STATE_DEFAULT);
+        }
+        {
+            // sleep_percentage_value
+            lv_obj_t *obj = lv_label_create(parent_obj);
+            objects.sleep_percentage_value = obj;
+            lv_obj_set_pos(obj, 0, -100);
+            lv_obj_set_size(obj, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+            lv_obj_set_style_text_font(obj, &lv_font_montserrat_28, LV_PART_MAIN | LV_STATE_DEFAULT);
+            lv_obj_set_style_text_color(obj, lv_color_hex(0xffffff), LV_PART_MAIN | LV_STATE_DEFAULT);
+            lv_obj_set_style_align(obj, LV_ALIGN_CENTER, LV_PART_MAIN | LV_STATE_DEFAULT);
+            lv_label_set_text_static(obj, "82.4%");
+        }
+        {
+            // sleep_percentage_bar
+            lv_obj_t *obj = lv_bar_create(parent_obj);
+            objects.sleep_percentage_bar = obj;
+            lv_obj_set_pos(obj, -1, -67);
+            lv_obj_set_size(obj, 350, 18);
+            lv_bar_set_value(obj, 82.4, LV_ANIM_OFF);
+            lv_obj_set_style_align(obj, LV_ALIGN_CENTER, LV_PART_MAIN | LV_STATE_DEFAULT);
+            lv_obj_set_style_bg_color(obj, lv_color_hex(0x4fff00), LV_PART_INDICATOR | LV_STATE_DEFAULT);
+        }
+        {
+            // sleep_measured_time_label
+            lv_obj_t *obj = lv_label_create(parent_obj);
+            objects.sleep_measured_time_label = obj;
+            lv_obj_set_pos(obj, 58, 223);
+            lv_obj_set_size(obj, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+            lv_obj_set_style_text_color(obj, lv_color_hex(0xffffff), LV_PART_MAIN | LV_STATE_DEFAULT);
+            lv_obj_set_style_text_font(obj, &lv_font_montserrat_16, LV_PART_MAIN | LV_STATE_DEFAULT);
+            lv_label_set_text_static(obj, "Measurement Time");
+        }
+        {
+            // sleep_sleep_time_label
+            lv_obj_t *obj = lv_label_create(parent_obj);
+            objects.sleep_sleep_time_label = obj;
+            lv_obj_set_pos(obj, 250, 223);
+            lv_obj_set_size(obj, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+            lv_obj_set_style_text_color(obj, lv_color_hex(0xffffff), LV_PART_MAIN | LV_STATE_DEFAULT);
+            lv_obj_set_style_text_font(obj, &lv_font_montserrat_16, LV_PART_MAIN | LV_STATE_DEFAULT);
+            lv_label_set_text_static(obj, "Sleep Time");
+        }
+        {
+            // sleep_measured_time_value
+            lv_obj_t *obj = lv_label_create(parent_obj);
+            objects.sleep_measured_time_value = obj;
+            lv_obj_set_pos(obj, 58, 249);
+            lv_obj_set_size(obj, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+            lv_obj_set_style_text_color(obj, lv_color_hex(0xffffff), LV_PART_MAIN | LV_STATE_DEFAULT);
+            lv_obj_set_style_text_font(obj, &lv_font_montserrat_16, LV_PART_MAIN | LV_STATE_DEFAULT);
+            lv_label_set_text_static(obj, "10:00 min");
+        }
+        {
+            // sleep_sleep_time_value
+            lv_obj_t *obj = lv_label_create(parent_obj);
+            objects.sleep_sleep_time_value = obj;
+            lv_obj_set_pos(obj, 250, 249);
+            lv_obj_set_size(obj, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+            lv_obj_set_style_text_color(obj, lv_color_hex(0xffffff), LV_PART_MAIN | LV_STATE_DEFAULT);
+            lv_obj_set_style_text_font(obj, &lv_font_montserrat_16, LV_PART_MAIN | LV_STATE_DEFAULT);
+            lv_label_set_text_static(obj, "08:14 min");
+        }
+        {
+            // sleep_outside_sleep_label
+            lv_obj_t *obj = lv_label_create(parent_obj);
+            objects.sleep_outside_sleep_label = obj;
+            lv_obj_set_pos(obj, 58, 303);
+            lv_obj_set_size(obj, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+            lv_obj_set_style_text_color(obj, lv_color_hex(0xffffff), LV_PART_MAIN | LV_STATE_DEFAULT);
+            lv_obj_set_style_text_font(obj, &lv_font_montserrat_16, LV_PART_MAIN | LV_STATE_DEFAULT);
+            lv_label_set_text_static(obj, "Outside sleep");
+        }
+        {
+            // sleep_outside_sleep_value
+            lv_obj_t *obj = lv_label_create(parent_obj);
+            objects.sleep_outside_sleep_value = obj;
+            lv_obj_set_pos(obj, 58, 329);
+            lv_obj_set_size(obj, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+            lv_obj_set_style_text_color(obj, lv_color_hex(0xffffff), LV_PART_MAIN | LV_STATE_DEFAULT);
+            lv_obj_set_style_text_font(obj, &lv_font_montserrat_16, LV_PART_MAIN | LV_STATE_DEFAULT);
+            lv_label_set_text_static(obj, "01:46 min");
+        }
+        {
+            // sleep_window_label
+            lv_obj_t *obj = lv_label_create(parent_obj);
+            objects.sleep_window_label = obj;
+            lv_obj_set_pos(obj, 244, 303);
+            lv_obj_set_size(obj, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+            lv_obj_set_style_text_color(obj, lv_color_hex(0xffffff), LV_PART_MAIN | LV_STATE_DEFAULT);
+            lv_obj_set_style_text_font(obj, &lv_font_montserrat_16, LV_PART_MAIN | LV_STATE_DEFAULT);
+            lv_label_set_text_static(obj, "Measurements");
+        }
+        {
+            // sleep_window_value
+            lv_obj_t *obj = lv_label_create(parent_obj);
+            objects.sleep_window_value = obj;
+            lv_obj_set_pos(obj, 244, 329);
+            lv_obj_set_size(obj, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+            lv_obj_set_style_text_color(obj, lv_color_hex(0xffffff), LV_PART_MAIN | LV_STATE_DEFAULT);
+            lv_obj_set_style_text_font(obj, &lv_font_montserrat_16, LV_PART_MAIN | LV_STATE_DEFAULT);
+            lv_label_set_text_static(obj, "3");
+        }
+    }
     
     tick_screen_sleep();
 }

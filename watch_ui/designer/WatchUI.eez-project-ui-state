@@ -1,6 +1,6 @@
 {
   "navigation": {
-    "selectedUserPageObject": "[WatchUI.eez-project]:/userPages/7",
+    "selectedUserPageObject": "[WatchUI.eez-project]:/userPages/8",
     "selectedFontObject": "[WatchUI.eez-project]:/fonts/3",
     "subnavigationSelectedItems": {
       "variables-tab/sub-navigation/selected-item": "Global"
@@ -196,10 +196,10 @@
                 {
                   "type": "tab",
                   "id": "#205faf8d-9d6f-463e-8dc6-410ff2556a61",
-                  "name": "gps",
+                  "name": "sleep",
                   "component": "editor",
                   "config": {
-                    "objectPath": "[WatchUI.eez-project]:/userPages/7",
+                    "objectPath": "[WatchUI.eez-project]:/userPages/8",
                     "permanent": false
                   },
                   "icon": "svg:page"
@@ -1056,9 +1056,10 @@
       "selectionFront": {},
       "selectionBack": {
         "0": {
-          "0": {},
-          "1": {
-            "$selected": true
+          "0": {
+            "1": {
+              "$selected": true
+            }
           }
         }
       },
@@ -1226,6 +1227,29 @@
         "secondToPx": 200,
         "scrollLeft": 0
       }
+    },
+    "[WatchUI.eez-project]:/userPages/8[flow-state]": {
+      "selectionFront": {},
+      "selectionBack": {
+        "0": {
+          "2": {
+            "$selected": true
+          }
+        }
+      },
+      "transform": {
+        "translate": {
+          "x": -205,
+          "y": -251
+        },
+        "scale": 1
+      },
+      "timeline": {
+        "isEditorActive": false,
+        "position": 0,
+        "secondToPx": 200,
+        "scrollLeft": 0
+      }
     }
   },
   "activeOutputSection": 0,
@@ -1239,12 +1263,22 @@
   "showComponentDescriptions": true,
   "logsPanelFilter": "all",
   "selectedStylePropertyName": "",
-  "lvglPart": "MAIN",
+  "lvglPart": "INDICATOR",
   "lvglState": "DEFAULT",
   "lvglExpandedPropertiesGroup": [
     "BACKGROUND",
     "POSITION AND SIZE",
-    "TEXT"
+    "TEXT",
+    "LAYOUT",
+    "PADDING",
+    "MARGIN",
+    "BORDER",
+    "OUTLINE",
+    "SHADOW",
+    "IMAGE",
+    "LINE",
+    "ARC",
+    "MISCELLANEOUS"
   ],
   "showInactiveFlowsInDebugger": true,
   "globalFlowZoom": true,

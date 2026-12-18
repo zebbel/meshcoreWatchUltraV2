@@ -27,12 +27,6 @@ namespace watch_ui {
         bool automatic_navigation_changed = false;
         navigation::ScreenId timeout_page = navigation::none;
 
-        // Identifies pages that have an inactivity timeout.
-        bool interactive(){
-            const auto page = navigation::requested();
-            return page == SCREEN_ID_INFO || page == SCREEN_ID_MAIN || page == SCREEN_ID_GPS || page == SCREEN_ID_SHUTDOWN;
-        }
-
         void cancel_timeout(){
             if(timer::is_running(inactivity_timer)) (void)timer::stop(inactivity_timer);
             timeout_page = navigation::none;
@@ -41,7 +35,7 @@ namespace watch_ui {
         // Only ordinary pages use this global inactivity timer.
         void arm_timeout(){
             cancel_timeout();
-            if(held || !interactive() || pairing) return;
+            if(held || pairing) return;
             const auto status = display::get_status();
             if(status.state != display::State::awake || !status.requested_awake) return;
 
@@ -200,8 +194,7 @@ namespace watch_ui {
             Wrist activity alone never resets an already awake timer.
             */
             if(held) cancel_timeout();
-            else if(was_held || in.touch_activity || (interactive() && timeout_page != navigation::requested())) arm_timeout();
-            else if(!interactive() && timer::is_running(inactivity_timer)) cancel_timeout();
+            else if(was_held || in.touch_activity || timeout_page != navigation::requested()) arm_timeout();
         }
     }
 
@@ -309,11 +302,14 @@ namespace watch_ui {
         bool controller::on_timer(TimerId id){
             if(id != inactivity_timer) return false;
             // Recheck the hardware context before changing the display state.
-            if(!reconcile_watch_state(true) && !pairing && !held && interactive()){
+            if(!reconcile_watch_state(true) && !pairing && !held){
                 const auto status = display::get_status();
                 if(status.state == display::State::awake && status.requested_awake){
                     if(timeout_page != navigation::requested()) arm_timeout();
-                    else sleep_or_charge();
+                    else{
+                        cancel_timeout();
+                        display::sleep();
+                    }
                 }
             }
 

@@ -80,6 +80,17 @@ typedef struct _objects_t {
     lv_obj_t *gps_elapsed_value;
     lv_obj_t *gps_mode_label;
     lv_obj_t *gps_phase_label;
+    lv_obj_t *sleep_enable_switch;
+    lv_obj_t *sleep_percentage_value;
+    lv_obj_t *sleep_percentage_bar;
+    lv_obj_t *sleep_measured_time_label;
+    lv_obj_t *sleep_sleep_time_label;
+    lv_obj_t *sleep_measured_time_value;
+    lv_obj_t *sleep_sleep_time_value;
+    lv_obj_t *sleep_outside_sleep_label;
+    lv_obj_t *sleep_outside_sleep_value;
+    lv_obj_t *sleep_window_label;
+    lv_obj_t *sleep_window_value;
 } objects_t;
 
 extern objects_t objects;

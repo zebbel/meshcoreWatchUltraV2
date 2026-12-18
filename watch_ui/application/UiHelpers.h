@@ -15,10 +15,28 @@ namespace watch_ui::application::ui_helpers {
         return true;
     }
 
-    inline bool set_text(lv_obj_t *obj, uint32_t value) {
+    inline bool set_text(lv_obj_t *obj, uint32_t value, const char *suffix = "") {
         char text[16];
-        std::snprintf(text, sizeof(text), "%lu", static_cast<unsigned long>(value));
+        std::snprintf(text, sizeof(text), "%lu%s", static_cast<unsigned long>(value), suffix);
         return set_text(obj, text);
+    }
+
+    inline bool set_minuts_seconds(lv_obj_t *obj, uint32_t value){
+        char text[24];
+        std::snprintf(text, sizeof(text), "%02llu:%02llu", static_cast<unsigned long long>(value / 60), static_cast<unsigned long long>(value % 60));
+        return set_text(obj, text);
+    }
+
+    inline bool set_bar(lv_obj_t *obj, int32_t value, lv_anim_enable_t anim = LV_ANIM_OFF) {
+        if (!obj || lv_bar_get_value(obj) == value) return false;
+        lv_bar_set_value(obj, value, anim);
+        return true;
+    }
+
+    inline bool set_arc_value(lv_obj_t *arc, int32_t value) {
+        if (!arc || lv_arc_get_value(arc) == value) return false;
+        lv_arc_set_value(arc, value);
+        return true;
     }
 
     inline bool set_text_color(lv_obj_t *obj, lv_color_t color) {
@@ -38,18 +56,6 @@ namespace watch_ui::application::ui_helpers {
         if (!obj || lv_obj_has_state(obj, LV_STATE_DISABLED) == !enabled) return false;
         if (enabled) lv_obj_remove_state(obj, LV_STATE_DISABLED);
         else lv_obj_add_state(obj, LV_STATE_DISABLED);
-        return true;
-    }
-
-    inline bool set_percentage(lv_obj_t *label, unsigned percentage, bool valid = true) {
-        char text[8] = "--%";
-        if (valid) std::snprintf(text, sizeof(text), "%u%%", percentage);
-        return set_text(label, text);
-    }
-
-    inline bool set_arc_value(lv_obj_t *arc, int32_t value) {
-        if (!arc || lv_arc_get_value(arc) == value) return false;
-        lv_arc_set_value(arc, value);
         return true;
     }
 
