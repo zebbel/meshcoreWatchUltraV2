@@ -20,7 +20,8 @@ enum ScreensEnum {
     SCREEN_ID_SHUTDOWN = 7,
     SCREEN_ID_GPS = 8,
     SCREEN_ID_SLEEP = 9,
-    _SCREEN_ID_LAST = 9
+    SCREEN_ID_SLEEP_GUARDS = 10,
+    _SCREEN_ID_LAST = 10
 };
 
 typedef struct _objects_t {
@@ -33,6 +34,7 @@ typedef struct _objects_t {
     lv_obj_t *shutdown;
     lv_obj_t *gps;
     lv_obj_t *sleep;
+    lv_obj_t *sleep_guards;
     lv_obj_t *menu_carousel;
     lv_obj_t *gps_slot;
     lv_obj_t *gps_button;
@@ -91,6 +93,12 @@ typedef struct _objects_t {
     lv_obj_t *sleep_outside_sleep_value;
     lv_obj_t *sleep_window_label;
     lv_obj_t *sleep_window_value;
+    lv_obj_t *sleep_guard_gps_bar;
+    lv_obj_t *sleep_guard_gps_label;
+    lv_obj_t *sleep_guard_gps_value;
+    lv_obj_t *sleep_guard_sd_bar;
+    lv_obj_t *sleep_guard_sd_label;
+    lv_obj_t *sleep_guard_sd_value;
 } objects_t;
 
 extern objects_t objects;
@@ -121,6 +129,9 @@ void tick_screen_gps();
 
 void create_screen_sleep();
 void tick_screen_sleep();
+
+void create_screen_sleep_guards();
+void tick_screen_sleep_guards();
 
 void tick_screen_by_id(enum ScreensEnum screenId);
 void tick_screen(int screen_index);

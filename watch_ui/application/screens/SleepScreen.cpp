@@ -1,6 +1,7 @@
 #include "SleepScreen.h"
 #include "UiHelpers.h"
 #include "SleepDiagnosticsService.h"
+#include "Navigation.h"
 #include "screens.h"
 
 namespace watch_ui::application {
@@ -23,18 +24,10 @@ namespace watch_ui::application {
     }
 
     void SleepScreen::init() {
-        lv_obj_add_event_cb(objects.sleep_enable_switch, sleep_enable_switch_cb, LV_EVENT_VALUE_CHANGED, this);
+        subscribe(EventType::Swipe);
     }
 
     void SleepScreen::on_enter(){
-        const auto status = services::sleep_diagnostics_service::get_status();
-
-        if (status.enabled) {
-            lv_obj_add_state(objects.sleep_enable_switch, LV_STATE_CHECKED);
-        } else {
-            lv_obj_remove_state(objects.sleep_enable_switch, LV_STATE_CHECKED);
-        }
-
         refresh();
     }
 
@@ -44,14 +37,19 @@ namespace watch_ui::application {
 
     bool SleepScreen::on_event(const UIEvent &event){
         switch(event.type()){
-            
-            default:
-                return false;
-        }
-    }
+            case EventType::Swipe:
+                if(const auto *swipe = event.get_if<watch_ui::event::Swipe>()){
+                    if(swipe->direction == watch_ui::event::SwipeDirection::Left || swipe->direction == watch_ui::event::SwipeDirection::Right){
+                        navigation::show(SCREEN_ID_SLEEP_GUARDS);
+                        return true;
+                    }
+                }
+                break;
 
-    void SleepScreen::sleep_enable_switch_cb(lv_event_t *event){
-         auto *obj = lv_event_get_target_obj(event);
-        services::sleep_diagnostics_service::set_enabled(lv_obj_has_state(obj, LV_STATE_CHECKED));
+            default:
+                break;
+        }
+
+        return false;
     }
 }

@@ -888,6 +888,82 @@ void create_screen_sleep() {
 void tick_screen_sleep() {
 }
 
+void create_screen_sleep_guards() {
+    lv_obj_t *obj = lv_obj_create(0);
+    objects.sleep_guards = obj;
+    lv_obj_set_pos(obj, 0, 0);
+    lv_obj_set_size(obj, 410, 502);
+    lv_obj_set_style_bg_color(obj, lv_color_hex(0x000000), LV_PART_MAIN | LV_STATE_DEFAULT);
+    {
+        lv_obj_t *parent_obj = obj;
+        {
+            // sleep_guard_gps_bar
+            lv_obj_t *obj = lv_bar_create(parent_obj);
+            objects.sleep_guard_gps_bar = obj;
+            lv_obj_set_pos(obj, 0, -145);
+            lv_obj_set_size(obj, 350, 12);
+            lv_bar_set_value(obj, 34.2, LV_ANIM_OFF);
+            lv_obj_set_style_align(obj, LV_ALIGN_CENTER, LV_PART_MAIN | LV_STATE_DEFAULT);
+            lv_obj_set_style_bg_color(obj, lv_color_hex(0x4fff00), LV_PART_INDICATOR | LV_STATE_DEFAULT);
+        }
+        {
+            // sleep_guard_gps_label
+            lv_obj_t *obj = lv_label_create(parent_obj);
+            objects.sleep_guard_gps_label = obj;
+            lv_obj_set_pos(obj, 30, 74);
+            lv_obj_set_size(obj, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+            lv_obj_set_style_text_color(obj, lv_color_hex(0xffffff), LV_PART_MAIN | LV_STATE_DEFAULT);
+            lv_obj_set_style_text_font(obj, &lv_font_montserrat_16, LV_PART_MAIN | LV_STATE_DEFAULT);
+            lv_label_set_text_static(obj, "GPS");
+        }
+        {
+            // sleep_guard_gps_value
+            lv_obj_t *obj = lv_label_create(parent_obj);
+            objects.sleep_guard_gps_value = obj;
+            lv_obj_set_pos(obj, 30, 112);
+            lv_obj_set_size(obj, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+            lv_obj_set_style_text_color(obj, lv_color_hex(0xffffff), LV_PART_MAIN | LV_STATE_DEFAULT);
+            lv_obj_set_style_text_font(obj, &lv_font_montserrat_16, LV_PART_MAIN | LV_STATE_DEFAULT);
+            lv_label_set_text_static(obj, "205.2 s");
+        }
+        {
+            // sleep_guard_sd_bar
+            lv_obj_t *obj = lv_bar_create(parent_obj);
+            objects.sleep_guard_sd_bar = obj;
+            lv_obj_set_pos(obj, 0, -70);
+            lv_obj_set_size(obj, 350, 12);
+            lv_bar_set_value(obj, 2.1, LV_ANIM_OFF);
+            lv_obj_set_style_align(obj, LV_ALIGN_CENTER, LV_PART_MAIN | LV_STATE_DEFAULT);
+            lv_obj_set_style_bg_color(obj, lv_color_hex(0x4fff00), LV_PART_INDICATOR | LV_STATE_DEFAULT);
+        }
+        {
+            // sleep_guard_sd_label
+            lv_obj_t *obj = lv_label_create(parent_obj);
+            objects.sleep_guard_sd_label = obj;
+            lv_obj_set_pos(obj, 30, 149);
+            lv_obj_set_size(obj, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+            lv_obj_set_style_text_color(obj, lv_color_hex(0xffffff), LV_PART_MAIN | LV_STATE_DEFAULT);
+            lv_obj_set_style_text_font(obj, &lv_font_montserrat_16, LV_PART_MAIN | LV_STATE_DEFAULT);
+            lv_label_set_text_static(obj, "SD Card");
+        }
+        {
+            // sleep_guard_sd_value
+            lv_obj_t *obj = lv_label_create(parent_obj);
+            objects.sleep_guard_sd_value = obj;
+            lv_obj_set_pos(obj, 30, 187);
+            lv_obj_set_size(obj, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+            lv_obj_set_style_text_color(obj, lv_color_hex(0xffffff), LV_PART_MAIN | LV_STATE_DEFAULT);
+            lv_obj_set_style_text_font(obj, &lv_font_montserrat_16, LV_PART_MAIN | LV_STATE_DEFAULT);
+            lv_label_set_text_static(obj, "12.6 s");
+        }
+    }
+    
+    tick_screen_sleep_guards();
+}
+
+void tick_screen_sleep_guards() {
+}
+
 typedef void (*tick_screen_func_t)();
 tick_screen_func_t tick_screen_funcs[] = {
     tick_screen_main,
@@ -899,9 +975,10 @@ tick_screen_func_t tick_screen_funcs[] = {
     tick_screen_shutdown,
     tick_screen_gps,
     tick_screen_sleep,
+    tick_screen_sleep_guards,
 };
 void tick_screen(int screen_index) {
-    if (screen_index >= 0 && screen_index < 9) {
+    if (screen_index >= 0 && screen_index < 10) {
         tick_screen_funcs[screen_index]();
     }
 }
@@ -1014,4 +1091,5 @@ void create_screens() {
     create_screen_shutdown();
     create_screen_gps();
     create_screen_sleep();
+    create_screen_sleep_guards();
 }

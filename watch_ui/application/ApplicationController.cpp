@@ -204,6 +204,8 @@ namespace watch_ui {
             gestures.tap = true;
             gestures.double_tap = true;
             gestures.double_tap_ms = settings_store::current().double_tap_ms;
+            gestures.swipe = true;
+            gestures.swipe_distance_px = 60;
 
             input::configure_gestures(gestures);
 
