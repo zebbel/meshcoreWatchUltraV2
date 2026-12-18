@@ -25,14 +25,24 @@ namespace watch_ui::application {
 
     void SleepScreen::init() {
         subscribe(EventType::Swipe);
+
+        lv_obj_add_event_cb(objects.sleep_enable_switch, sleep_enable_switch_cb, LV_EVENT_VALUE_CHANGED, this);
     }
 
     void SleepScreen::on_enter(){
+        const auto status = services::sleep_diagnostics_service::get_status();
+
+        if (status.enabled) {
+            lv_obj_add_state(objects.sleep_enable_switch, LV_STATE_CHECKED);
+        } else {
+            lv_obj_remove_state(objects.sleep_enable_switch, LV_STATE_CHECKED);
+        }
+
         refresh();
     }
 
     void SleepScreen::on_wake(){
-        
+        refresh();
     }
 
     bool SleepScreen::on_event(const UIEvent &event){
@@ -51,5 +61,10 @@ namespace watch_ui::application {
         }
 
         return false;
+    }
+
+    void SleepScreen::sleep_enable_switch_cb(lv_event_t *event){
+         auto *obj = lv_event_get_target_obj(event);
+        services::sleep_diagnostics_service::set_enabled(lv_obj_has_state(obj, LV_STATE_CHECKED));
     }
 }

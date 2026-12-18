@@ -30,7 +30,7 @@ namespace watch_ui::application {
     }
 
     void SleepGuardScreen::on_wake(){
-        
+        refresh();
     }
 
     bool SleepGuardScreen::on_event(const UIEvent &event){
