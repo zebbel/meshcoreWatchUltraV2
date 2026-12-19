@@ -20,12 +20,20 @@ namespace hardware::cst9217 {
         constexpr int64_t retry_us = 20000;
         constexpr uint8_t max_failures = 3;
         constexpr uint8_t max_low_reports = 8;
+        constexpr uint8_t max_invalid_reports = 8;
+        constexpr int64_t recovery_initial_us = 1000000;
+        constexpr int64_t recovery_max_us = 60000000;
+        constexpr int64_t recovery_stable_us = 10000000;
+        constexpr int64_t invalid_log_interval_us = 5000000;
         constexpr uint16_t portrait_width = 410, portrait_height = 502;
         i2c_master_dev_handle_t dev = nullptr;
         bool irq_configured = false, handler_added = false, wake_enabled = false;
         bool servicing = false;
-        uint8_t failures = 0, low_reports = 0, primary_id = 0xff;
-        int64_t next_read_us = 0;
+        uint8_t failures = 0, low_reports = 0, invalid_streak = 0, primary_id = 0xff;
+        bool discard_until_release = false;
+        int64_t next_read_us = 0, next_recovery_us = 0;
+        int64_t recovery_delay_us = recovery_initial_us, recovered_at_us = -1;
+        int64_t next_invalid_log_us = 0;
         Status current{}; // Main only.
         portMUX_TYPE mux = portMUX_INITIALIZER_UNLOCKED;
         Status published{};
@@ -132,16 +140,43 @@ namespace hardware::cst9217 {
             const auto e = arm_wake();
             return e == ESP_OK ? gpio_intr_enable(irq) : e;
         }
+        void schedule_recovery_backoff() {
+            next_recovery_us = scheduler::now_us() + recovery_delay_us;
+            scheduler::request_deadline(next_recovery_us);
+            ESP_LOGW(tag, "Touch recovery retry in %lu s",
+                     static_cast<unsigned long>(recovery_delay_us / 1000000));
+            recovery_delay_us = recovery_delay_us < recovery_max_us / 2
+                ? recovery_delay_us * 2 : recovery_max_us;
+        }
         esp_err_t fault(esp_err_t reason) {
+            const bool new_fault = current.state != State::fault;
+            // Do not turn a finger that was held across a controller reset
+            // into a new press. An observed neutral report ends suppression.
+            discard_until_release |= current.pressed;
             const auto masked = mask_irq();
             take_irq();
             servicing = false;
-            failures = low_reports = 0;
+            failures = low_reports = invalid_streak = 0;
             current.state = State::fault;
             current.last_error = reason;
+            // WatchUI sees a fault/invalid snapshot, not a valid release.
+            // Preserve the existing core release hint for a held contact.
             release_contact();
             publish_status();
-            ESP_LOGE(tag,"Touch fault: %s; IRQ cleanup=%s; explicit mode request retries",esp_err_to_name(reason),esp_err_to_name(masked));
+            ESP_LOGE(tag,"Touch fault: %s; IRQ cleanup=%s; automatic recovery enabled",
+                     esp_err_to_name(reason),esp_err_to_name(masked));
+            if(new_fault) {
+                const auto now = scheduler::now_us();
+                // A reset may identify successfully but still fault again,
+                // e.g. a stuck IRQ. Rate-limit these rapid re-faults as well.
+                if(recovered_at_us >= 0 && now - recovered_at_us < recovery_stable_us) {
+                    schedule_recovery_backoff();
+                } else {
+                    recovery_delay_us = recovery_initial_us;
+                    next_recovery_us = now;
+                    scheduler::request_deadline(next_recovery_us);
+                }
+            }
             return reason;
         }
         esp_err_t create_transport() {
@@ -218,12 +253,24 @@ namespace hardware::cst9217 {
             current.firmware_version = fw;
             return ESP_OK;
         }
-        esp_err_t start_normal(Mode mode) {
+        esp_err_t sleep_controller() {
+            auto e = select_mode(0xd101);
+            if(e == ESP_OK) e = write_reg(0xd105);
+            return e;
+        }
+        void publish_mode(Mode mode) {
+            current.mode = mode;
+            current.state = mode == Mode::sleeping ? State::sleeping : State::ready;
+            current.last_error = ESP_OK;
+            if(mode == Mode::sleeping) discard_until_release = false;
+            publish_status();
+        }
+        esp_err_t reset_to_mode(Mode mode) {
             auto e = mask_irq();
             if(e != ESP_OK) return fault(e);
             take_irq();
             servicing = false;
-            failures = low_reports = 0;
+            failures = low_reports = invalid_streak = 0;
             release_contact();
             // Both display and touch retain ALDO2. Touch also works if panel
             // startup failed before enabling the rail. Never turn it off here.
@@ -231,16 +278,17 @@ namespace hardware::cst9217 {
             if(e == ESP_OK) settle(20);
             if(e == ESP_OK) e = create_transport();
             if(e == ESP_OK) e = reset_and_identify();
-            if(e == ESP_OK) e = arm_irq();
+            // When sleeping is requested, do not briefly arm touch IRQ/wake
+            // or publish an intermediate ready state as part of recovery.
+            if(e == ESP_OK) e = mode == Mode::sleeping ? sleep_controller() : arm_irq();
             if(e != ESP_OK) return fault(e);
-            current.mode = mode;
-            current.state = State::ready;
-            current.last_error = ESP_OK;
-            publish_status();
-            scheduler::wake(); // Handle IRQ already low at initialization.
-            ESP_LOGI(tag,"Ready: chip=0x%04x, I2C=0x%02x, native=%ux%u, fw=0x%08lx, GPIO12 wake, mode=%s",
+            publish_mode(mode);
+            if(mode != Mode::sleeping) scheduler::wake(); // Handle an already low IRQ.
+            ESP_LOGI(tag,"%s: chip=0x%04x, I2C=0x%02x, native=%ux%u, fw=0x%08lx, GPIO12 wake=%s, mode=%s",
+                     mode == Mode::sleeping ? "Sleeping" : "Ready",
                      unsigned(current.chip_id), unsigned(address), unsigned(current.native_width), unsigned(current.native_height),
-                     static_cast<unsigned long>(current.firmware_version),mode == Mode::active ? "active" : "wake_only");
+                     static_cast<unsigned long>(current.firmware_version), mode == Mode::sleeping ? "off" : "on",
+                     mode == Mode::sleeping ? "sleeping" : mode == Mode::active ? "active" : "wake_only");
             return ESP_OK;
         }
         esp_err_t apply_mode(Mode mode) {
@@ -250,46 +298,82 @@ namespace hardware::cst9217 {
                 return ESP_OK;
             }
             if(current.state == State::sleeping && mode == Mode::sleeping) return ESP_OK;
-            if(current.state != State::ready) {
-                auto e = start_normal(mode == Mode::sleeping ? Mode::wake_only : mode);
-                if(e != ESP_OK || mode != Mode::sleeping) return e;
-            }
+            if(current.state != State::ready) return reset_to_mode(mode);
             auto e = mask_irq();
             if(e != ESP_OK) return fault(e);
             take_irq();
             servicing = false;
             release_contact();
-            e = select_mode(0xd101);
-            if(e == ESP_OK) e = write_reg(0xd105); // No touch wake in this mode.
+            e = sleep_controller(); // No touch wake in this mode.
             if(e != ESP_OK) return fault(e);
-            current.mode = Mode::sleeping;
-            current.state = State::sleeping;
-            current.last_error = ESP_OK;
-            publish_status();
+            publish_mode(mode);
             return ESP_OK;
         }
+        esp_err_t recover(Mode mode) {
+            ++current.recovery_attempts;
+            publish_status();
+            ESP_LOGW(tag, "Touch recovery attempt %lu", static_cast<unsigned long>(current.recovery_attempts));
+            const auto e = reset_to_mode(mode);
+            if(e == ESP_OK) {
+                ++current.successful_recoveries;
+                recovered_at_us = scheduler::now_us();
+                next_recovery_us = 0;
+                publish_status();
+                ESP_LOGI(tag, "Touch recovery succeeded (%lu/%lu)",
+                         static_cast<unsigned long>(current.successful_recoveries),
+                         static_cast<unsigned long>(current.recovery_attempts));
+            } else {
+                schedule_recovery_backoff();
+            }
+            return e;
+        }
         struct Point { uint16_t x=0, y=0; uint8_t id=0xff; };
-        esp_err_t report() {
+        enum class ReportKind : uint8_t { valid, malformed, io_error };
+        struct ReportResult {
+            ReportKind kind;
+            esp_err_t error = ESP_OK;
+            bool active_contact = false;
+        };
+        ReportResult reject_report(const char *reason, const uint8_t (&b)[15]) {
+            ++current.invalid_reports;
+            const auto now = current.sampled_at_us;
+            if(now >= next_invalid_log_us) {
+                next_invalid_log_us = now + invalid_log_interval_us;
+                ESP_LOGW(tag, "Malformed D000 report (%s, total=%lu, GPIO12=%d): "
+                         "%02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x",
+                         reason, static_cast<unsigned long>(current.invalid_reports), gpio_get_level(irq),
+                         unsigned(b[0]), unsigned(b[1]), unsigned(b[2]), unsigned(b[3]), unsigned(b[4]),
+                         unsigned(b[5]), unsigned(b[6]), unsigned(b[7]), unsigned(b[8]), unsigned(b[9]),
+                         unsigned(b[10]), unsigned(b[11]), unsigned(b[12]), unsigned(b[13]), unsigned(b[14]));
+            }
+            return {ReportKind::malformed, ESP_ERR_INVALID_RESPONSE};
+        }
+        ReportResult report() {
             uint8_t b[15]{}; // 2 contacts x 5 bytes + 5 protocol bytes.
             auto e = read_reg(0xd000, b, sizeof(b));
             if(e != ESP_OK) {
                 ESP_LOGW(tag, "Touch report D000 read failed: %s", esp_err_to_name(e));
-                return e;
+                return {ReportKind::io_error, e};
             }
             const uint8_t ack[] = {0xd0, 0x00, 0xab};
             e = i2c_master_transmit(dev, ack, sizeof(ack), io_timeout_ms);
             if(e != ESP_OK) {
                 ESP_LOGW(tag, "Touch report D000AB ACK failed: %s", esp_err_to_name(e));
-                return e;
+                return {ReportKind::io_error, e};
             }
-            // SensorLib's empty sentinels, cover gesture and release/no-contact
-            // reports yield no pointer. Malformed nonempty reports are errors.
+            current.sampled_at_us = scheduler::now_us();
+            // The read AND ACK succeeded. Empty sentinels, cover gestures
+            // and releases yield no pointer; malformed payloads are distinct
+            // from transport failures even when the SDK uses the same error.
             Point points[2]{};
             unsigned n = 0;
             if(b[0] != 0xab && b[0] != 0x00) {
-                if(b[6] != 0xab || (b[5] & 0x7f) > 2) return ESP_ERR_INVALID_RESPONSE;
+                if(b[6] != 0xab) return reject_report("marker", b);
+                // The vendor treats cover gestures separately from finger
+                // count; count bytes are not contact data for this gesture.
                 if(!(b[4] & 0x80)) {
                     const unsigned count = b[5] & 0x7f;
+                    if(count > 2) return reject_report("contact count", b);
                     for(unsigned i=0; i<count; ++i) {
                         const auto *p = b + (i == 0 ? 0 : 7);
                         const uint8_t id = p[0] >> 4;
@@ -297,16 +381,24 @@ namespace hardware::cst9217 {
                         if(event != 0x06) continue; // Only documented active contact.
                         const uint16_t x = (uint16_t(p[1]) << 4) | (p[3] >> 4);
                         const uint16_t y = (uint16_t(p[2]) << 4) | (p[3] & 0x0f);
-                        if(id >= 2 || x >= portrait_width || y >= portrait_height || (n && points[0].id == id)) return ESP_ERR_INVALID_RESPONSE;
+                        if(id >= 2) return reject_report("contact ID", b);
+                        if(x >= portrait_width || y >= portrait_height) return reject_report("coordinates", b);
+                        if(n && points[0].id == id) return reject_report("duplicate ID", b);
                         points[n++] = {x,y,id};
                     }
                 }
             }
-            current.sampled_at_us = scheduler::now_us();
             current.last_error = ESP_OK;
             if(!n) {
+                discard_until_release = false;
                 if(current.pressed) release_contact(); else publish_status();
-                return ESP_OK;
+                return {ReportKind::valid};
+            }
+            if(discard_until_release) {
+                // It is a real held contact for stuck-low accounting, but
+                // never forward it as a new press after recovery.
+                publish_status();
+                return {ReportKind::valid, ESP_OK, true};
             }
             // Keep the primary finger across report order changes. If it lifts,
             // release before selecting a different finger, never jump a drag.
@@ -321,7 +413,7 @@ namespace hardware::cst9217 {
             publish_status();
             if(!was_pressed) notify(events::TouchPressed{p.x,p.y});
             else if(moved) notify(events::TouchMoved{p.x,p.y});
-            return ESP_OK;
+            return {ReportKind::valid, ESP_OK, true};
         }
     }
 
@@ -343,7 +435,8 @@ namespace hardware::cst9217 {
     }
     esp_err_t init() {
         if(current.state == State::ready || current.state == State::sleeping) return ESP_OK;
-        return start_normal(Mode::wake_only);
+        if(current.state == State::fault) return recover(get_status().requested_mode);
+        return reset_to_mode(Mode::wake_only);
     }
     void loop() {
         Mode mode;
@@ -352,7 +445,13 @@ namespace hardware::cst9217 {
         mode = requested;
         mode_pending = false;
         portEXIT_CRITICAL(&mux);
-        if(changed) apply_mode(mode);
+        if(current.state == State::fault) {
+            if(changed || scheduler::now_us() >= next_recovery_us) recover(mode);
+            else scheduler::request_deadline(next_recovery_us);
+            // Publish the recovery result before servicing any next report.
+            return;
+        }
+        if(changed && apply_mode(mode) != ESP_OK) return;
         if(current.state != State::ready) return;
         const auto now = scheduler::now_us();
         if(!servicing) {
@@ -363,33 +462,49 @@ namespace hardware::cst9217 {
             next_read_us = now;
         }
         if(now < next_read_us) { scheduler::request_deadline(next_read_us); return; }
-        const auto e = report();
-        if(e != ESP_OK) {
-            low_reports = 0;
-            current.last_error = e;
-            publish_status();
+        const auto result = report();
+        if(result.kind == ReportKind::io_error) {
+            low_reports = invalid_streak = 0;
+            ++current.io_failures;
+            current.sampled_at_us = scheduler::now_us();
+            current.last_error = result.error;
+            publish_status(); // Invalidates the existing contact in WatchUI.
             if(++failures >= max_failures) {
-                ESP_LOGE(tag, "Touch report failed %u consecutive times; last=%s, GPIO12=%d",
-                         unsigned(failures), esp_err_to_name(e), gpio_get_level(irq));
-                fault(e);
+                ESP_LOGE(tag, "Touch I2C failed %u consecutive times; last=%s, GPIO12=%d",
+                         unsigned(failures), esp_err_to_name(result.error), gpio_get_level(irq));
+                fault(result.error);
                 return;
             }
+            // No successful ACK: the transport may need another attempt.
         } else {
             failures = 0;
-            // A valid held contact can keep producing reports while IRQ stays low.
-            // Do not mistake a sustained touch for an unresponsive controller.
-            // Only count consecutive successful reports with NO active contact
-            // and a continuously asserted IRQ toward the stuck-low limit.
+            if(result.kind == ReportKind::malformed) {
+                // Publish an invalid snapshot rather than fabricating a
+                // release. The UI tracker cancels and waits for valid release.
+                current.last_error = result.error;
+                publish_status();
+                if(++invalid_streak >= max_invalid_reports) {
+                    ESP_LOGE(tag, "Touch discarded %u consecutive malformed ACKed reports", unsigned(invalid_streak));
+                    fault(result.error);
+                    return;
+                }
+            } else {
+                invalid_streak = 0;
+            }
+            // Both valid and malformed reports have been acknowledged. If
+            // the line is high, there is no outstanding level interrupt:
+            // rearm immediately rather than reading the old report again.
             if(gpio_get_level(irq) != 0) {
                 servicing = false;
                 low_reports = 0;
-                // A pulse latched before masking can cause one extra report;
-                // don't discard a new notification during rearm.
+                // Preserve pending notifications that raced with the ACK.
                 const auto armed = arm_irq();
                 if(armed != ESP_OK) fault(armed);
                 return;
             }
-            if(current.pressed) {
+            // A valid held contact (including one suppressed after reset)
+            // may keep IRQ low. Only count reports without a valid contact.
+            if(result.active_contact) {
                 low_reports = 0;
             } else if(++low_reports >= max_low_reports) {
                 ESP_LOGE(tag, "GPIO12 stayed low after %u acknowledged reports without an active contact",
