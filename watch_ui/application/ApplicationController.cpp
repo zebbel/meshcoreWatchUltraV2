@@ -321,17 +321,17 @@ namespace watch_ui {
             }
         }
 
-        bool controller::on_timer(TimerId id){
-            if(id != inactivity_timer) return false;
-            // Recheck the hardware context before changing the display state.
-            if(!reconcile_watch_state(true) && !pairing && !held && !keep_awake()){
+        bool controller::on_timer(TimerId id) {
+            if (id != inactivity_timer) return false;
+
+            if (!reconcile_watch_state(true) && !pairing && !held && !keep_awake()) {
                 const auto status = display::get_status();
-                if(status.state == display::State::awake && status.requested_awake){
-                    if(timeout_page != navigation::requested()) arm_timeout();
-                    else{
-                        cancel_timeout();
-                        display::sleep();
-                    }
+
+                if (status.state == display::State::awake && status.requested_awake) {
+                    if (timeout_page != navigation::requested())
+                        arm_timeout();
+                    else
+                        sleep_or_charge();
                 }
             }
 

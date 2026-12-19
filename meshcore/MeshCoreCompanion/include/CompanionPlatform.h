@@ -26,6 +26,10 @@ namespace meshcore {
         esp_err_t (*gps_status)(GpsCliStatus &) = nullptr;
         esp_err_t (*request_gps_position)() = nullptr;
         esp_err_t (*request_gps_sync)() = nullptr;
+        // Authenticated Bluetooth self-info and self-telemetry only. Reads the
+        // actual GNSS cache independently of advert source/sharing; never use
+        // for RF/export. Self-info applies the configured source separately.
+        CompanionPosition (*local_gps_position)(const NodeSettings &settings) = nullptr;
     };
     // For ordinary adverts and export, require sharing for both sources. The
     // authenticated local APP_START reply alone may read configured manual

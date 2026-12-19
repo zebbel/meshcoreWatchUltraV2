@@ -11,9 +11,14 @@ namespace meshcore::companion::wire {
         static_assert(sizeof(BleTransportAdapter::Frame::data)>=148);
         enum Error : uint8_t { unsupported=1, not_found=2, table_full=3, bad_state=4, io_error=5, illegal_arg=6 };
         inline CompanionPosition selected_position(const NodeSettings &s,const CompanionPlatform &p){
-            // APP_START: local manual configuration remains readable only
-            // when manual source is selected. GPS still requires sharing.
-            return select_position(s,p,true);
+            // Authenticated APP_START reports the selected position source
+            // independently of RF advert sharing. Never fall back between sources.
+            if(!s.gps_source)return select_position(s,p,true);
+            if(!p.local_gps_position)return {};
+            const auto fix=p.local_gps_position(s);
+            if(!fix.valid||fix.latitude_e6<-90000000||fix.latitude_e6>90000000||
+               fix.longitude_e6<-180000000||fix.longitude_e6>180000000)return {};
+            return fix;
         }
         using native_wire::put32;
         using native_wire::get32;

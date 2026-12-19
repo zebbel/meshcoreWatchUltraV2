@@ -2,7 +2,7 @@
 
 [Services](README.md) · [Header](../../services/GPSService/include/GPSService.h) · [MIA-M10Q](../hardware/MIA_M10Q.md)
 
-Namespace `services::gps_service`. Main-owned policy; no additional worker. Saved MeshCore settings determine disabled/periodic/continuous/on-demand application acquisition. Temporary one-shot and continuous UI requests are independent. TimeService may also hold a named GNSS request. Position sharing is separate from acquisition: GPS-selected sharing requires permission, applied policy match and eligible cache; never falls back to manual position.
+Namespace `services::gps_service`. Main-owned policy; no additional worker. Saved MeshCore settings determine disabled/periodic/continuous/on-demand application acquisition. Temporary one-shot and continuous UI requests are independent. TimeService may also hold a named GNSS request. Position sharing is separate from acquisition: GPS-selected RF sharing requires permission, applied policy match and eligible cache; never falls back to manual position. Authenticated Bluetooth self-telemetry reads the actual GPS cache independently of advert/source preferences, with the same cache and fix validation. Authenticated Bluetooth SELF_INFO reads the selected position source independently of sharing: saved manual coordinates or eligible GPS position, including 2D fixes, without falling back between sources.
 
 ```mermaid
 flowchart TD
@@ -88,7 +88,7 @@ Upstream v1.19.0 `GpsGuard.h` is optional (`GPS_GUARD`). Its reference fence, HD
 | `mode, effective_mode, phase` | Saved-config mode, effective override mode and acquisition phase. |
 | `owns_receiver, continuous_requested, position_requested` | This service ownership and temporary requests. |
 | `next_acquisition_us, acquisition_deadline_us, next_release_retry_us, last_fix_us` | Absolute monotonic times; -1 unavailable. |
-| `acquisition_started_us, acquisition_finished_us, acquisition_elapsed_seconds` | Latest acquisition start (stream request in On-demand) to first accepted fix or termination; monotonic seconds computed by `get_status()`, retained until the next acquisition. Start -1 means no acquisition yet; finish -1 means still acquiring when start is valid. Independent of satellite message validity. No additional event or timer. |
+| `acquisition_started_us, acquisition_finished_us, acquisition_elapsed_seconds` | Latest successful GPSService receiver request to first observed valid fix or service release/fault; monotonic seconds computed by `get_status()`, retained until the next receiver request. On-demand UART windows and one-shot timeouts do not reset or stop this timer. Start -1 means no acquisition yet; finish -1 means still acquiring when start is valid. Independent of satellite message validity. No additional event or timer. |
 | `attempts, acquisitions_with_fix, acquisition_failures, timeouts, receiver_faults` | Acquisition counters. |
 | `last_error, release_error` | Service/cleanup errors. |
 | `receiver_state, powered, power_known, receiver_configured` | Receiver lifecycle and hardware validity. |
@@ -127,7 +127,7 @@ if(gps.acquisition_started_us >= 0){
 }
 ```
 
-The value is updated at read time even without satellite data. Refresh on existing GPS events or a display-awake screen timer if a regular one-second update is desired before the first NAV-SAT message. It freezes at the first accepted position fix (including in continuous mode), or at cancellation, timeout or receiver fault. It describes GPSService ownership, not a TimeService-only request.
+The value is updated at read time even without satellite data. Refresh on existing GPS events or a display-awake screen timer if a regular one-second update is desired before the first NAV-SAT message. It freezes at the first observed valid position fix or at receiver release/fault, including periodic timeout. In On-demand mode the receiver request starts the timer even while UART is quiet; opening, closing and reopening the GPS screen, one-shot refreshes and their timeouts do not reset or freeze it. An independent TimeService stream can supply the first observed fix. Elapsed time in On-demand measures GPSService ownership until the first observed fix, not the receiver’s internal time-to-first-fix (the chip may have acquired its fix earlier while UART output was quiet). There is no additional task, timer or periodic wake.
 
 ## Live satellite diagnostics
 
@@ -160,4 +160,4 @@ if (meshcore::get_settings(settings)) {
 }
 ```
 
-Use `set_live_view(true)` on GPS screen entry while awake and on wake; call `set_live_view(false)` on sleep and exit. It does not enable GPS or change saved mode. The existing temporary continuous override remains independent. Use `receiver_streaming`, `powered`, `receiver_state`, `wake_lead_ms`, and position/satellite validity to distinguish quiet operation from live observations. Satellite data is unavailable while quiet; a retained position is not a new fix. A one-shot ends on an eligible fix or timeout even with the screen off. MeshCore responses are never delayed and no additional RF response is generated after the refresh; the next request can use the cache only if still fresh.
+Use `set_live_view(true)` on GPS screen entry while awake and on wake; call `set_live_view(false)` on sleep and exit. It does not enable GPS or change saved mode. The existing temporary continuous override remains independent. Use `receiver_streaming`, `powered`, `receiver_state`, `wake_lead_ms`, and position/satellite validity to distinguish quiet operation from live observations. Satellite data is unavailable while quiet; a retained position is not a new fix. A one-shot ends on an eligible fix or timeout even with the screen off. MeshCore responses, including authenticated Bluetooth self-telemetry, are never delayed and no additional response is generated after the refresh; the next request can use the cache only if still fresh. Self-telemetry does not require RF position sharing or the GPS advert source. Cayenne LPP GPS requires a valid altitude (3D/combined fix), so a 2D position alone is not encoded.

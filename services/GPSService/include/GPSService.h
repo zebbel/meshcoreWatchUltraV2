@@ -54,8 +54,9 @@ namespace services::gps_service {
         // Negative deadlines/timestamp mean unavailable. All times are monotonic us.
         int64_t next_acquisition_us=-1, acquisition_deadline_us=-1;
         int64_t next_release_retry_us=-1, last_fix_us=-1;
-        // Latest position acquisition, including continuous mode. Retained until
-        // the next attempt; finish at first valid fix or termination.
+        // Latest GPSService receiver session. Retained until the next successful
+        // receiver request; finish at first observed valid fix or release.
+        // In On-demand mode, opening/closing UART windows never resets this time.
         int64_t acquisition_started_us=-1, acquisition_finished_us=-1;
         uint32_t acquisition_elapsed_seconds=0; // Recomputed by get_status().
         uint32_t attempts=0, acquisitions_with_fix=0, acquisition_failures=0;

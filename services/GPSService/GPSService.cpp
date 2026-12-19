@@ -90,6 +90,10 @@ namespace {
             state.satellites[i]={v.gnss_id,v.sv_id,v.cn0_dbhz,v.quality,v.used};
         }
     }
+    void finish_elapsed(int64_t now){
+        if(state.acquisition_started_us>=0 && state.acquisition_finished_us<0)
+            state.acquisition_finished_us=now<state.acquisition_started_us?state.acquisition_started_us:now;
+    }
     void observe(const gps::Snapshot &s,int64_t now){
         observe_satellites(s);
         age_satellites(state,now);
@@ -116,10 +120,14 @@ namespace {
         // A live flag must describe the cached observation itself.
         live_observed=live_observed && p.received_at_us==state.position.received_at_us;
         age_position(state,now,live_observed);
-    }
-    void finish_elapsed(int64_t now){
-        if(state.acquisition_started_us>=0 && state.acquisition_finished_us<0)
-            state.acquisition_finished_us=now<state.acquisition_started_us?state.acquisition_started_us:now;
+        // On-demand's elapsed timer belongs to GPSService's powered session,
+        // not to a particular UART window. A fresh fix from TimeService also
+        // counts; the retained cache alone must never finish the new timer.
+        if(live_observed && state.owns_receiver && state.effective_mode==Mode::on_demand &&
+           state.phase!=Phase::releasing){
+            state.last_fix_us=p.received_at_us;
+            finish_elapsed(p.received_at_us);
+        }
     }
     void age_elapsed(Status &s,int64_t now){
         if(s.acquisition_started_us<0){s.acquisition_elapsed_seconds=0;return;}
@@ -258,6 +266,7 @@ namespace {
             state.owns_receiver=true;
             state.phase=Phase::waiting;
             state.next_acquisition_us=-1;
+            state.acquisition_started_us=now;state.acquisition_finished_us=-1;
             state.last_error=ESP_OK;state.release_error=ESP_OK;
             ESP_LOGI(tag,"On-demand GPS receiver requested");
         }
@@ -273,7 +282,6 @@ namespace {
             const bool wanted=state.position_requested || state.live_view_requested;
             if(wanted && !demand_active){
                 increment(state.attempts);attempt_has_fix=false;
-                state.acquisition_started_us=now;state.acquisition_finished_us=-1;
                 state.last_error=ESP_OK;state.phase=Phase::acquiring;
                 const auto err=gps::set_streaming(owner,true);
                 if(err==ESP_OK)demand_active=true;
@@ -285,7 +293,6 @@ namespace {
                     state.last_fix_us=sample.position.received_at_us;
                     if(!attempt_has_fix){
                         attempt_has_fix=true;increment(state.acquisitions_with_fix);
-                        finish_elapsed(sample.position.received_at_us);
                     }
                     if(state.position_requested){
                         finish_one_shot();demand_request_started_us=-1;state.acquisition_deadline_us=-1;
@@ -298,7 +305,6 @@ namespace {
                     state.phase=Phase::acquiring;
                 }else state.phase=Phase::acquiring;
                 if(!state.position_requested && !state.live_view_requested){
-                    finish_elapsed(now);
                     const auto err=gps::set_streaming(owner,false);
                     if(err!=ESP_OK)fail(err,false,true,now);
                     else {demand_active=false;state.phase=Phase::waiting;}

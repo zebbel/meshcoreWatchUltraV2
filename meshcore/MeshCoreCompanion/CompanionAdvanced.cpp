@@ -44,9 +44,10 @@ namespace meshcore {
             case 39: { // local or remote telemetry
                 if(n!=4){handle_advanced(h);break;}
                 code(0x8b);o[1]=0;std::memcpy(o+2,h.identity.public_key,6);size_t i=8;
-                const uint8_t allowed=telemetry::base|(settings.share_position?telemetry::location:0);
-                const auto data=telemetry::sample(h.platform,settings,allowed);
-                i+=telemetry::encode(data,allowed,o+i,sizeof(output_.data)-i);
+                // Authenticated self-telemetry is private to this BLE session.
+                // RF telemetry still uses its own authorization and callback.
+                const auto data=telemetry::sample_local(h.platform,settings);
+                i+=telemetry::encode(data,telemetry::self_allowed,o+i,sizeof(output_.data)-i);
                 output_.length=uint16_t(i);break;
             }
             case 56: { // GET_STATS: real owner snapshot and radio data

@@ -34,9 +34,10 @@ namespace companion_platform {
             portEXIT_CRITICAL(&lock);return complete;
         }
         uint16_t battery(){const auto s=hardware::axp2101::get_battery_state();return s.valid&&s.voltage_valid?s.voltage_mv:0;}
-        meshcore::CompanionPosition position(const meshcore::NodeSettings &settings){
+        // The authorization decision belongs to the calling entry point.
+        // Local self-telemetry does not use advert/RF sharing preferences.
+        meshcore::CompanionPosition read_gps_position(const meshcore::NodeSettings &settings){
             namespace gps=services::gps_service;
-            if(!settings.share_position||!settings.gps_source)return {};
             // One task-safe copy with age re-evaluated at the time of this read.
             // Fail closed until Main has applied the current saved policy; an old
             // longer interval must not make a fix eligible under a new policy.
@@ -57,6 +58,11 @@ namespace companion_platform {
             }
             return {true,fix.altitude_valid,fix.latitude_e7/10,fix.longitude_e7/10,
                     fix.altitude_valid?fix.altitude_msl_mm:0};
+        }
+        meshcore::CompanionPosition position(const meshcore::NodeSettings &settings){
+            // Keep the existing fail-closed RF/advert path separate.
+            if(!settings.share_position||!settings.gps_source)return {};
+            return read_gps_position(settings);
         }
         esp_err_t gps_status(meshcore::GpsCliStatus &out){
             namespace gps=services::gps_service;
@@ -95,7 +101,7 @@ namespace companion_platform {
     }
     meshcore::CompanionPlatform callbacks(){
         return {clock::read_utc,request,result,battery,position,temperature,services::power_service::request_shutdown,
-            gps_status,services::gps_service::request_position,clock::request_sync};
+            gps_status,services::gps_service::request_position,clock::request_sync,read_gps_position};
     }
     void before_time_service(){
         portENTER_CRITICAL(&lock);

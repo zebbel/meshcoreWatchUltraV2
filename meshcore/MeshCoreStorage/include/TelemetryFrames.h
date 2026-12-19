@@ -12,7 +12,7 @@ struct Sample {
     int32_t latitude_e6=0,longitude_e6=0,altitude_mm=0;
 };
 // Upstream modes: deny, contact flags (shifted one bit), allow known peers.
-// Local policy additionally requires enabled position sharing. Invalid mode
+// RF policy additionally requires enabled position sharing. Invalid mode
 // fails closed. Base permission is mandatory for *any* remote response.
 inline uint8_t permissions(const NodeSettings &s,uint8_t flags,uint8_t inverse_mask){
     uint8_t result=0;
@@ -46,17 +46,32 @@ inline size_t encode(const Sample &s,uint8_t allowed,uint8_t *out,size_t cap){
     if(i>cap)return 0;
     std::memcpy(out,bytes,i);return i;
 }
-// Sample only after request authorization, outside the dataset lock. No GPS
-// power request, no filesystem access, and no synthetic altitude for manual position.
-template<class Platform> Sample sample(const Platform &p,const NodeSettings &s,uint8_t allowed){
+template<class Platform> Sample sample_base(const Platform &p){
     Sample out{};
-    if(!(allowed&base))return out;
     if(p.battery_mv)out.battery_mv=p.battery_mv();
     if(p.temperature_c)out.temperature_valid=p.temperature_c(out.temperature_c);
+    return out;
+}
+template<class Position> void set_position(Sample &out,const Position &pos){
+    out.position_valid=pos.valid;out.altitude_valid=pos.altitude_valid;
+    out.latitude_e6=pos.latitude_e6;out.longitude_e6=pos.longitude_e6;out.altitude_mm=pos.altitude_mm;
+}
+// RF telemetry: sample only after request authorization, outside the dataset
+// lock. The position callback may queue a refresh, never wait for GPS.
+template<class Platform> Sample sample(const Platform &p,const NodeSettings &s,uint8_t allowed){
+    if(!(allowed&base))return {};
+    auto out=sample_base(p);
     if((allowed&location)&&s.share_position&&s.gps_source&&p.position){
-        const auto pos=p.position(s);out.position_valid=pos.valid;out.altitude_valid=pos.altitude_valid;
-        out.latitude_e6=pos.latitude_e6;out.longitude_e6=pos.longitude_e6;out.altitude_mm=pos.altitude_mm;
+        set_position(out,p.position(s));
     }
+    return out;
+}
+// Only the authenticated Bluetooth self-telemetry handler may use this path.
+// Actual GNSS observations, not the configured advert/manual location.
+constexpr uint8_t self_allowed=base|location;
+template<class Platform> Sample sample_local(const Platform &p,const NodeSettings &s){
+    auto out=sample_base(p);
+    if(p.local_gps_position)set_position(out,p.local_gps_position(s));
     return out;
 }
 template<class Read> uint8_t reply(const NodeSettings &s,uint8_t flags,uint32_t stamp,const uint8_t *p,size_t n,uint8_t *out,size_t cap,Read read){
