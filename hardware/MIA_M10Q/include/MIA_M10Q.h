@@ -9,7 +9,7 @@ namespace hardware::gps {
     constexpr size_t max_consumer_name = 31;
     constexpr int64_t freshness_us = 3000000;
 
-    enum class State : uint8_t { off, starting, acquiring, running, stopping, fault };
+    enum class State : uint8_t { off, starting, acquiring, running, stopping, fault, standby };
     enum class FixType : uint8_t { none=0, dead_reckoning=1, fix_2d=2, fix_3d=3, combined=4, time_only=5, unknown=255 };
 
     // Last valid position; current is cleared on invalid PVT, timeout or stop.
@@ -63,6 +63,8 @@ namespace hardware::gps {
         bool uart_active = false;
         bool sleep_guard_active = false; // Held during UART transactions or guarded streaming windows.
         bool configured = false;   // CFG-VALSET ACK received in this session.
+        bool streaming = false;    // Acknowledged automatic navigation output enabled.
+        uint32_t wake_lead_ms = 50; // Boot-local learned UART wake lead; retained across sessions.
         FixType latest_fix = FixType::none;
         uint8_t satellites_used = 0;
         uint32_t navigation_epoch_ms = 0;
@@ -79,15 +81,14 @@ namespace hardware::gps {
     // A worker startup/communication fault is reported in get_snapshot(); the caller
     // must release its ownership even after an asynchronous failure.
     // Duplicate request and unmatched release return ESP_ERR_INVALID_STATE.
-    esp_err_t request(const char *consumer);
+    esp_err_t request(const char *consumer, bool streaming=true);
+    // Change only this owner's UART output demand, without power cycling.
+    esp_err_t set_streaming(const char *consumer, bool streaming);
     // Last release waits for worker shutdown (bounded); on cleanup failure/timeout the
     // final ownership is retained so the same caller can retry. Never call from an ISR
     // or an EventBus callback. A non-last release never stops the receiver.
     esp_err_t release(const char *consumer);
     bool has_request(const char *consumer);
-    // Nonblocking, coalescing hint for a fresh, naturally emitted PVT UTC sample.
-    // Does not acquire receiver ownership or power on GPS; TimeService owns its request.
-    void request_utc_sample();
     // Thread-safe cached copy, no UART/I2C access; current flags also checked for age.
     // Main is signalled by Scheduler on new PVT/state. No periodic EventBus broadcasts.
     Snapshot get_snapshot();

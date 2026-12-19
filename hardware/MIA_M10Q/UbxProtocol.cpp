@@ -157,7 +157,7 @@ namespace {
 }
 
 size_t build_configuration(uint8_t *out, size_t capacity, bool streaming) {
-    // Keep acquisition and navigation running at 1 Hz; only change UART output.
+    // Keep acquisition/navigation at 1 Hz even when automatic UART output is disabled.
     const uint16_t rate=streaming ? 1 : 0;
     const Key keys[] = {
         {0x10740001u,1,1},    // UART1OUTPROT-UBX
@@ -168,19 +168,5 @@ size_t build_configuration(uint8_t *out, size_t capacity, bool streaming) {
         {0x20910016u,rate,1}, // MSGOUT-UBX_NAV_SAT_UART1
     };
     return build_valset(out,capacity,keys,sizeof keys/sizeof keys[0]);
-}
-
-size_t build_pvt_output_configuration(uint8_t *out, size_t capacity, bool enabled) {
-    const Key key{0x20910007u,static_cast<uint16_t>(enabled ? 1 : 0),1};
-    return build_valset(out,capacity,&key,1);
-}
-
-size_t build_poll(uint8_t *out, size_t capacity, uint8_t cls, uint8_t id) {
-    if (!out || capacity<poll_size) return 0;
-    out[0]=0xb5; out[1]=0x62; out[2]=cls; out[3]=id;
-    out[4]=0; out[5]=0;
-    out[6]=static_cast<uint8_t>(cls+id);
-    out[7]=static_cast<uint8_t>(4*cls+3*id);
-    return poll_size;
 }
 }

@@ -40,6 +40,7 @@ namespace meshcore {
         uint32_t repeater_retention_seconds = 0;
         uint32_t repeater_cleanup_interval_seconds = default_repeater_cleanup_interval_seconds;
         uint32_t gps_timeout_seconds = default_gps_timeout_seconds;
+        bool gps_on_demand = false; // Saved third mode; interval retained for periodic mode.
     };
     // Native value representation of upstream persistent ContactInfo fields.
     // out_path_len is the encoded hash-size/count, not a byte count; 0xff unknown.

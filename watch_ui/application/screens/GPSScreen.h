@@ -11,6 +11,7 @@ namespace watch_ui::application {
             void init() override;
             void on_enter() override;
             void on_wake() override;
+            void on_sleep() override;
             bool on_event(const UIEvent &event) override;
     };
 }

@@ -2,7 +2,7 @@
 
 [Services](README.md) · [Header](../../services/GPSService/include/GPSService.h) · [MIA-M10Q](../hardware/MIA_M10Q.md)
 
-Namespace `services::gps_service`. Main-owned policy; no additional worker. Saved MeshCore settings determine disabled/periodic/continuous application acquisition. Temporary one-shot and continuous UI requests are independent. TimeService may also hold a named GNSS request. Position sharing is separate from acquisition: GPS-selected sharing requires permission, applied policy match and eligible cache; never falls back to manual position.
+Namespace `services::gps_service`. Main-owned policy; no additional worker. Saved MeshCore settings determine disabled/periodic/continuous/on-demand application acquisition. Temporary one-shot and continuous UI requests are independent. TimeService may also hold a named GNSS request. Position sharing is separate from acquisition: GPS-selected sharing requires permission, applied policy match and eligible cache; never falls back to manual position.
 
 ```mermaid
 flowchart TD
@@ -15,7 +15,7 @@ P --> U
 P -->|Eligible position only| M["MeshCore platform callback"]
 ```
 
-Periodic acquisition releases on valid fix or configured timeout (default 300 s, range 30–900 s), then schedules next attempt. Continuous holds until disable/reconfiguration/fault. Continuous fault retry 300 s; release retry 5 s. Current receiver data freshness is 3 s. Periodic cache lifetime is two configured intervals (default interval when zero); continuous requires live fix. Preserve original timestamp and accuracy. Boot-local cache; no automatic RF send. Shutdown suspends ownership without changing saved/temporary intent; new one-shot/continuous requests are rejected while suspended. Runtime config mailbox may still accept configuration, without starting acquisition during the hold.
+Periodic acquisition releases on valid fix or configured timeout (default 300 s, range 30–900 s), then schedules next attempt. Continuous holds until disable/reconfiguration/fault. Continuous fault retry 300 s; release retry 5 s. Current receiver data freshness is 3 s. On-demand keeps the receiver powered but switches UART output on only for an awake GPS view, a one-shot request, or independent TimeService acquisition. The On-demand cache is eligible for less than 3 s; otherwise position requests queue a refresh without blocking MeshCore. Periodic cache lifetime is two configured intervals (default interval when zero); continuous requires live fix. Preserve original timestamp and accuracy. Boot-local cache; no automatic RF send. Shutdown suspends ownership without changing saved/temporary intent; new one-shot/continuous requests are rejected while suspended. Runtime config mailbox may still accept configuration, without starting acquisition during the hold.
 
 ## Authenticated local companion CLI (Stage 10.4)
 
@@ -24,18 +24,20 @@ These commands use the existing owner-to-Main platform bridge; they do not call 
 | Command | Behavior |
 | --- | --- |
 | `gps` | Saved on/off and period, applied service phase, receiver power/consumer count, fix state/age, temporary request and pending-config indication. The receiver can be on with configured position acquisition off because TimeService owns a separate request. |
-| `gps fix` | Current live or eligible cached coordinates (six decimal places), satellite count and cached age. No valid fix: report phase or stale age without stale coordinates. Local inspection is independent of sharing permission. |
+| `gps mode` | Read saved acquisition mode, independent of on/off. |
+| `gps mode on-demand` / `gps mode continuous` / `gps mode periodic` | Select and enable saved mode. Periodic restores the saved nonzero interval (default 300 s if currently zero). |
+| `gps fix` | Current live or eligible cached coordinates (six decimal places), satellite count and cached age. No valid fix: report phase or stale age without stale coordinates. In On-demand mode queue a refresh and immediately return without coordinates. Local inspection is independent of sharing permission. |
 | `gps once` | Coalesced one-shot position acquisition, including when configured off. Does not change saved settings; returns `OK - position acquisition queued`. Uses the configured acquisition timeout. |
 | `gps once -s` | Queue position acquisition and independent TimeService sync. Existing named receiver ownership is shared. If only position is admitted, report partial admission explicitly. |
 | `gps sync` | Queue independent TimeService GPS synchronization. Does not change saved position acquisition or sharing. |
 | `gps period` | Read saved interval in seconds (`0 (continuous)` for zero). |
-| `gps period <duration>` | Strict unsigned decimal seconds or suffix `s`, `m`, `h`, `d`, up to 86,400 seconds inclusive. Set interval and enable saved acquisition in one existing owner settings operation. Zero enables continuous mode. Examples: `gps period 5m`, `gps period 1h`, `gps period 1d`. |
+| `gps period <duration>` | Strict unsigned decimal seconds or suffix `s`, `m`, `h`, `d`, up to 86,400 seconds inclusive. Set interval and enable saved acquisition in one existing owner settings operation. Setting a period exits On-demand; zero enables continuous mode. Examples: `gps period 5m`, `gps period 1h`, `gps period 1d`. |
 | `gps timeout` | Read saved acquisition timeout in seconds. |
 | `gps timeout <duration>` | Set timeout in seconds or with duration suffix, range 30–900 s; e.g. `gps timeout 5m`. Does not enable GPS or change its interval. Applies to periodic and one-shot acquisition only. |
 | `gps on` / `gps off` | Existing saved acquisition toggle; temporary UI/one-shot and independent time ownership remain separate. |
 | `get gps`, `get gps.interval`, `set gps.interval <seconds>` | Existing aliases retained. The legacy interval setter still accepts decimal seconds only and does not enable acquisition. |
 
-Settings use the existing dirty-save lifecycle. Smartphone v14 custom variables `gps`, `gps_interval`, `gps_source` and the older source-selection alias are unchanged; the v14 wire layout is unchanged. Local settings format v6 appends the timeout; v1–v5 files load with the 300 s default. Files saved in v6 are not readable by older firmware. Local replies retain the existing optional three-byte CLI prefix. `gps once`, `gps once -s` and `gps sync` use the existing shutdown-aware mailboxes; no extra worker, polling or periodic RF transmission.
+Settings use the existing dirty-save lifecycle. Smartphone v14 custom variables `gps`, `gps_interval`, `gps_source` and the older source-selection alias are unchanged; the v14 wire layout is unchanged. Local settings format v7 appends the Boolean On-demand selection; v1–v6 load with it disabled, and v1–v5 load with the 300 s timeout default. Files saved in v7 are not readable by older firmware. Back up `settings.bin` before upgrading if you may downgrade. The phone v14 period setter explicitly selects ordinary periodic/continuous mode; the wire format has no On-demand selector. Local replies retain the existing optional three-byte CLI prefix. `gps once`, `gps once -s` and `gps sync` use the existing shutdown-aware mailboxes; no extra worker, polling or periodic RF transmission.
 
 ### Position protection and upstream comparison
 
@@ -54,17 +56,18 @@ Upstream v1.19.0 `GpsGuard.h` is optional (`GPS_GUARD`). Its reference fence, HD
 | `esp_err_t request_position()` | Task-safe coalesced one-shot even if configured disabled; reuse active acquisition. |
 | `esp_err_t start_continuous()` | Task-safe idempotent temporary UI override, latest wins. |
 | `esp_err_t stop_continuous()` | Release only temporary continuous override, not saved policy or TimeService request. |
+| `esp_err_t set_live_view(bool visible)` | Task-safe awake GPS screen visibility mailbox, controls UART stream in On-demand only. |
 | `Status get_status()` | Task-safe cache copy; position age/validity recalculated; no I/O. |
 
 `default_interval_seconds=300`, `max_interval_seconds=86400`, `default_timeout_seconds=300`, `min_timeout_seconds=30`, `max_timeout_seconds=900`, `continuous_fault_retry_seconds=300`, `cleanup_retry_seconds=5`.
 
-`Config { bool enabled=false; uint32_t interval_seconds=default_interval_seconds; uint32_t timeout_seconds=default_timeout_seconds; }`. Enabled with zero interval means continuous. Timeout-only changes update an active periodic deadline from its original start without restarting the receiver; continuous mode has no deadline.
+`Config { bool enabled=false; uint32_t interval_seconds=default_interval_seconds; uint32_t timeout_seconds=default_timeout_seconds; bool on_demand=false; }`. Enabled with `on_demand=true` selects On-demand regardless of interval; otherwise zero interval means continuous. Timeout-only changes update an active periodic deadline from its original start without restarting the receiver; continuous mode has no deadline.
 
-- `Mode`: disabled, periodic, continuous.
+- `Mode`: disabled, periodic, continuous, on_demand.
 - `Phase`: disabled, waiting, acquiring, tracking, releasing.
 - `PositionState`: unavailable, live, cached, stale.
 - `FixType`: none=0, dead_reckoning=1, fix_2d=2, fix_3d=3, combined=4, time_only=5, unknown=255.
-- `ReceiverState`: off, starting, acquiring, running, stopping, fault. All enum classes use `uint8_t`.
+- `ReceiverState`: off, starting, acquiring, running, stopping, fault, standby. All enum classes use `uint8_t`.
 
 ### Position
 
@@ -85,10 +88,12 @@ Upstream v1.19.0 `GpsGuard.h` is optional (`GPS_GUARD`). Its reference fence, HD
 | `mode, effective_mode, phase` | Saved-config mode, effective override mode and acquisition phase. |
 | `owns_receiver, continuous_requested, position_requested` | This service ownership and temporary requests. |
 | `next_acquisition_us, acquisition_deadline_us, next_release_retry_us, last_fix_us` | Absolute monotonic times; -1 unavailable. |
-| `acquisition_started_us, acquisition_finished_us, acquisition_elapsed_seconds` | Latest successful receiver request to first accepted fix or termination; monotonic seconds computed by `get_status()`, retained until the next successful receiver request. Start -1 means no acquisition yet; finish -1 means still acquiring when start is valid. Independent of satellite message validity. No additional event or timer. |
+| `acquisition_started_us, acquisition_finished_us, acquisition_elapsed_seconds` | Latest acquisition start (stream request in On-demand) to first accepted fix or termination; monotonic seconds computed by `get_status()`, retained until the next acquisition. Start -1 means no acquisition yet; finish -1 means still acquiring when start is valid. Independent of satellite message validity. No additional event or timer. |
 | `attempts, acquisitions_with_fix, acquisition_failures, timeouts, receiver_faults` | Acquisition counters. |
 | `last_error, release_error` | Service/cleanup errors. |
 | `receiver_state, powered, power_known, receiver_configured` | Receiver lifecycle and hardware validity. |
+| `receiver_streaming, live_view_requested` | Stream configured by any owner, and awake GPS view request. `powered=true` with `receiver_streaming=false` is normal idle On-demand operation. |
+| `wake_lead_ms` | Latest effective RAM-only GPS UART wake lead (starts at 50 ms; increments by 10 ms on timing loss to 600 ms; retained while GPS waits/off). 0 before initialization. |
 | `satellites_used, latest_fix, receiver_generation, active_consumers` | Driver metadata. |
 | `receiver_error, receiver_cleanup_error` | Driver errors. |
 | `position` | Position cache. |
@@ -127,3 +132,32 @@ The value is updated at read time even without satellite data. Refresh on existi
 ## Live satellite diagnostics
 
 `get_status()` exposes `satellite_data_valid`, `satellites_visible`, `satellites_received`, `satellites_tracked`, `satellites_used_nav_sat`, `satellite_count`, `satellite_epoch_ms`, `satellite_received_at_us` and `satellites[]`. The original `satellites_used` remains the NAV-PVT value. Use `satellite_count` as the array bound (maximum 64); visible may exceed it. Each entry contains `gnss_id`, `sv_id`, `cn0_dbhz`, `quality` and `used`. Data is independent of position and is cleared on expiry (3 seconds) or receiver shutdown. A valid zero count differs from unavailable data. Existing `GpsStatusChanged` hints are emitted for new satellite observations and expiry; consumers read the latest snapshot. For a live diagnostics page use the existing temporary continuous request and release it on exit; periodic mode can switch the receiver off after acquiring a fix. No acquisition or power policy is changed.
+
+## Adaptive UART wake lead in UI
+
+```cpp
+const auto gps = services::gps_service::get_status();
+const uint32_t lead_ms = gps.wake_lead_ms;
+```
+
+The driver owns the adaptive value. GPSService publishes it via the existing
+`GpsStatusChanged` hint when it changes, even without a position fix. Read it
+on screen entry/wake and on that event. The value also remains available while
+GPS is waiting or off; no application setting, CLI command or NVS write is added.
+
+## Selecting saved On-demand from the UI
+
+```cpp
+#include "MeshCoreApp.h"
+
+meshcore::NodeSettings settings;
+if (meshcore::get_settings(settings)) {
+    settings.gps_enabled = true;
+    settings.gps_on_demand = true;
+    // Preserve the saved periodic interval and all other settings.
+    const auto err = meshcore::set_settings(settings);
+    // Handle err and refresh when the new policy is applied.
+}
+```
+
+Use `set_live_view(true)` on GPS screen entry while awake and on wake; call `set_live_view(false)` on sleep and exit. It does not enable GPS or change saved mode. The existing temporary continuous override remains independent. Use `receiver_streaming`, `powered`, `receiver_state`, `wake_lead_ms`, and position/satellite validity to distinguish quiet operation from live observations. Satellite data is unavailable while quiet; a retained position is not a new fix. A one-shot ends on an eligible fix or timeout even with the screen off. MeshCore responses are never delayed and no additional RF response is generated after the refresh; the next request can use the cache only if still fresh.

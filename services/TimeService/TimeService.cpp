@@ -164,8 +164,6 @@ void loop(){
     // Once per receiver generation for unsolicited observations; requested synchronization can use any fresh sample.
     if(!release_pending && !phone && (owned || force || now>=state.next_sync_us || !opportunistic_used)){
         if(use_gps(s,now)) force=false;
-        else if(s.state==gps::State::starting || s.state==gps::State::acquiring || s.state==gps::State::running)
-            gps::request_utc_sample(); // Coalesced; does not add ownership or wake another task.
     }
     now=scheduler::now_us();
     if(owned && !release_pending){

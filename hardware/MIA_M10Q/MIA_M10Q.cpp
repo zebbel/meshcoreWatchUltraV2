@@ -28,21 +28,17 @@ namespace {
     constexpr unsigned max_config_attempts=3;
     constexpr int64_t config_retry_us=2000000;
     constexpr int64_t stream_timeout_us=3000000;
-    constexpr int64_t poll_period_us=1000000;
-    // A reply may be tied to the next navigation epoch. Hold the guard until the
-    // individual reply completes or its deadline expires; never pipeline polls.
-    constexpr int64_t poll_timeout_us=2000000;
-    constexpr int64_t slow_poll_cycle_us=800000;
-    constexpr int64_t stream_initial_lead_us=250000;
-    constexpr int64_t stream_max_lead_us=600000;
+    constexpr int64_t stream_period_us=1000000;
+    constexpr uint32_t stream_lead_step_ms=10;
+    constexpr uint32_t stream_max_lead_ms=600;
     constexpr int64_t stream_min_idle_us=100000;
-    constexpr int64_t utc_window_retry_us=5000000;
     constexpr int worker_core=1; // Allocate/free the UART ISR from the same owning core.
     constexpr uint32_t worker_stack=5120; // ESP-IDF stack sizes are bytes.
     constexpr UBaseType_t worker_priority=4;
     constexpr auto rail=axp2101::Rail::gps;
 
     char consumers[max_consumers][max_consumer_name+1]{};
+    bool consumer_streaming[max_consumers]{}; // protected by LifeGuard
     Snapshot snapshot{};
     StaticSemaphore_t lifecycle_storage{}, data_storage{}, done_storage{};
     SemaphoreHandle_t lifecycle_mutex=nullptr, data_mutex=nullptr, done=nullptr;
@@ -73,7 +69,7 @@ namespace {
 
     TaskHandle_t worker=nullptr; // Lifecycle owner only.
     QueueHandle_t uart_queue=nullptr; // Published under DataGuard while safe to send.
-    std::atomic<bool> stop_requested{false}, utc_sample_requested{false};
+    std::atomic<bool> stop_requested{false}, streaming_requested{false};
     bool cleanup_retry_needed=false, join_ack_received=false; // Lifecycle owner only.
 
     bool valid_name(const char *name) { return name && name[0] && strnlen(name,max_consumer_name+1)<=max_consumer_name; }
@@ -85,6 +81,18 @@ namespace {
     int free_consumer() {
         for (size_t i=0;i<max_consumers;++i) if (!consumers[i][0]) return static_cast<int>(i);
         return -1;
+    }
+    // Called with lifecycle ownership, never with DataGuard held.
+    void update_streaming_request() {
+        bool live=false;
+        for (size_t i=0;i<max_consumers;++i)
+            live=live || (consumers[i][0] && consumer_streaming[i]);
+        if (streaming_requested.exchange(live)==live) return;
+        DataGuard guard;
+        if (guard.held && uart_queue) {
+            uart_event_t wake{}; wake.type=UART_EVENT_MAX;
+            xQueueSend(uart_queue,&wake,0);
+        }
     }
     void invalidate_current() { snapshot.position.current=false; snapshot.utc.current=false; snapshot.satellites.valid=false; }
     TickType_t wait_ticks(int64_t remaining_us) {
@@ -213,7 +221,7 @@ namespace {
         if (result==detail::ParseResult::checksum_error) ++snapshot.checksum_errors;
         else if (result==detail::ParseResult::oversize) ++snapshot.oversize_frames;
     }
-    void store_pvt(const detail::Pvt &pvt, int64_t now, bool timed_utc, bool new_epoch=true) {
+    void store_pvt(const detail::Pvt &pvt, int64_t now) {
         {
             DataGuard guard;
             if (!guard.held || stop_requested.load()) return;
@@ -222,16 +230,11 @@ namespace {
             snapshot.latest_fix=pvt.fix;
             snapshot.satellites_used=pvt.satellites;
             snapshot.navigation_epoch_ms=pvt.epoch_ms;
-            // A repeated polled navigation epoch is not a newer position.
-            if (pvt.position.current) {
-                if (new_epoch) snapshot.position=pvt.position;
-            } else snapshot.position.current=false;
-            // A poll returns the last completed epoch, potentially nearly a second old.
-            // Never stamp that UTC with the receive time. Only a naturally emitted
-            // PVT refreshes the timed UTC observation used by TimeService.
-            if (pvt.utc.current) {
-                if (timed_utc) snapshot.utc=pvt.utc;
-            } else snapshot.utc.current=false;
+            if (pvt.position.current) snapshot.position=pvt.position;
+            else snapshot.position.current=false;
+            // Naturally emitted PVT provides the timed UTC observation.
+            if (pvt.utc.current) snapshot.utc=pvt.utc;
+            else snapshot.utc.current=false;
             snapshot.state=(pvt.position.current || pvt.utc.current) ? State::running : State::acquiring;
         }
         // Main can satisfy an on-demand request immediately. Consumers pull the snapshot;
@@ -258,9 +261,10 @@ namespace {
     // remainder of an already-read chunk before returning, including any second frame.
     template<class Receive>
     esp_err_t receive_until(QueueHandle_t queue, detail::Parser &parser,
-                            int64_t deadline, Receive receive) {
+                            int64_t deadline, Receive receive, bool interrupt_on_quiet=false) {
         uint8_t bytes[256]{};
-        while (!stop_requested.load()) {
+        auto interrupted=[&]{return stop_requested.load() || (interrupt_on_quiet && !streaming_requested.load());};
+        while (!interrupted()) {
             const auto remaining=deadline-esp_timer_get_time();
             if (remaining<=0) return ESP_ERR_TIMEOUT;
             uart_event_t event{};
@@ -274,7 +278,7 @@ namespace {
                 if (pending) event.type=UART_DATA;
                 else if (xQueueReceive(queue,&event,wait_ticks(remaining))!=pdTRUE) continue;
             }
-            if (stop_requested.load()) return ESP_OK;
+            if (interrupted()) return ESP_OK;
             if (event.type==UART_FIFO_OVF || event.type==UART_BUFFER_FULL) {
                 record_uart_error();
                 const auto err=reset_rx(queue,parser);
@@ -287,7 +291,7 @@ namespace {
             if (event.type!=UART_DATA) continue;
             size_t budget=rx_buffer_size;
             bool complete=false;
-            while (budget && !stop_requested.load()) {
+            while (budget && !interrupted()) {
                 size_t available=0;
                 const auto err=uart_get_buffered_data_len(port,&available);
                 if (err!=ESP_OK) return err;
@@ -297,7 +301,7 @@ namespace {
                 if (got<0) return ESP_FAIL;
                 if (!got) break;
                 budget-=static_cast<size_t>(got);
-                for (int i=0;i<got && !stop_requested.load();++i) {
+                for (int i=0;i<got && !interrupted();++i) {
                     const auto result=parser.feed(bytes[i]);
                     if (result==detail::ParseResult::none) continue;
                     if (result!=detail::ParseResult::frame) { record_parse_error(result); continue; }
@@ -310,10 +314,10 @@ namespace {
     }
 
     esp_err_t configure_receiver(QueueHandle_t queue, detail::Parser &parser,
-                                 const uint8_t *cfg, size_t cfg_len, bool initial=false) {
+                                 const uint8_t *cfg, size_t cfg_len) {
         if (!cfg_len) return ESP_ERR_INVALID_SIZE;
         for (unsigned attempt=1;attempt<=max_config_attempts && !stop_requested.load();++attempt) {
-            if (initial) {
+            {
                 DataGuard guard;
                 if (guard.held) snapshot.configuration_attempts=attempt;
             }
@@ -340,39 +344,6 @@ namespace {
         return ESP_ERR_TIMEOUT;
     }
 
-    bool utc_eligible(const Utc &utc) {
-        return utc.current && utc.accuracy_ns<=100000000U &&
-            (!utc.confirmation_available || (utc.confirmed_date && utc.confirmed_time));
-    }
-
-    // Polling cannot establish the host receipt time of the GNSS epoch. On demand,
-    // enable only natural PVT output, await a new epoch, then disable it again.
-    // The existing time-source quality/validity checks still live in TimeService.
-    esp_err_t capture_utc(QueueHandle_t queue, detail::Parser &parser, uint32_t &previous_epoch) {
-        uint8_t cfg[32]{};
-        auto err=configure_receiver(queue,parser,cfg,
-            detail::build_pvt_output_configuration(cfg,sizeof cfg,true));
-        if (err!=ESP_OK || stop_requested.load()) return err;
-        bool captured=false;
-        err=receive_until(queue,parser,esp_timer_get_time()+config_retry_us,
-            [&](const detail::Frame &frame,int64_t received) {
-                detail::Pvt pvt{};
-                if (!detail::decode_pvt(frame,received,pvt) || pvt.epoch_ms==previous_epoch) return false;
-                previous_epoch=pvt.epoch_ms;
-                const bool valid=utc_eligible(pvt.utc);
-                if (valid) utc_sample_requested.store(false);
-                store_pvt(pvt,received,true);
-                captured=captured || valid;
-                return valid;
-            });
-        if (stop_requested.load()) return ESP_OK;
-        if (err!=ESP_OK && err!=ESP_ERR_TIMEOUT) return err;
-        // A temporary loss of usable UTC is not a position/receiver fault.
-        if (!captured) utc_sample_requested.store(true);
-        return configure_receiver(queue,parser,cfg,
-            detail::build_pvt_output_configuration(cfg,sizeof cfg,false));
-    }
-
     // Track a complete PVT/SAT pair, regardless of which message arrives first.
     // Back-calculate a conservative burst beginning from both message lengths and
     // completion times. 8N1 requires ten wire bits per byte at the configured baud.
@@ -396,31 +367,36 @@ namespace {
         }
     };
 
-    // If polling is unreliable, learn the phase of automatic 1 Hz output and
+    // Learn the phase of automatic 1 Hz output and
     // wake *before* each expected burst. No UART RX wakeup or PPS is needed.
     // A missed/early burst or unstable timing reverts to fully guarded reception
     // until two matching PVT/SAT bursts establish a stable phase again.
-    esp_err_t run_stream(Resources &resources, detail::Parser &parser) {
+    esp_err_t run_stream(Resources &resources, detail::Parser &parser, uint32_t lead_ms) {
         const auto queue=resources.queue;
-        uint8_t cfg[64]{};
-        auto err=configure_receiver(queue,parser,cfg,
-            detail::build_configuration(cfg,sizeof cfg,true));
-        if (err!=ESP_OK || stop_requested.load()) return err;
+        esp_err_t err=ESP_OK;
         ESP_LOGI(tag,"Using 1 Hz streaming; learning UART burst timing");
 
         int64_t last_pvt=esp_timer_get_time(), last_burst=-1, window_deadline=0;
-        int64_t lead=stream_initial_lead_us;
         unsigned stable=0;
         bool synchronized=false;
         StreamPair pair{};
         auto resync=[&](const char *reason) {
-            if (synchronized) ESP_LOGW(tag,"Stream timing lost (%s); reacquiring",reason);
+            if (synchronized) {
+                const auto next_lead_ms=std::min(stream_max_lead_ms,lead_ms+stream_lead_step_ms);
+                ESP_LOGW(tag,"Stream timing lost (%s); reacquiring (lead=%lu -> %lu ms)",
+                         reason,static_cast<unsigned long>(lead_ms),static_cast<unsigned long>(next_lead_ms));
+                if (next_lead_ms!=lead_ms) {
+                    lead_ms=next_lead_ms;
+                    { DataGuard guard; if (guard.held) snapshot.wake_lead_ms=lead_ms; }
+                    // Publish a changed lead promptly, even if the next burst is missing.
+                    scheduler::wake();
+                }
+            }
             synchronized=false; stable=0; last_burst=-1; window_deadline=0;
             pair=StreamPair{};
-            lead=std::min(stream_max_lead_us,lead+100000);
         };
 
-        while (!stop_requested.load()) {
+        while (!stop_requested.load() && streaming_requested.load()) {
             const auto deadline=last_pvt+stream_timeout_us;
             const auto receive_deadline=window_deadline ? std::min(deadline,window_deadline) : deadline;
             bool matched=false;
@@ -430,8 +406,7 @@ namespace {
                     detail::Pvt pvt{};
                     if (detail::decode_pvt(frame,received,pvt)) {
                         last_pvt=received;
-                        if (utc_eligible(pvt.utc)) utc_sample_requested.store(false);
-                        store_pvt(pvt,received,true);
+                        store_pvt(pvt,received);
                         pair.observe(true,pvt.epoch_ms,frame.size,received);
                     } else {
                         SatelliteStatus satellites{};
@@ -445,8 +420,8 @@ namespace {
                     }
                     // Re-evaluate the PVT watchdog after every valid message.
                     return true;
-                });
-            if (stop_requested.load()) break;
+                },true);
+            if (stop_requested.load() || !streaming_requested.load()) break;
             if (err==ESP_ERR_TIMEOUT) {
                 if (esp_timer_get_time()-last_pvt>=stream_timeout_us) {
                     ESP_LOGE(tag,"NAV-PVT stream timeout"); return err;
@@ -467,8 +442,8 @@ namespace {
             }
             last_burst=burst_start;
             if (stable<2) continue;
-            const auto next_start=burst_start+poll_period_us;
-            const auto wake_at=next_start-lead;
+            const auto next_start=burst_start+stream_period_us;
+            const auto wake_at=next_start-int64_t(lead_ms)*1000;
             // Do not sleep if the burst filled the available slot or another message
             // has already begun. Never discard an in-progress valid frame to sleep.
             if (wake_at-esp_timer_get_time()<stream_min_idle_us || !parser.at_boundary()) continue;
@@ -478,22 +453,22 @@ namespace {
 
             // Drop only stale queue notifications for the completed burst, not RX data.
             xQueueReset(queue);
-            if (stop_requested.load()) break;
+            if (stop_requested.load() || !streaming_requested.load()) break;
             if (!synchronized) {
-                ESP_LOGI(tag,"Stream synchronized; light sleep allowed between bursts (lead=%lld ms)",
-                         static_cast<long long>(lead/1000));
+                ESP_LOGI(tag,"Stream synchronized; light sleep allowed between bursts (lead=%lu ms)",
+                         static_cast<unsigned long>(lead_ms));
                 synchronized=true;
             }
             if ((err=resources.release_guard())!=ESP_OK) return err;
             bool early=false;
             uart_event_t event{};
-            while (!stop_requested.load() && esp_timer_get_time()<wake_at) {
+            while (!stop_requested.load() && streaming_requested.load() && esp_timer_get_time()<wake_at) {
                 if (xQueueReceive(queue,&event,wait_ticks(wake_at-esp_timer_get_time()))==pdTRUE &&
                     event.type!=UART_EVENT_MAX) {
                     early=true; break;
                 }
             }
-            if (stop_requested.load()) break;
+            if (stop_requested.load() || !streaming_requested.load()) break;
             if ((err=resources.acquire_guard())!=ESP_OK) return err;
             if ((err=uart_get_buffered_data_len(port,&buffered))!=ESP_OK) return err;
             if (early || buffered) {
@@ -511,110 +486,61 @@ namespace {
         return ESP_OK;
     }
 
+    // Keep the receiver's navigation engine powered in quiet mode. A named
+    // consumer requests automatic UART output only for the time it needs samples.
+    // The pinned worker is the sole owner of UART, configuration and PM locks.
     esp_err_t run_receiver(Resources &resources) {
-        // Keep the variable-length frame buffer off the GPS worker stack.
         static detail::Parser parser;
         const auto queue=resources.queue;
-        parser.reset();
-        uint8_t cfg[64]{};
-        auto err=configure_receiver(queue,parser,cfg,
-            detail::build_configuration(cfg,sizeof cfg),true);
-        if (err!=ESP_OK || stop_requested.load()) return err;
-        { DataGuard guard; if (guard.held && !stop_requested.load()) {
-            snapshot.configured=true; snapshot.state=State::acquiring;
-        } }
-        scheduler::wake();
-        ESP_LOGI(tag,"GNSS sequential polling; 2 s reply timeout, 1 Hz target");
-        uint8_t polls[2*detail::poll_size]{};
-        if (!detail::build_poll(polls,sizeof polls,detail::nav_class,detail::pvt_id) ||
-            !detail::build_poll(polls+detail::poll_size,detail::poll_size,detail::nav_class,detail::sat_id))
-            return ESP_ERR_INVALID_SIZE;
-
-        int64_t last_pvt=esp_timer_get_time(), next_utc_window=0;
-        uint32_t last_epoch=0;
-        bool have_epoch=false, poll_replies_logged=false;
-        unsigned sat_misses=0, slow_cycles=0;
+        bool applied=false, configured=false;
         while (!stop_requested.load()) {
-            if ((err=resources.acquire_guard())!=ESP_OK) return err;
-            if (stop_requested.load()) break;
-            if ((err=reset_rx(queue,parser))!=ESP_OK) return err;
-            const auto start=esp_timer_get_time();
-            if (uart_write_bytes(port,polls,detail::poll_size)!=static_cast<int>(detail::poll_size)) return ESP_FAIL;
-            bool got_pvt=false, got_sat=false, usable_utc=false;
-            auto receive=[&](const detail::Frame &frame,int64_t received) {
-                detail::Pvt pvt{};
-                if (detail::decode_pvt(frame,received,pvt)) {
-                    got_pvt=true; last_pvt=received;
-                    usable_utc=utc_eligible(pvt.utc);
-                    const bool new_epoch=!have_epoch || pvt.epoch_ms!=last_epoch;
-                    have_epoch=true; last_epoch=pvt.epoch_ms;
-                    store_pvt(pvt,received,false,new_epoch);
-                } else {
-                    SatelliteStatus satellites{};
-                    if (detail::decode_sat(frame,received,satellites)) {
-                        got_sat=true;
-                        store_satellites(satellites);
+            const bool wanted=streaming_requested.load();
+            auto err=resources.acquire_guard();
+            if (err!=ESP_OK) return err;
+            if (!configured || wanted!=applied) {
+                {
+                    DataGuard guard;
+                    if (!guard.held) return ESP_ERR_NO_MEM;
+                    snapshot.configured=false;
+                    snapshot.streaming=false;
+                    snapshot.state=State::starting;
+                    invalidate_current();
+                }
+                scheduler::wake();
+                uint8_t cfg[64]{};
+                err=configure_receiver(queue,parser,cfg,detail::build_configuration(cfg,sizeof cfg,wanted));
+                if (err!=ESP_OK || stop_requested.load()) return err;
+                // Discard any final navigation data from the old output mode.
+                if ((err=reset_rx(queue,parser))!=ESP_OK) return err;
+                applied=wanted; configured=true;
+                {
+                    DataGuard guard;
+                    if (!guard.held) return ESP_ERR_NO_MEM;
+                    snapshot.configured=true; snapshot.streaming=applied;
+                    snapshot.state=applied ? State::acquiring : State::standby;
+                }
+                scheduler::wake();
+            }
+            if (wanted!=streaming_requested.load()) continue;
+            if (applied) {
+                uint32_t lead_ms;
+                { DataGuard guard; if (!guard.held) return ESP_ERR_NO_MEM; lead_ms=snapshot.wake_lead_ms; }
+                if ((err=run_stream(resources,parser,lead_ms))!=ESP_OK) return err;
+            } else {
+                ESP_LOGI(tag,"GNSS powered; UART output idle, light sleep allowed");
+                if ((err=resources.release_guard())!=ESP_OK) return err;
+                // No watchdog or periodic wake in quiet mode: no data expected.
+                // A control notification or stop interrupts the queue wait.
+                while (!stop_requested.load() && !streaming_requested.load()) {
+                    uart_event_t event{};
+                    if (xQueueReceive(queue,&event,portMAX_DELAY)==pdTRUE &&
+                        event.type!=UART_EVENT_MAX && !stop_requested.load() && !streaming_requested.load()) {
+                        // Unexpected residual bytes are not a current observation.
+                        if ((err=resources.acquire_guard())!=ESP_OK) return err;
+                        if ((err=reset_rx(queue,parser))!=ESP_OK) return err;
+                        if ((err=resources.release_guard())!=ESP_OK) return err;
                     }
                 }
-            };
-            // Only NAV-PVT is outstanding here. Ignore other messages for
-            // completion, but preserve their diagnostic data if present.
-            err=receive_until(queue,parser,std::min(start+poll_timeout_us,last_pvt+stream_timeout_us),
-                [&](const detail::Frame &frame,int64_t received) {
-                    receive(frame,received); return got_pvt;
-                });
-            if (stop_requested.load()) break;
-            if (err!=ESP_OK && err!=ESP_ERR_TIMEOUT) return err;
-            if (!got_pvt) {
-                ESP_LOGW(tag,"NAV-PVT poll reply timed out");
-                if (esp_timer_get_time()-last_pvt>=stream_timeout_us) {
-                    ESP_LOGW(tag,"GNSS polling timed out (NAV-PVT); trying synchronized streaming");
-                    return run_stream(resources,parser);
-                }
-                // Retry PVT; do not send a SAT request while PVT is unanswered.
-                continue;
-            }
-            const auto sat_start=esp_timer_get_time();
-            got_sat=false; // Require a response to this separate request.
-            if (uart_write_bytes(port,polls+detail::poll_size,detail::poll_size)!=static_cast<int>(detail::poll_size)) return ESP_FAIL;
-            err=receive_until(queue,parser,std::min(sat_start+poll_timeout_us,last_pvt+stream_timeout_us),
-                [&](const detail::Frame &frame,int64_t received) {
-                    receive(frame,received); return got_sat;
-                });
-            if (stop_requested.load()) break;
-            if (err!=ESP_OK && err!=ESP_ERR_TIMEOUT) return err;
-            if (got_sat && !poll_replies_logged) {
-                ESP_LOGI(tag,"GNSS sequential replies received (PVT=%lld ms, SAT=%lld ms)",
-                         static_cast<long long>((sat_start-start)/1000),
-                         static_cast<long long>((esp_timer_get_time()-sat_start)/1000));
-                poll_replies_logged=true;
-            }
-            sat_misses=got_sat ? 0 : sat_misses+1;
-            if (!got_sat) ESP_LOGW(tag,"NAV-SAT poll reply timed out (%u/3)",sat_misses);
-            // Even successful but persistently slow polls leave insufficient idle
-            // time. Prefer timed streaming when polling cannot save useful power.
-            slow_cycles=got_sat && esp_timer_get_time()-start>=slow_poll_cycle_us ? slow_cycles+1 : 0;
-            if (sat_misses>=3 || slow_cycles>=3) {
-                ESP_LOGW(tag,"GNSS polling unsuitable (%s); trying synchronized streaming",
-                         sat_misses>=3 ? "NAV-SAT timeout" : "slow replies");
-                return run_stream(resources,parser);
-            }
-            if (got_pvt && usable_utc && esp_timer_get_time()>=next_utc_window &&
-                utc_sample_requested.exchange(false)) {
-                if ((err=capture_utc(queue,parser,last_epoch))!=ESP_OK) return err;
-                if (stop_requested.load()) break;
-                // The time window may exceed one normal poll period. Resume immediately.
-                last_pvt=esp_timer_get_time();
-                next_utc_window=last_pvt+utc_window_retry_us;
-            }
-            if ((err=resources.release_guard())!=ESP_OK) return err;
-            // No regular UART data is expected here. Do not rely on UART wakeup:
-            // a wake-triggering RX character may be lost on the ESP32-S3.
-            // Queue wait still allows last-owner release to interrupt the idle period.
-            const auto next=start+poll_period_us;
-            while (!stop_requested.load() && esp_timer_get_time()<next) {
-                uart_event_t ignored{};
-                xQueueReceive(queue,&ignored,wait_ticks(next-esp_timer_get_time()));
             }
         }
         return ESP_OK;
@@ -635,7 +561,7 @@ namespace {
                 DataGuard guard;
                 if (guard.held) {
                     snapshot.cleanup_error=cleanup_error;
-                    snapshot.configured=false;
+                    snapshot.configured=false; snapshot.streaming=false;
                     invalidate_current();
                     if (cleanup_error!=ESP_OK) snapshot.state=State::fault;
                 }
@@ -698,7 +624,7 @@ namespace {
     }
 }
 
-esp_err_t request(const char *consumer) {
+esp_err_t request(const char *consumer, bool streaming) {
     if (!valid_name(consumer)) return ESP_ERR_INVALID_ARG;
     if (!startup::is_ready()) return ESP_ERR_INVALID_STATE;
     LifeGuard lifecycle;
@@ -706,39 +632,45 @@ esp_err_t request(const char *consumer) {
     if (find_consumer(consumer)>=0) return ESP_ERR_INVALID_STATE;
     const int slot=free_consumer();
     if (slot<0) return ESP_ERR_NO_MEM;
+    bool existing=false;
     {
         DataGuard guard;
         if (!guard.held) return ESP_ERR_NO_MEM;
         if (snapshot.state==State::fault || snapshot.state==State::stopping) return ESP_ERR_INVALID_STATE;
         if (worker) {
             std::strcpy(consumers[slot],consumer);
+            consumer_streaming[slot]=streaming;
             ++snapshot.active_consumers;
-            return ESP_OK;
-        }
-        if (snapshot.state!=State::off || snapshot.active_consumers!=0) return ESP_ERR_INVALID_STATE;
+            existing=true;
+        } else if (snapshot.state!=State::off || snapshot.active_consumers!=0) return ESP_ERR_INVALID_STATE;
     }
+    if (existing) { update_streaming_request(); scheduler::wake(); return ESP_OK; }
     if (!done) done=xSemaphoreCreateBinaryStatic(&done_storage);
     if (!done) return ESP_ERR_NO_MEM;
     xSemaphoreTake(done,0);
     stop_requested.store(false);
-    utc_sample_requested.store(false);
     cleanup_retry_needed=join_ack_received=false;
     std::strcpy(consumers[slot],consumer);
+    consumer_streaming[slot]=streaming;
+    update_streaming_request();
     {
         DataGuard guard;
-        if (!guard.held) { consumers[slot][0]=0; return ESP_ERR_NO_MEM; }
+        if (!guard.held) { consumers[slot][0]=0; consumer_streaming[slot]=false; streaming_requested.store(false); return ESP_ERR_NO_MEM; }
         // Preserve the last valid position/time, but never treat it as current in a new session.
         const auto position=snapshot.position;
         const auto utc=snapshot.utc;
         const auto generation=snapshot.generation+1;
+        const auto wake_lead_ms=snapshot.wake_lead_ms;
         snapshot=Snapshot{};
+        // A new receiver session resets diagnostics, not the boot-local learned lead.
+        snapshot.wake_lead_ms=wake_lead_ms;
         snapshot.position=position; snapshot.utc=utc; invalidate_current();
         snapshot.generation=generation;
         snapshot.active_consumers=1;
         snapshot.state=State::starting;
     }
     if (xTaskCreatePinnedToCore(worker_main,"GPS",worker_stack,nullptr,worker_priority,&worker,worker_core)!=pdPASS) {
-        consumers[slot][0]=0;
+        consumers[slot][0]=0; consumer_streaming[slot]=false; streaming_requested.store(false);
         { DataGuard guard; if (guard.held) {
             snapshot.state=State::off; snapshot.active_consumers=0; snapshot.last_error=ESP_ERR_NO_MEM;
         } }
@@ -757,28 +689,43 @@ esp_err_t release(const char *consumer) {
     if (!lifecycle.held) return ESP_ERR_NO_MEM;
     const int slot=find_consumer(consumer);
     if (slot<0 || !worker) return ESP_ERR_INVALID_STATE;
+    bool non_last=false;
     {
         DataGuard guard;
         if (!guard.held) return ESP_ERR_NO_MEM;
         if (snapshot.active_consumers>1) {
-            consumers[slot][0]=0;
+            consumers[slot][0]=0; consumer_streaming[slot]=false;
             --snapshot.active_consumers;
-            return ESP_OK;
+            non_last=true;
         }
     }
+    if (non_last) { update_streaming_request(); scheduler::wake(); return ESP_OK; }
     const auto err=stop_and_join();
     if (err!=ESP_OK) return err;
-    consumers[slot][0]=0;
+    consumers[slot][0]=0; consumer_streaming[slot]=false; streaming_requested.store(false);
     {
         DataGuard guard;
         if (!guard.held) return ESP_ERR_NO_MEM;
         snapshot.active_consumers=0;
         snapshot.state=State::off;
-        snapshot.configured=false;
+        snapshot.configured=false; snapshot.streaming=false;
         invalidate_current();
     }
     ESP_LOGI(tag,"Last release; stopped");
     scheduler::wake();
+    return ESP_OK;
+}
+
+esp_err_t set_streaming(const char *consumer, bool streaming) {
+    if (!valid_name(consumer)) return ESP_ERR_INVALID_ARG;
+    LifeGuard lifecycle;
+    if (!lifecycle.held) return ESP_ERR_NO_MEM;
+    const int slot=find_consumer(consumer);
+    if (slot<0 || !worker) return ESP_ERR_INVALID_STATE;
+    { DataGuard guard; if (!guard.held) return ESP_ERR_NO_MEM;
+      if (snapshot.state==State::fault || snapshot.state==State::stopping) return ESP_ERR_INVALID_STATE; }
+    consumer_streaming[slot]=streaming;
+    update_streaming_request();
     return ESP_OK;
 }
 
@@ -788,7 +735,6 @@ bool has_request(const char *consumer) {
     return lifecycle.held && find_consumer(consumer)>=0;
 }
 
-void request_utc_sample() { utc_sample_requested.store(true); }
 
 Snapshot get_snapshot() {
     Snapshot result{};

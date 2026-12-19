@@ -74,6 +74,7 @@ namespace meshcore {
                     else settings.gps_enabled=value=='1';
                 }else if(len>=14&&len<=18&&std::memcmp(v,"gps_interval:",13)==0){
                     if(!storage::parse_gps_interval(v+13,len-13,settings.gps_interval_seconds)){error(illegal_arg);break;}
+                    settings.gps_on_demand=false; // Legacy phone period edit selects ordinary periodic/continuous mode.
                 }else {error(illegal_arg);break;}
                 result(h.set_settings(settings));break;
             }

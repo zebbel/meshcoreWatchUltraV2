@@ -67,17 +67,11 @@ Release only TimeService's named request; retry cleanup after 5 s if needed. GPS
 
 ## Low-power GNSS sampling
 
-The GPS UART worker normally polls NAV-PVT and NAV-SAT. A polled UTC value can be
-older than its host receipt time, so it is not used as a clock correction.
-When TimeService is eligible to sync (including opportunistic synchronization)
-and cannot accept the current UTC snapshot, it sends a coalesced
-`gps::request_utc_sample()` hint to an active receiver. This is separate from
-named ownership and does not start GPS. The worker opens a short, acknowledged
-periodic NAV-PVT output window only after a poll indicates usable UTC, then returns
-to poll-only output. TimeService consumes the fresh naturally emitted observation
-under its original quality, age, timeout, RTC and independent ownership rules.
-
-If the driver switches to synchronized streaming, naturally emitted PVT messages
-provide the timed UTC observations directly. The sleep guard covers their expected
-UART receive windows; unexpected early buffered data is discarded before relearning
-the stream phase so it cannot be used as a delayed UTC observation.
+The GPS UART worker configures automatic 1 Hz NAV-PVT and NAV-SAT streaming
+whenever a named owner requests it. A powered On-demand session can instead remain UART quiet; TimeService explicitly requests streaming when it needs UTC and releases its own request upon completion. Naturally emitted PVT messages provide timed UTC
+observations directly, including UTC that is valid before a position fix.
+TimeService consumes fresh observations under its original quality, age,
+timeout, RTC and independent named ownership rules. The sleep guard covers
+the expected UART receive windows; unexpected early buffered data is discarded
+before relearning the stream phase so it cannot be used as a delayed UTC
+observation.

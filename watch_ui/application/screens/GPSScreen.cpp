@@ -16,6 +16,7 @@ namespace watch_ui::application {
             char text[20];
             std::snprintf(text, sizeof(text), "%02u:%02u", static_cast<unsigned>(gps.acquisition_elapsed_seconds / 60), static_cast<unsigned>(gps.acquisition_elapsed_seconds % 60));
             ui_helpers::set_text(objects.gps_elapsed_value, text);
+            ui_helpers::set_text(objects.gps_lead_value, gps.wake_lead_ms, " ms");
 
             switch(gps.effective_mode){
                 case services::gps_service::Mode::disabled:
@@ -26,6 +27,9 @@ namespace watch_ui::application {
                     break;
                 case services::gps_service::Mode::periodic:
                     ui_helpers::set_text(objects.gps_mode_label, "Periodic");
+                    break;
+                case services::gps_service::Mode::on_demand:
+                    ui_helpers::set_text(objects.gps_mode_label, "on demand");
                     break;
                 default:
                     break;
@@ -49,6 +53,7 @@ namespace watch_ui::application {
     }
 
     void GPSScreen::on_enter(){
+        services::gps_service::set_live_view(true);
         const auto gps = services::gps_service::get_status();
 
         if(gps.continuous_requested){
@@ -61,7 +66,12 @@ namespace watch_ui::application {
     }
 
     void GPSScreen::on_wake(){
+        services::gps_service::set_live_view(true);
         refresh_satelites();
+    }
+
+    void GPSScreen::on_sleep() {
+        services::gps_service::set_live_view(false);
     }
 
     bool GPSScreen::on_event(const UIEvent &event){

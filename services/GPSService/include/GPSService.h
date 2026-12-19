@@ -18,12 +18,13 @@ namespace services::gps_service {
         bool enabled=false;
         uint32_t interval_seconds=default_interval_seconds;
         uint32_t timeout_seconds=default_timeout_seconds;
+        bool on_demand=false; // Keep engine powered; request UART output only when needed.
     };
-    enum class Mode : uint8_t { disabled, periodic, continuous };
+    enum class Mode : uint8_t { disabled, periodic, continuous, on_demand };
     enum class Phase : uint8_t { disabled, waiting, acquiring, tracking, releasing };
     enum class PositionState : uint8_t { unavailable, live, cached, stale };
     enum class FixType : uint8_t { none=0, dead_reckoning=1, fix_2d=2, fix_3d=3, combined=4, time_only=5, unknown=255 };
-    enum class ReceiverState : uint8_t { off, starting, acquiring, running, stopping, fault };
+    enum class ReceiverState : uint8_t { off, starting, acquiring, running, stopping, fault, standby };
     // Last valid observation. Native integer units, never a borrowed driver pointer.
     // Even stale observations retain their original timestamp and accuracy.
     struct Position {
@@ -64,6 +65,8 @@ namespace services::gps_service {
         bool continuous_requested=false, position_requested=false;
         ReceiverState receiver_state=ReceiverState::off;
         bool powered=false, power_known=true, receiver_configured=false;
+        bool receiver_streaming=false, live_view_requested=false;
+        uint32_t wake_lead_ms=0; // Current RAM-only UART wake lead; 0 before service init.
         uint8_t satellites_used=0; // Existing NAV-PVT value.
         bool satellite_data_valid=false;
         uint8_t satellites_visible=0, satellites_received=0, satellites_tracked=0;
@@ -97,6 +100,8 @@ namespace services::gps_service {
     // Both calls are idempotent and latest-wins; stop releases only this override.
     esp_err_t start_continuous();
     esp_err_t stop_continuous();
+    // Task-safe screen visibility mailbox. Only affects saved On-demand mode.
+    esp_err_t set_live_view(bool visible);
     // Task-safe copy. Position age/validity and acquisition elapsed time
     // re-evaluated at read time. Other
     // fields are the last Main publication. No hardware I/O; not ISR-safe.

@@ -93,17 +93,19 @@ inline const char *gps_phase(GpsCliStatus::Phase phase){
 inline void format_gps_status(const NodeSettings &saved,const GpsCliStatus &s,char *out,size_t cap){
     using Fix=GpsCliStatus::Fix;
     char mode[32]{},fix[48]{};
-    if(saved.gps_interval_seconds==0)std::strcpy(mode,"continuous");
+    if(saved.gps_on_demand)std::strcpy(mode,"on-demand");
+    else if(saved.gps_interval_seconds==0)std::strcpy(mode,"continuous");
     else std::snprintf(mode,sizeof(mode),"periodic (%lus)",static_cast<unsigned long>(saved.gps_interval_seconds));
     if(gps_fix_usable(s))std::snprintf(fix,sizeof(fix),"%s fix, %u sats %llus ago",s.fix==Fix::live?"live":"cached",
         unsigned(s.satellites),static_cast<unsigned long long>(s.age_us/1000000));
     else std::strcpy(fix,s.fix==Fix::stale?"stale fix":"no fix");
     const bool pending=s.enabled!=saved.gps_enabled||s.interval_seconds!=saved.gps_interval_seconds||
-        s.timeout_seconds!=saved.gps_timeout_seconds;
+        s.timeout_seconds!=saved.gps_timeout_seconds||s.on_demand!=saved.gps_on_demand;
     const char *power=!s.power_known?"unknown":s.powered?"on":"off";
+    const char *stream=s.on_demand?(s.streaming?", UART streaming":", UART quiet"):"";
     const char *temporary=s.continuous_requested?", temporary continuous":s.position_requested?", one-shot":"";
-    std::snprintf(out,cap,"> %s, %s, rx %s (%u), %s, %s%s%s",saved.gps_enabled?"on":"off",gps_phase(s.phase),
-        power,unsigned(s.active_consumers),fix,mode,temporary,pending?", config pending":"");
+    std::snprintf(out,cap,"> %s, %s, rx %s (%u), %s, %s%s%s%s",saved.gps_enabled?"on":"off",gps_phase(s.phase),
+        power,unsigned(s.active_consumers),fix,mode,stream,temporary,pending?", config pending":"");
 }
 inline void format_gps_fix(const GpsCliStatus &s,char *out,size_t cap){
     using Fix=GpsCliStatus::Fix;
@@ -172,7 +174,10 @@ inline size_t run(Context ctx,const char *input,char *out,size_t cap){
         if(!ctx.gps_status)say("Error, gps provider not found");
         else if(ctx.gps_status(status)!=ESP_OK)say("Error, gps unavailable or busy");
         else if(is("gps"))format_gps_status(s,status,out,cap);
-        else format_gps_fix(status,out,cap);
+        else if(s.gps_enabled && s.gps_on_demand && status.on_demand && status.enabled &&
+                !gps_fix_usable(status) && ctx.request_gps_position){
+            say(ctx.request_gps_position()==ESP_OK?"> No fresh fix; refresh queued":"Error, gps unavailable or busy");
+        }else format_gps_fix(status,out,cap);
     }
     else if(is("gps once")||is("gps once -s")){
         const bool sync=is("gps once -s");
@@ -186,8 +191,21 @@ inline size_t run(Context ctx,const char *input,char *out,size_t cap){
         if(!ctx.request_gps_sync)say("Error, gps provider not found");
         else say(ctx.request_gps_sync()==ESP_OK?"OK - time sync queued":"Error, time sync unavailable or busy");
     }
+    else if(is("gps mode")){
+        say(s.gps_on_demand?"> on-demand":s.gps_interval_seconds?"> periodic":"> continuous");
+    }
+    else if((p=arg("gps mode "))){
+        if(std::strcmp(p,"on-demand")==0){s.gps_on_demand=true;s.gps_enabled=true;apply();}
+        else if(std::strcmp(p,"continuous")==0){s.gps_on_demand=false;s.gps_interval_seconds=0;s.gps_enabled=true;apply();}
+        else if(std::strcmp(p,"periodic")==0){
+            s.gps_on_demand=false;
+            if(!s.gps_interval_seconds)s.gps_interval_seconds=default_gps_interval_seconds;
+            s.gps_enabled=true;apply();
+        }else say("Error, invalid gps mode");
+    }
     else if(is("gps period")){
-        if(s.gps_interval_seconds==0)say("> 0 (continuous)");
+        if(s.gps_on_demand)std::snprintf(out,cap,"> %lu (on-demand; saved period)",static_cast<unsigned long>(s.gps_interval_seconds));
+        else if(s.gps_interval_seconds==0)say("> 0 (continuous)");
         else std::snprintf(out,cap,"> %lu",static_cast<unsigned long>(s.gps_interval_seconds));
     }
     else if((p=arg("gps period "))){
@@ -195,7 +213,7 @@ inline size_t run(Context ctx,const char *input,char *out,size_t cap){
         if(storage::parse_gps_period(p,std::strlen(p),interval)){
             // Match upstream: setting a period also enables saved acquisition.
             // Apply both settings atomically through the existing owner path.
-            s.gps_interval_seconds=interval;s.gps_enabled=true;apply();
+            s.gps_interval_seconds=interval;s.gps_enabled=true;s.gps_on_demand=false;apply();
         }else say("Error, invalid gps period");
     }
     else if(is("gps timeout"))std::snprintf(out,cap,"> %lu",static_cast<unsigned long>(s.gps_timeout_seconds));
@@ -209,7 +227,7 @@ inline size_t run(Context ctx,const char *input,char *out,size_t cap){
     else if(is("gps on")||is("gps off")){s.gps_enabled=is("gps on");apply();}
     else if((p=arg("set gps.interval "))){
         uint32_t interval=0;
-        if(storage::parse_gps_interval(p,std::strlen(p),interval)){s.gps_interval_seconds=interval;apply();}
+        if(storage::parse_gps_interval(p,std::strlen(p),interval)){s.gps_interval_seconds=interval;s.gps_on_demand=false;apply();}
         else say("Error, invalid value");
     }
     else if((p=arg("set radio "))){if(radio_args(p,s.radio))apply();else say("Error, invalid radio params");}

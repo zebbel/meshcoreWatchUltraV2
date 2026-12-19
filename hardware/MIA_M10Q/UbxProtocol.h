@@ -43,11 +43,7 @@ namespace hardware::gps::detail {
     // Strict M10 NAV-PVT length; independent validity of position and UTC.
     bool decode_pvt(const Frame &frame, int64_t received_at_us, Pvt &out);
     bool decode_sat(const Frame &frame, int64_t received_at_us, SatelliteStatus &out);
-    // Writes UBX-CFG-VALSET (RAM only). Returns frame length, zero if capacity insufficient.
-    size_t build_configuration(uint8_t *out, size_t capacity, bool streaming=false);
-    // Select only the automatic NAV-PVT output rate without changing the navigation engine.
-    size_t build_pvt_output_configuration(uint8_t *out, size_t capacity, bool enabled);
-    // Zero-length UBX request for a periodic/polled message.
-    constexpr size_t poll_size = 8;
-    size_t build_poll(uint8_t *out, size_t capacity, uint8_t cls, uint8_t id);
+    // RAM-only UBX-CFG-VALSET for 1 Hz navigation, optional NAV-PVT/NAV-SAT output.
+    // Returns frame length, zero if capacity insufficient.
+    size_t build_configuration(uint8_t *out, size_t capacity, bool streaming=true);
 }

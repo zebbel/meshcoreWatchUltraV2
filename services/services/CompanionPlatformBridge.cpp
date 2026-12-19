@@ -42,11 +42,19 @@ namespace companion_platform {
             // longer interval must not make a fix eligible under a new policy.
             const auto status=gps::get_status();
             if(!status.initialized||status.config.enabled!=settings.gps_enabled||
-               status.config.interval_seconds!=settings.gps_interval_seconds)return {};
+               status.config.interval_seconds!=settings.gps_interval_seconds||
+               status.config.on_demand!=settings.gps_on_demand)return {};
             const auto &fix=status.position;
             if((fix.state!=gps::PositionState::live&&fix.state!=gps::PositionState::cached)||
                fix.age_us<0||fix.latitude_e7<-900000000||fix.latitude_e7>900000000||
-               fix.longitude_e7<-1800000000||fix.longitude_e7>1800000000)return {};
+               fix.longitude_e7<-1800000000||fix.longitude_e7>1800000000){
+                // This callback may run in MeshCore's task. Queue only; the
+                // current response omits location instead of waiting for GPS.
+                if(settings.gps_enabled && settings.gps_on_demand &&
+                   status.effective_mode==gps::Mode::on_demand && !status.position_requested)
+                    (void)gps::request_position();
+                return {};
+            }
             return {true,fix.altitude_valid,fix.latitude_e7/10,fix.longitude_e7/10,
                     fix.altitude_valid?fix.altitude_msl_mm:0};
         }
@@ -57,7 +65,7 @@ namespace companion_platform {
             if(!s.initialized)return ESP_ERR_INVALID_STATE;
             Status result{};
             result.enabled=s.config.enabled;result.interval_seconds=s.config.interval_seconds;
-            result.timeout_seconds=s.config.timeout_seconds;
+            result.timeout_seconds=s.config.timeout_seconds;result.on_demand=s.config.on_demand;result.streaming=s.receiver_streaming;
             result.powered=s.powered;result.power_known=s.power_known;
             result.position_requested=s.position_requested;result.continuous_requested=s.continuous_requested;
             result.active_consumers=s.active_consumers;

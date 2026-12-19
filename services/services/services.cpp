@@ -24,9 +24,9 @@ namespace services {
             if(!startup::is_ready())return;
             meshcore::NodeSettings settings{};
             const bool available=meshcore::get_settings(settings);
-            const gps_service::Config desired{available&&settings.gps_enabled,settings.gps_interval_seconds,settings.gps_timeout_seconds};
+            const gps_service::Config desired{available&&settings.gps_enabled,settings.gps_interval_seconds,settings.gps_timeout_seconds,settings.gps_on_demand};
             if(available==policy_available && desired.enabled==forwarded.enabled &&
-               desired.interval_seconds==forwarded.interval_seconds && desired.timeout_seconds==forwarded.timeout_seconds)return;
+               desired.interval_seconds==forwarded.interval_seconds && desired.timeout_seconds==forwarded.timeout_seconds && desired.on_demand==forwarded.on_demand)return;
             const auto err=gps_service::configure(desired);
             if(err==ESP_OK){forwarded=desired;policy_available=available;}
             else ESP_LOGW("services","GPS preferences unavailable: %s",esp_err_to_name(err));
