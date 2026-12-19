@@ -27,6 +27,7 @@ namespace watch_ui::application {
         subscribe(EventType::Swipe);
 
         lv_obj_add_event_cb(objects.sleep_enable_switch, sleep_enable_switch_cb, LV_EVENT_VALUE_CHANGED, this);
+        lv_obj_add_event_cb(objects.sleep_reset_button, sleep_reset_button_cb, LV_EVENT_CLICKED, this);
     }
 
     void SleepScreen::on_enter(){
@@ -64,7 +65,12 @@ namespace watch_ui::application {
     }
 
     void SleepScreen::sleep_enable_switch_cb(lv_event_t *event){
-         auto *obj = lv_event_get_target_obj(event);
+        auto *obj = lv_event_get_target_obj(event);
         services::sleep_diagnostics_service::set_enabled(lv_obj_has_state(obj, LV_STATE_CHECKED));
+    }
+
+    void SleepScreen::sleep_reset_button_cb(lv_event_t *event){
+        services::sleep_diagnostics_service::reset();
+        refresh();
     }
 }

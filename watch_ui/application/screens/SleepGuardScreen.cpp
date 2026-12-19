@@ -11,11 +11,13 @@ namespace watch_ui::application {
 
             const auto &gps = sleep_status.application_locks.locks[static_cast<size_t>(power_lock_diagnostics::Id::gps_uart)];
             const uint32_t gps_pct = sleep_status.measured_us ? 100ULL * gps.held_us / sleep_status.measured_us : 0;
+            ui_helpers::set_text(objects.sleep_guard_gps_percentage, gps_pct, "%");
             ui_helpers::set_bar(objects.sleep_guard_gps_bar, gps_pct);
             ui_helpers::set_seconds(objects.sleep_guard_gps_value, gps.held_us);
 
             const auto &sd = sleep_status.application_locks.locks[static_cast<size_t>(power_lock_diagnostics::Id::sd_active)];
             const uint32_t sd_pct = sleep_status.measured_us ? 100ULL * sd.held_us / sleep_status.measured_us : 0;
+            ui_helpers::set_text(objects.sleep_guard_sd_percentage, sd_pct, "%");
             ui_helpers::set_bar(objects.sleep_guard_sd_bar, sd_pct);
             ui_helpers::set_seconds(objects.sleep_guard_sd_value, sd.held_us);
         }

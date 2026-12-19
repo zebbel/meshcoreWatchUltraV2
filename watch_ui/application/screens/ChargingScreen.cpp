@@ -1,4 +1,5 @@
 #include "ChargingScreen.h"
+#include "Application.h"
 #include "AXP2101.h"
 #include "screens.h"
 #include "Display.h"
@@ -22,17 +23,20 @@ namespace watch_ui::application{
     }
 
     void ChargingScreen::on_enter(){
+        controller::set_keep_awake(true);
         (void)display::set_brightness(get_settings().charging_brightness_percent);
         status_overlay::set_visible(false);
         refresh_charging_screen();
     }
 
     void ChargingScreen::on_exit(){
+        controller::set_keep_awake(false);
         (void)display::set_brightness(get_settings().brightness_percent);
         status_overlay::set_visible(true);
     }
 
     void ChargingScreen::on_wake(){
+        controller::set_keep_awake(true);
         refresh_charging_screen();
     }
 

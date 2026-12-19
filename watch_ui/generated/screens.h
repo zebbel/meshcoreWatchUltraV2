@@ -93,12 +93,15 @@ typedef struct _objects_t {
     lv_obj_t *sleep_outside_sleep_value;
     lv_obj_t *sleep_window_label;
     lv_obj_t *sleep_window_value;
+    lv_obj_t *sleep_reset_button;
     lv_obj_t *sleep_guard_gps_bar;
     lv_obj_t *sleep_guard_gps_label;
     lv_obj_t *sleep_guard_gps_value;
     lv_obj_t *sleep_guard_sd_bar;
     lv_obj_t *sleep_guard_sd_label;
     lv_obj_t *sleep_guard_sd_value;
+    lv_obj_t *sleep_guard_gps_percentage;
+    lv_obj_t *sleep_guard_sd_percentage;
 } objects_t;
 
 extern objects_t objects;

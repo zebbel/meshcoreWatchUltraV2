@@ -27,6 +27,12 @@ namespace watch_ui {
         bool automatic_navigation_changed = false;
         navigation::ScreenId timeout_page = navigation::none;
 
+        navigation::ScreenId keep_awake_page = navigation::none;
+
+        bool keep_awake(){
+            return keep_awake_page != navigation::none && keep_awake_page == navigation::requested();
+        }
+
         void cancel_timeout(){
             if(timer::is_running(inactivity_timer)) (void)timer::stop(inactivity_timer);
             timeout_page = navigation::none;
@@ -35,7 +41,7 @@ namespace watch_ui {
         // Only ordinary pages use this global inactivity timer.
         void arm_timeout(){
             cancel_timeout();
-            if(held || pairing) return;
+            if(held || pairing || keep_awake()) return;
             const auto status = display::get_status();
             if(status.state != display::State::awake || !status.requested_awake) return;
 
@@ -193,7 +199,7 @@ namespace watch_ui {
             Releasing the touchscreen starts a full inactivity interval.
             Wrist activity alone never resets an already awake timer.
             */
-            if(held) cancel_timeout();
+            if(held || keep_awake()) cancel_timeout();
             else if(was_held || in.touch_activity || timeout_page != navigation::requested()) arm_timeout();
         }
     }
@@ -251,6 +257,20 @@ namespace watch_ui {
             if(!reconcile_watch_state(true)) navigation::show(SCREEN_ID_INFO);
         }
 
+        void controller::set_keep_awake(bool enabled){
+            const auto page = navigation::selected();
+
+            if(page == navigation::none) return;
+
+            if(enabled){
+                keep_awake_page = page;
+                cancel_timeout();
+            }else if(keep_awake_page == page){
+                keep_awake_page = navigation::none;
+                arm_timeout();
+            }
+        }
+
         bool controller::on_event(const UIEvent &event){
             switch(event.type()){
                 // Battery and charger events.
@@ -304,7 +324,7 @@ namespace watch_ui {
         bool controller::on_timer(TimerId id){
             if(id != inactivity_timer) return false;
             // Recheck the hardware context before changing the display state.
-            if(!reconcile_watch_state(true) && !pairing && !held){
+            if(!reconcile_watch_state(true) && !pairing && !held && !keep_awake()){
                 const auto status = display::get_status();
                 if(status.state == display::State::awake && status.requested_awake){
                     if(timeout_page != navigation::requested()) arm_timeout();

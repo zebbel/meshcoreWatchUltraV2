@@ -7,6 +7,7 @@ namespace watch_ui::application{
     // delegates the actual state machine to the policy/controller module.
     namespace controller{
         void init();
+        void set_keep_awake(bool enabled);
         bool on_event(const UIEvent &event);
         bool on_timer(TimerId id);
     }
