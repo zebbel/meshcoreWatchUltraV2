@@ -1,6 +1,6 @@
 {
   "navigation": {
-    "selectedUserPageObject": "[WatchUI.eez-project]:/userPages/5",
+    "selectedUserPageObject": "[WatchUI.eez-project]:/userPages/1",
     "selectedFontObject": "[WatchUI.eez-project]:/fonts/0",
     "subnavigationSelectedItems": {
       "variables-tab/sub-navigation/selected-item": "Global"
@@ -196,15 +196,16 @@
                 {
                   "type": "tab",
                   "id": "#205faf8d-9d6f-463e-8dc6-410ff2556a61",
-                  "name": "status_overlay",
+                  "name": "gps",
                   "component": "editor",
                   "config": {
-                    "objectPath": "[WatchUI.eez-project]:/userPages/5",
+                    "objectPath": "[WatchUI.eez-project]:/userPages/1",
                     "permanent": false
                   },
                   "icon": "svg:page"
                 }
-              ]
+              ],
+              "active": true
             },
             {
               "type": "row",
@@ -224,8 +225,7 @@
                       "enableClose": false,
                       "icon": "svg:properties"
                     }
-                  ],
-                  "active": true
+                  ]
                 },
                 {
                   "type": "tabset",
@@ -1104,11 +1104,9 @@
       "selectionFront": {},
       "selectionBack": {
         "0": {
-          "10": {},
-          "12": {},
-          "14": {
-            "$selected": true
-          }
+          "9": {},
+          "11": {},
+          "13": {}
         }
       },
       "transform": {
@@ -1284,7 +1282,9 @@
     },
     "[WatchUI.eez-project]:/userPages/6[flow-state]": {
       "selectionFront": {},
-      "selectionBack": {},
+      "selectionBack": {
+        "0": {}
+      },
       "transform": {
         "translate": {
           "x": -205,

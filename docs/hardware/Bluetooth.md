@@ -1,6 +1,8 @@
 # Bluetooth — native NimBLE transport and bonds
 
-[Hardware reference](README.md) · [Task ownership](../TASKS.md) · [Source component](../../hardware/Bluetooth/) · [Public header](../../hardware/Bluetooth/include/Bluetooth.h)
+[Manual home](../README.md) · [Section index](README.md)
+
+[Task ownership](../TASKS.md) · [Source component](../../hardware/Bluetooth/) · [Public header](../../hardware/Bluetooth/include/Bluetooth.h)
 
 Owns native NimBLE lifecycle, GAP/GATT, security, service registration and bounded transport queues; does not execute the MeshCore companion protocol.
 
@@ -57,9 +59,9 @@ S --> M
 
 Register services before startup while off. RX uses GATT write with response, TX notifications; companion readiness requires encrypted/authenticated/bonded/subscribed session. Link/transport generation invalidation clears old queues; no replay into new session. Queue acceptance differs from stack submission and phone receipt. Bounded host retry (8 attempts / 30 ms fallback); check errors and counters. Last release tears down host/stack; preserve bond ownership and do not delete arbitrary SDK records. Active PIN is sensitive. Application should not start a second NimBLE instance or directly inject MeshCore wire frames.
 
-The production power policy retains the Stage 9.3.1 accepted connection interval request. For an encrypted/authenticated/bonded connection with an active subscribed service and a valid current descriptor, request 60–90 ms only if the current interval is shorter than 60 ms, peripheral latency is zero and the existing supervision timeout remains valid at the new maximum. Preserve latency and timeout. Reserve one attempt per connection before calling NimBLE outside the data mutex. No retry loop, forced disconnect on immediate refusal or override of later phone-requested timing; NimBLE may disconnect on a procedure timeout. Reconnect starts a fresh attempt. The phone negotiated 90 ms in native tests. Advertising remains 100–150 ms for the first 30 s, then 250–350 ms indefinitely. Stage 9.6 removes the timing diagnostic snapshot and A/B selector, not this negotiation policy or existing transport status, counters, bonds or security. See [historical measurements](PowerDiagnostics.md).
+The production power policy requests the connection interval as follows. For an encrypted/authenticated/bonded connection with an active subscribed service and a valid current descriptor, request 60–90 ms only if the current interval is shorter than 60 ms, peripheral latency is zero and the existing supervision timeout remains valid at the new maximum. Preserve latency and timeout. Reserve one attempt per connection before calling NimBLE outside the data mutex. No retry loop, forced disconnect on immediate refusal or override of later phone-requested timing; NimBLE may disconnect on a procedure timeout. Reconnect starts a fresh attempt. Advertising remains 100–150 ms for the first 30 s, then 250–350 ms indefinitely.
 
-## Saved companion advertising name (Stage 10.5)
+## Saved companion advertising name
 
 MeshCore supplies the saved override from its boot-latched device preferences to the existing configure/register path. Empty override retains the original identity-derived `MeshCore Watch-<suffix>` name. Authenticated local CLI name changes persist but do not modify active GAP, trigger a disconnect or reboot automatically. The configured effective name is shown by `get ble.name` even before the next reboot. New names are valid UTF-8 within 29 bytes; no truncation. The hardware BLE component, own-address configuration, consumer/UUIDs, bond ownership, security, PIN and timing remain unchanged. Actual smartphone discovery/cache behavior and existing-bond reconnect require watch acceptance. See [companion](../meshcore/Companion.md) and [storage](../meshcore/Storage.md).
 
@@ -69,7 +71,6 @@ MeshCore supplies the saved override from its boot-latched device preferences to
 auto companion = meshcore::get_companion_status();
 // Use companion status for UI; keep pairing values out of logs.
 ```
-
 
 ## Transport API — BluetoothTransport.h
 
@@ -110,5 +111,4 @@ auto companion = meshcore::get_companion_status();
 | `esp_err_t verify_exclusive_bonds(const char *consumer)` | Active exclusive authenticated session; prove all security records classified before reset intent. |
 | `esp_err_t forget_exclusive_bonds(const char *consumer)` | Boot only, controller off/no registered services; delete only recorded peers using peer-specific SDK API. |
 
-[BondLedger.h](../../hardware/Bluetooth/include/BondLedger.h) is an implementation-support header, not a UI API. `BondPeer` stores identity address type and six bytes (no credentials); `bond_capacity=32`; `BondLedger.count/peers`, `contains/add` track unique valid peers. `valid_bond_peer`, `same_bond_peer`, `encode_bond_ledger`, `decode_bond_ledger` implement validation, equality and versioned 226-byte representation (`bond_ledger_size`). `shared_scope="*shared*"`, `exclusive_scope` and `next_scope` preserve exclusive or permanently shared ownership. Unknown/shared bonds refuse destructive recovery. See [Reset lifecycle](../MeshCoreResetLifecycle.md).
-Historical design and validation: [Bluetooth.md](../Bluetooth.md).
+[BondLedger.h](../../hardware/Bluetooth/include/BondLedger.h) is an implementation-support header, not a UI API. `BondPeer` stores identity address type and six bytes (no credentials); `bond_capacity=32`; `BondLedger.count/peers`, `contains/add` track unique valid peers. `valid_bond_peer`, `same_bond_peer`, `encode_bond_ledger`, `decode_bond_ledger` implement validation, equality and versioned 226-byte representation (`bond_ledger_size`). `shared_scope="*shared*"`, `exclusive_scope` and `next_scope` preserve exclusive or permanently shared ownership. Unknown/shared bonds refuse destructive recovery. See [Reset lifecycle](../meshcore/Storage.md#reset-and-reboot).

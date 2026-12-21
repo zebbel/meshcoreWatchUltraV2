@@ -1,6 +1,8 @@
 # System — CPU and sleep policy
 
-[Hardware reference](README.md) · [Task ownership](../TASKS.md) · [Source component](../../hardware/System/) · [Public header](../../hardware/System/include/System.h)
+[Manual home](../README.md) · [Section index](README.md)
+
+[Task ownership](../TASKS.md) · [Source component](../../hardware/System/) · [Public header](../../hardware/System/include/System.h)
 
 Configures ESP32-S3 dynamic frequency scaling and automatic light sleep; protects native USB operation when external power is present.
 
@@ -32,18 +34,19 @@ D -->|No| L["Hold VBUS lock"]
 | Signature | Contract / calling context |
 | --- | --- |
 | `void init()` | Main once; configure power management, hold USB lock pending valid PMU sample and register native host-edge idle monitor. |
+| `bool usb_host_connected()` | Main-owned current cached native USB host status. |
 | `bool consume_usb_host_change(bool &connected)` | Main only; return a coalesced host change and always supply current cached native USB host status. |
 | `void update_usb_power(bool valid, bool connected)` | Main only; idempotently update sleep guard from cached PMU state. No I2C. |
 
 ## Public types and constants
 
-No public custom structures or constants. Parameters are booleans: `valid` indicates a successful PMU status read; `connected` is supplied from `BatteryState::sleep_guard_required` in Stage 9.2, not the normal charger indication or the stricter shutdown flag. The boolean argument is a guard requirement, not proof of a physical connection.
+No public custom structures or constants. Parameters are booleans: `valid` indicates a successful PMU status read; `connected` is supplied from `BatteryState::sleep_guard_required`, not the normal charger indication or the stricter shutdown flag. The boolean argument is a guard requirement, not proof of a physical connection.
 
 ## Operation, errors and power behavior
 
 Requires SDK PM, tickless idle and USB Serial/JTAG connection protection. An invalid sample retains/acquires protection, not evidence that USB is unplugged. The lock is independent of other SDK/driver locks; releasing it does not guarantee sleep. Display sleep does not imply system light sleep. An ambiguous PMU input can keep this guard held without keeping the display awake. Active GPS and SD work may prevent light sleep. No deep-sleep substitution or power-off API here; use [PowerService](../services/PowerService.md).
 
-The global maximum changed from 160 to 240 MHz during Stage 8.10; the minimum remains 80 MHz. [LvglPort](../watch_ui/LvglPort.md) uses a scoped maximum-frequency lock for render and DMA drain. The ceiling applies to all tasks. The production SDK configuration uses `CONFIG_FREERTOS_HZ=100` and `CONFIG_FREERTOS_IDLE_TIME_BEFORE_SLEEP=2` (20 ms expected idle threshold). This is not a guaranteed sleep duration. Tickless idle and native USB protection remain enabled.
+The global maximum is 240 MHz and minimum 80 MHz. [LvglPort](../watch_ui/LvglPort.md) uses a scoped maximum-frequency lock for render and DMA drain. The ceiling applies to all tasks. The production SDK configuration uses `CONFIG_FREERTOS_HZ=100` and `CONFIG_FREERTOS_IDLE_TIME_BEFORE_SLEEP=2` (20 ms expected idle threshold). This is not a guaranteed sleep duration. Tickless idle and native USB protection remain enabled.
 
 ### Native USB monitoring and PMU guard
 
@@ -51,8 +54,8 @@ System's CPU0 idle hook reads the SDK's cached USB Serial/JTAG connection state 
 
 ### Production SDK power-management fast path
 
-Repository-owned hidden `MESHCORE_PM_FAST_PATH` in `hardware/System/Kconfig` defaults to y on the ESP32-S3 with PM and tickless idle enabled; it selects `PM_SLP_IRAM_OPT` and `PM_RTOS_IDLE_OPT` (the first also selects `ESP_TIMER_IN_IRAM`). The saved configuration must enable all three; `System.cpp` rejects an unintended change to the accepted threshold or IRAM settings. SDK linker moves sleep/idle functions to IRAM. Stage 9.4 native build and functional tests passed with 8480 bytes less free internal heap after BLE initialization; stationary known sleep-call time was 83.18% versus 81.46% previously, with comparable 90 ms BLE intervals. No claim of exact CPU residency or electrical savings. The RTC calibration interval, peripheral wake sources, retention settings and CPU frequency are unchanged.
+Repository-owned hidden `MESHCORE_PM_FAST_PATH` in `hardware/System/Kconfig` defaults to y on the ESP32-S3 with PM and tickless idle enabled; it selects `PM_SLP_IRAM_OPT` and `PM_RTOS_IDLE_OPT` (the first also selects `ESP_TIMER_IN_IRAM`). The saved configuration must enable all three; `System.cpp` rejects an unintended change to the accepted threshold or IRAM settings. SDK linker moves sleep/idle functions to IRAM.
 
-### Stage 9.6 production cleanup
+### Sleep diagnostics
 
-`PM_PROFILING`, `ESP_TIMER_PROFILING` and `PM_LIGHT_SLEEP_CALLBACKS` are disabled. The former battery-session measurement component, counters and connected-BOOT replay are retired, but ordinary System/PMU transition and fault logs remain. No periodic instrumentation or new wake source. The startup line `Production PM: 100 Hz, 20 ms idle threshold, SDK IRAM fast path enabled, profiling disabled` confirms the checked build configuration. The pre-existing PowerService status/heap snapshots and explicit lock dump API remain; the SDK no longer records lock durations. See [migration](../DEVELOPMENT.md#stage-96-migration-from-stage-94) and [archived measurements](PowerDiagnostics.md). Stage 9.6 native validation is pending.
+The saved configuration enables `PM_LIGHT_SLEEP_CALLBACKS` while `PM_PROFILING` and `ESP_TIMER_PROFILING` remain disabled. The [SleepDiagnosticsService](../services/SleepDiagnosticsService.md) registers callbacks only while requested and reads [project PM-lock accounting](../core/PowerLockDiagnostics.md); no SDK lock inventory or periodic diagnostic tick. System uses the usb_vbus wrapper for its existing guard. Ordinary transition and fault logs remain. See the [build guide](../DEVELOPMENT.md#required-sleep-configuration) for required SDK settings.

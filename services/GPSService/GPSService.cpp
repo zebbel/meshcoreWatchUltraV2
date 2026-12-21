@@ -15,7 +15,6 @@ namespace {
     portMUX_TYPE lock=portMUX_INITIALIZER_UNLOCKED;
     bool initialized=false, config_pending=false, position_pending=false;
     bool power_suspended=false; // Main writes; mailbox readers use lock
-    bool continuous_pending=false, continuous_value=false;
     bool view_pending=false, view_value=false;
     bool demand_active=false; // Main-owned stream demand from this service.
     int64_t demand_request_started_us=-1;
@@ -26,7 +25,7 @@ namespace {
         return !c.enabled?Mode::disabled:c.on_demand?Mode::on_demand:c.interval_seconds?Mode::periodic:Mode::continuous;
     }
     Mode effective_mode(){
-        if(state.continuous_requested || state.mode==Mode::continuous)return Mode::continuous;
+        if(state.mode==Mode::continuous)return Mode::continuous;
         if(state.mode==Mode::on_demand)return Mode::on_demand;
         return state.position_requested?Mode::periodic:state.mode;
     }
@@ -137,7 +136,7 @@ namespace {
     }
     bool status_changed(const Status &a,const Status &b){
         return a.config_revision!=b.config_revision || a.phase!=b.phase || a.effective_mode!=b.effective_mode ||
-            a.continuous_requested!=b.continuous_requested || a.position_requested!=b.position_requested ||
+            a.position_requested!=b.position_requested ||
             a.owns_receiver!=b.owns_receiver || a.attempts!=b.attempts || a.acquisitions_with_fix!=b.acquisitions_with_fix ||
             a.acquisition_failures!=b.acquisition_failures || a.timeouts!=b.timeouts || a.receiver_faults!=b.receiver_faults ||
             a.receiver_state!=b.receiver_state || a.powered!=b.powered || a.power_known!=b.power_known ||
@@ -210,7 +209,7 @@ namespace {
         }
     }
     void finish_one_shot(){state.position_requested=false;state.effective_mode=effective_mode();}
-    void apply(const Config &config,bool changed,bool continuous,bool requested,bool force,int64_t now){
+    void apply(const Config &config,bool changed,bool force,int64_t now){
         const auto old=state.effective_mode;
         const bool config_changed=changed && !equal(config,state.config);
         const bool mode_config_changed=config_changed &&
@@ -220,7 +219,6 @@ namespace {
             ESP_LOGI(tag,"Configuration applied: enabled=%u interval=%lu s timeout=%lu s on_demand=%u",unsigned(config.enabled),
                 static_cast<unsigned long>(config.interval_seconds),static_cast<unsigned long>(config.timeout_seconds),unsigned(config.on_demand));
         }
-        if(continuous)state.continuous_requested=requested;
         // Continuous acquisition already seeks a fix; no separate deadline or
         // second consumer is created for a one-shot in that mode.
         if(force)state.position_requested=true;
@@ -314,13 +312,6 @@ namespace {
         if(state.phase==Phase::releasing)release_owned();
         schedule();
     }
-    esp_err_t set_continuous(bool value){
-        portENTER_CRITICAL(&lock);const bool ready=initialized&&!power_suspended;
-        if(ready){continuous_pending=true;continuous_value=value;}
-        portEXIT_CRITICAL(&lock);
-        if(!ready)return ESP_ERR_INVALID_STATE;
-        scheduler::wake();return ESP_OK;
-    }
 }
 void init(){
     state.initialized=true;
@@ -342,8 +333,6 @@ esp_err_t request_position(){
     if(!ready)return ESP_ERR_INVALID_STATE;
     scheduler::wake();return ESP_OK;
 }
-esp_err_t start_continuous(){return set_continuous(true);}
-esp_err_t stop_continuous(){return set_continuous(false);}
 esp_err_t set_live_view(bool visible){
     portENTER_CRITICAL(&lock);const bool ready=initialized&&(!power_suspended||!visible);
     const bool notify=ready&&view_value!=visible;
@@ -379,16 +368,15 @@ void loop(){
         state.next_acquisition_us=-1;state.acquisition_deadline_us=-1;
         observe(gps::get_snapshot(),scheduler::now_us());publish();return;
     }
-    Config config{};bool changed,continuous,requested,force,view_changed,visible;
+    Config config{};bool changed,force,view_changed,visible;
     portENTER_CRITICAL(&lock);
     changed=config_pending;if(changed){config=pending;config_pending=false;}
-    continuous=continuous_pending;requested=continuous_value;continuous_pending=false;
     force=position_pending;position_pending=false;
     view_changed=view_pending;visible=view_value;view_pending=false;
     portEXIT_CRITICAL(&lock);
     auto now=scheduler::now_us();
     if(view_changed)state.live_view_requested=visible;
-    apply(config,changed,continuous,requested,force,now);
+    apply(config,changed,force,now);
     if(state.phase==Phase::releasing){
         if(now>=state.next_release_retry_us)release_owned();
         schedule();return;

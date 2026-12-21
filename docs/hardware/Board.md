@@ -1,6 +1,8 @@
 # Board — shared buses and pin map
 
-[Hardware reference](README.md) · [Task ownership](../TASKS.md) · [Source component](../../hardware/board/) · [Public header](../../hardware/board/include/Board.h)
+[Manual home](../README.md) · [Section index](README.md)
+
+[Task ownership](../TASKS.md) · [Source component](../../hardware/board/) · [Public header](../../hardware/board/include/Board.h)
 
 Owns the shared I2C/SPI infrastructure, GPIO ISR service and central T-Watch Ultra pin definitions. Individual drivers register their own devices and handlers.
 
@@ -62,6 +64,3 @@ Acquire the Board gate before an SDK SPI bus lock; release in reverse. No recurs
 ## Usage
 
 Application code should use higher-level services. A new SPI driver uses `spi_lock(timeout_ticks)` before acquiring the SDK bus lock, checks the result, and releases both in reverse order. Do not hold the gate while waiting for another task.
-
-
-Historical design and validation: [BOARD.md](../BOARD.md).

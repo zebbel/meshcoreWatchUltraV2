@@ -1,181 +1,49 @@
-# SleepDiagnosticsService
+# SleepDiagnosticsService — sleep measurements
 
-Runtime, opt-in measurement of ESP32-S3 automatic light sleep. Based on
-published watch HEAD `308e045` **plus GPS Low Power Polling V2 (NoTests)**.
-Install V2 first if it is not already applied, then overlay this package on
-the watch repository. The GPS driver here is V2 with only its PM-lock
-acquisition/release calls instrumented. No generated EEZ files, tests,
-application version or persisted settings are modified.
+[Manual home](../README.md) · [Section index](README.md)
 
-## Build
+[Header](../../services/SleepDiagnosticsService/include/SleepDiagnosticsService.h) · [Source](../../services/SleepDiagnosticsService/SleepDiagnosticsService.cpp) · [Project locks](../core/PowerLockDiagnostics.md) · [System](../hardware/System.md)
 
-Run `idf.py reconfigure` and `idf.py build` with ESP-IDF 6.1.1. Do not delete
-the saved sdkconfig. Component Kconfig selects PM_LIGHT_SLEEP_CALLBACKS;
-System verifies the production PM fast path, 100 Hz tick rate and 20 ms idle
-threshold are retained.
+Namespace `services::sleep_diagnostics_service`. Optional runtime measurement, disabled on every boot. No separate task, periodic diagnostic timer, SDK lock inventory or SDK PM/esp_timer profiling. `CONFIG_PM_LIGHT_SLEEP_CALLBACKS=y` is required. The service registers/unregisters SDK enter/exit callbacks in Main under a short-lived no-light-sleep control lock, and reports registration errors. Callback processing uses bounded counters under a critical section; no logging or hardware I/O there.
 
-Normal setting:
-- CONFIG_PM_LIGHT_SLEEP_CALLBACKS=y
-- CONFIG_PM_PROFILING off
-- CONFIG_ESP_TIMER_PROFILING off
-- CONFIG_MESHCORE_SLEEP_DIAGNOSTICS_EXTENDED off
+## Use on the watch
 
-Optional: under **MeshCore Watch sleep diagnostics** in menuconfig, enable
-**Extended SDK PM lock profiling (boot-wide overhead)**. This selects
-PM_PROFILING. When returning to normal mode, clear both extended and
-PM_PROFILING if the saved sdkconfig retains the latter. System checks that
-they match and always requires ESP_TIMER_PROFILING off.
+Open **Main → Sleep**. Use the enable switch, leave the display to sleep on battery, then wake and return to the screen. The page shows known sleep percentage, measured time, known sleep-call time, time outside known sleep and number of measurement windows. Reset clears the totals, not the enable setting. A horizontal swipe opens Sleep Guards, which displays GPS UART and SD hold times and percentages of the measuring windows. A horizontal swipe there returns to Sleep. Values refresh on entry/wake (and reset for Sleep); no periodic sampling is needed. The service may be disabled again using the switch.
 
-## Runtime semantics
+## Measurement eligibility
 
-- Disabled on every restart (not stored in NVS). Enable/disable requests are
-  applied by the existing Main loop. Disable immediately closes the window,
-  unregisters callbacks on Main and freezes measured counters. Re-enable
-  continues the same session; Reset clears it.
-- A window opens only for an applied, confirmed display sleeping state and a
-  battery-only observation. It closes before display wake, on display fault
-  or during sleeping_pending, on USB/external-power observation, on an
-  unavailable power observation, or on disable. Wake/charging periods are
-  excluded. Repeated eligible windows accumulate.
-- Battery state is the existing cached PMU observation, with battery present,
-  no normal charger indication, no USB host, no positive VBUS evidence, and
-  the PMU's battery/checking classification. The checking classification
-  includes absent/unavailable-code VBUS evidence while shutdown interlock is
-  settling. A conservative usb_vbus guard may still be held during such a
-  window; this is intentional so it can be diagnosed. Neither measurement
-  eligibility nor the collector overrides the PMU guard. Physical plug/unplug
-  transitions are limited by the existing PMU/USB observation latency.
-- SDK entry/exit hooks are registered only when enabled. No printing or
-  allocation in hooks, new task, periodic diagnostic timer, IRQ, I/O polling
-  or wake source. The existing Main scheduler receives requests on enable,
-  reset, explicit lock refresh and relevant boundaries. Registration uses
-  a short-lived diagnostic NO_LIGHT_SLEEP lock to exclude SDK callback
-  traversal during modification; it is released and deleted immediately.
-  While disabled, project lock wrappers maintain reference counts with a
-  short critical section. No duration timestamps outside measurement windows.
-- Large SDK sample storage is allocated on demand in PSRAM, retained for
-  results after disable. No dump on ordinary disabled Main passes. Explicit
-  refresh may take a sample while disabled.
-- A zero exit duration is a skipped call; a positive duration with no known
-  wake cause is ambiguous. A positive duration with a valid wake mask is
-  a known sleep/wake call. The time includes sleep entry/exit overhead; this
-  is **not exact hardware residency or battery consumption**. Multiple wake
-  causes are counted in all matching bins and need not sum to wake count.
-  Sleep opportunities count SDK entry calls only; runnable tasks, PM
-  locks and other SDK prerequisites may prevent entry altogether.
+A window opens only when enabled, callbacks registered successfully, WatchUI confirms display asleep and the cached battery/host evidence qualifies as battery-only. It closes before display wake, on loss of eligible power evidence, on disable or on callback fault. Main reads cached PMU/USB state in its normal pass. A valid battery-present sample classified battery or checking, with neither native USB host nor observed external power/charger connection, qualifies for measurement. This is intentionally separate from the conservative automatic-sleep guard and is **not** shutdown authorization. A held project lock can prevent sleep while the window continues measuring.
 
-## Locks and reading results
+`Phase`: disabled, starting, display_on, external_power, power_unknown, measuring, fault. Multiple eligible windows accumulate until reset. Disabled totals remain readable; a fully disabled service performs no cached PMU read or timing sample in its loop.
 
-All four project-owned PM locks are tracked individually:
-`usb_vbus`, `gps_uart`, `sd-active`, `lvgl_render`. Held time is the union
-of a lock's active intervals (nested acquisitions do not double count).
-Acquisition counts measure 0-to-1 transitions within the window; already held
-locks are timed from window start, not counted as new takes. Current active
-references are live; measured held time is frozen while paused.
-`no_light_sleep_held_us` is the union of the three project NO_LIGHT_SLEEP
-locks; excludes CPU/APB frequency locks, SDK-owned locks and runnable work.
-Individual durations can overlap; do not sum them to estimate residency.
+## Reading the status
 
-The SDK inventory is read via `esp_pm_dump_locks` into a bounded memory
-stream (no serial logging). Each row has name (SDK truncates to 15 characters),
-type, arg and active reference count at the snapshot. Includes SDK/driver
-PM locks, not just application locks. Sampled on enable/pause (and start with
-extended profiling), reset or explicit refresh. It can change while the
-display wakes; this is not a history of all locks created/deleted during
-sleep. Up to 64 rows / 8192 dump bytes; incomplete snapshots or allocation
-errors are marked. Project lock timings remain available after deletion.
+| Field(s) | Meaning |
+| --- | --- |
+| `enabled, callbacks_registered, phase, last_error` | Requested state, applied registration and fault/eligibility status. |
+| `display_asleep, battery_only, windows` | Last confirmed display and cached power observation, number of windows. |
+| `measured_us` | Total eligible wall time (includes current open window). |
+| `known_sleep_us, known_wakes` | Positive SDK sleep-call elapsed times with known wake cause and count; includes sleep transitions, not exact silicon residency. |
+| `ambiguous_us, ambiguous` | Positive elapsed time without known wake cause and count. |
+| `skipped` | Non-positive elapsed exit count. |
+| `opportunities, expected_us` | Count and positive expected duration of SDK enter-hook invocations within windows. Not all theoretical sleep opportunities; PM locks or runnable tasks may suppress the hook. |
+| `longest_sleep_us, shortest_sleep_us` | Maximum/minimum known positive duration (0 before any). |
+| `timer, gpio, bluetooth, usb, uart, other, multiple` | Wake cause counts from bit masks; several counters may increment for one wake. |
+| `lt10ms, lt50ms, lt100ms, lt500ms, ge500ms` | Disjoint known-wake duration buckets: <10, 10–<50, 50–<100, 100–<500, ≥500 ms. |
+| `consistent` | Known and ambiguous time do not exceed measured time in aggregate. |
+| `application_locks` | Live project reference counts plus measured lock durations/acquisitions. |
 
-With extended profiling, SDK counter deltas are **approximate** measurement
-window totals from nearest existing Main boundary samples, rather than exact
-display transition timestamps. Display wake work between transition and sample
-can affect these deltas; the normal project-lock times and sleep call counters
-exclude it. A duplicate name/type/arg, missed boundary, missing lock, counter
-regression or incomplete delta is marked unavailable. An SDK lock deleted and
-recreated with identical name between samples cannot always be identified.
-Full SDK profiling has an ongoing cost even if runtime diagnostics is off,
-hence normal mode is recommended. PM lock data cannot identify every runnable
-task, peripheral condition or other SDK sleep veto.
+Compute known sleep fraction only for nonzero measured time and a consistent result. Outside known sleep = measured time minus known sleep (includes ambiguous time). This does not identify all awake causes; do not infer battery consumption from it. The per-lock fractions may overlap; only the union of no-light-sleep lock times is additive across time. See [PowerLockDiagnostics](../core/PowerLockDiagnostics.md).
 
-## Application API
+## API and ownership
 
-```cpp
-#include "SleepDiagnosticsService.h"
-namespace diag = services::sleep_diagnostics_service;
-diag::set_enabled(true); // accepted request; check phase/last_error
-diag::set_enabled(false); // keep results
-diag::reset(); // keep current enabled state and live lock refs
-auto s = diag::get_status();
-auto list = diag::get_lock_list();
-for (size_t i = 0; i < list.count; ++i) {
-    diag::LockRow row;
-    if (!diag::get_lock_row(i, list.revision, row)) break; // new snapshot; retry
-    // row.name, row.type, row.arg, row.active
-    // row.timing_available, row.window_held_us, row.window_acquisitions
-}
-diag::refresh_locks(); // asynchronous, explicit snapshot; list.pending tracks it
-```
+| Signature | Contract |
+| --- | --- |
+| `void init()` | Main, initializes disabled. |
+| `void loop()` | Main existing service pass; registers callbacks and reconciles cached eligibility. |
+| `esp_err_t set_enabled(bool enabled)` | Task-safe request; success means accepted; Main applies callback registration. Repeating after an error allows retry. |
+| `esp_err_t reset()` | Task-safe reset, preserves requested state, display/power observation and actual lock references. An open window restarts at reset. |
+| `Status get_status()` | Task-safe copied totals including active window. |
+| `void observe_display(bool asleep)` | WatchUI framework: confirmed sleep / before wake; not a user measurement control. |
 
-All value APIs are task-safe, not ISR-safe. No LVGL in the service.
-
-## EEZ Studio page integration
-
-A compiled, reusable `SleepDiagnosticsScreen` application controller is
-included. No diagnostic page exists in the published EEZ export, so the
-controller intentionally is not registered until you create the page and
-export it. Create a scrollable page (410 x 502) with the following widgets
-(or use your own names):
-
-| Widget type | Example EEZ object name |
-|---|---|
-| Switch | sleep_diag_switch |
-| Button | sleep_diag_reset |
-| Button | sleep_diag_refresh |
-| Label, wrap | sleep_diag_summary |
-| Label, wrap | sleep_diag_app_locks |
-| Label, wrap | sleep_diag_sdk_locks |
-
-Use a scrolling content area for the labels, since the SDK list may be long.
-The switch controls runtime collection; Reset clears the measurement;
-Refresh samples current SDK lock counts. The controller refreshes on screen
-entry/wake and uses bounded one-shot ScreenVisible retries while a Main
-request is pending. No UI timer runs during display-off measurement.
-
-After exporting EEZ, add to `watch_ui/application/Application.cpp`:
-
-```cpp
-#include "screens/SleepDiagnosticsScreen.h"
-```
-
-In its existing anonymous namespace:
-```cpp
-SleepDiagnosticsScreen sleep_diagnostics_screen;
-```
-
-In `application::init()`, before checking the existing `ok` value
-(adapt names to your generated `screens.h`):
-```cpp
-sleep_diagnostics_screen.bind({
-    objects.sleep_diag_switch,
-    objects.sleep_diag_reset,
-    objects.sleep_diag_refresh,
-    objects.sleep_diag_summary,
-    objects.sleep_diag_app_locks,
-    objects.sleep_diag_sdk_locks
-});
-ok &= navigation::register_screen(
-    SCREEN_ID_SLEEP_DIAGNOSTICS, objects.sleep_diagnostics,
-    sleep_diagnostics_screen) == ESP_OK;
-```
-
-Add your chosen navigation button/menu item to EEZ and route it from its
-existing application click handler using
-`navigation::show(SCREEN_ID_SLEEP_DIAGNOSTICS)`. Do not change the normal
-display inactivity timeout or keep this page awake.
-
-## Suggested on-watch validation
-
-Enable diagnostics while unplugged, let the screen time out, wait several
-minutes, wake and read the results. Repeat with GPS off and GPS continuous.
-Reset between comparable windows. Confirm measured elapsed time stops while
-viewing results and when USB is connected. Disable and verify results remain
-visible. These comparisons show CPU sleep behavior, not battery current.
+Application controllers: [SleepScreen.cpp](../../watch_ui/application/screens/SleepScreen.cpp) and [SleepGuardScreen.cpp](../../watch_ui/application/screens/SleepGuardScreen.cpp). Use the service rather than direct SDK callback registration in a screen.

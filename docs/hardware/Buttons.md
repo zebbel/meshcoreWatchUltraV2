@@ -1,6 +1,8 @@
 # Buttons — BOOT and POWER
 
-[Hardware reference](README.md) · [Task ownership](../TASKS.md) · [Source component](../../hardware/Buttons/) · [Public header](../../hardware/Buttons/include/Buttons.h)
+[Manual home](../README.md) · [Section index](README.md)
+
+[Task ownership](../TASKS.md) · [Source component](../../hardware/Buttons/) · [Public header](../../hardware/Buttons/include/Buttons.h)
 
 Provides one cached interface to the BOOT GPIO and the PMU-classified POWER key; it does not choose UI actions.
 
@@ -67,9 +69,6 @@ if (keys.boot.level_known && keys.boot.pressed) {
 }
 ```
 
-
-Historical design and validation: [Buttons.md](../Buttons.md).
-
-### Stage 8.5 derived classification
+### Derived classification
 
 The hardware driver is unchanged. Main WatchUI bridge derives short/long BOOT events from known debounced sequence snapshots and one-shot Scheduler deadline; `KeyState.short_sequence/long_sequence` remain POWER-only. Derived core BOOT long is separate from PMU `ButtonLongPressed{power}` and cannot request shutdown. See [Input](../watch_ui/Input.md). Logical UI source gates do not change GPIO wake or POWER cutoff.

@@ -1,10 +1,12 @@
 # Automatic repeater contact cleanup
 
-Baseline: `ef9e51a75b14ab0200bcfbed26ec5c586cc5daf5`. Uses existing `ContactRecord.lastmod` (local contact modification/last-heard approximation). No new contact field, table, task, independent timer, SD consumer or protocol version.
+[Manual home](../README.md) · [Section index](README.md)
+
+Uses existing `ContactRecord.lastmod` (local contact modification/last-heard approximation). No new contact field, table, task, independent timer, SD consumer or protocol version.
 
 ## Settings and CLI
 
-Both fields belong to `meshcore::NodeSettings` and persist in `/sdcard/meshCore/settings.bin` v5 (v1–v4 load with defaults; no forced migration write on load). The two LE32 fields follow the v4 GPS enabled/interval. The contact file remains unchanged. Retention defaults to 0 (off), range 1–31536000 seconds when enabled. Scan interval defaults to 43200 seconds (12h), range 60–31536000 seconds. Back up the SD dataset before installation; older firmware cannot read v5 settings after a save.
+Both fields belong to `meshcore::NodeSettings` and persist in `/sdcard/meshCore/settings.bin` (current format v7); see [Storage](Storage.md). Older supported records missing these fields use defaults. Retention defaults to 0 (off), range 1–31536000 seconds when enabled. Scan interval defaults to 43200 seconds (12h), range 60–31536000 seconds. Back up the SD dataset before enabling deletion.
 
 Authenticated local CLI examples:
 
@@ -43,17 +45,15 @@ The owner evaluates cleanup after initial successful dataset load and when eithe
 
 `lastmod` is not a dedicated RF last-heard timestamp: contact imports, edits and path reset may change it, and not every authenticated response updates it. These limitations are accepted to retain the contact format and existing upstream semantics. A wrong but accepted forward UTC correction can also make records appear old; validate the watch clock before enabling. Do not expect continuous expiration at the exact age threshold: the interval and deferrals determine when a scan runs. There is no separate blacklist or modification of historical messages.
 
-## Native acceptance (pending)
+## Checking cleanup behavior
 
-Back up the SD dataset and use a test dataset when enabling destructive cleanup. No host tests.
+Back up the SD dataset and use a test dataset when enabling destructive cleanup.
 
-1. Build/flash; existing v4 settings, identity, contacts, channels and GPS preferences load; default retention is off, interval 43200.
+1. Build/flash; stored settings, identity, contacts, channels and GPS preferences load; default retention is off, interval 43200.
 2. CLI readback and range validation: `off`, `0`, `7d`, `3600`, `1m`, `12h`, `365d` accepted in the appropriate fields; `-1`, `1.5h`, `366d`, empty, overflow and cleanup `0`, `59s`, `off` rejected. Remote CLI cannot change them.
 3. Set a short test retention/interval on a backed-up dataset; verify expired repeaters disappear immediately on config change, recent repeaters and every non-repeater remain. Verify zero/future timestamps and exact age boundary retained (requires controlled contact fixtures).
 4. Check subsequent scheduled scan with display asleep and phone disconnected; set retention off and verify no new automatic deletions. Change interval and check rescheduling.
 5. Verify revision-driven UI update, smartphone removal push (or full refresh), normal re-add on fresh advert and contact stream recovery after a revision change.
-6. Use UI setters from owner-safe application callbacks; check queue return, operation result, readback, unrelated settings preservation. No UI screen is delivered.
-7. Wait for normal SD batch or perform graceful reboot; verify both config fields and deletions persisted. Reboot with a v4 backup separately to confirm migration defaults. Test invalid UTC and shutdown/RF deferral when practical.
+6. Use UI setters from owner-safe application callbacks; check queue return, operation result, readback, unrelated settings preservation. There is no dedicated UI screen.
+7. Wait for normal SD batch or perform graceful reboot; verify both config fields and deletions persisted. Test invalid UTC and shutdown/RF deferral when practical.
 8. Regress private/channel messaging, BLE reconnect, GPS, SD loading, battery shutdown and USB shutdown protection. Restore preferred retention and 12-hour interval after testing.
-
-Verification in this delivery: source review and Git blob baseline matching; native compilation and physical verification pending. No version bump or GitHub publication.

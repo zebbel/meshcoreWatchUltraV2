@@ -1,6 +1,8 @@
-# WatchUI application and screen timers — Stages 8.3–8.4
+# WatchUI application and screen timers
 
-[Public header](../../watch_ui/watch_ui/include/Timer.h) · [WatchUI](WatchUI.md) · [Application guide](ApplicationDevelopment.md) · [Living specification](../WATCH_UI_STAGE8.md)
+[Manual home](../README.md) · [Section index](README.md)
+
+[Public header](../../watch_ui/watch_ui/include/Timer.h) · [WatchUI](WatchUI.md) · [Application guide](ApplicationDevelopment.md)
 
 The existing WatchUI task owns a fixed shared pool of 32 records. There is no timer task, SDK timer per record, dynamic allocation or compulsory application/EEZ tick. Time is monotonic (`esp_timer_get_time`, microseconds internally); the public interval is milliseconds (`uint32_t`, strictly positive). Actual delivery is subject to RTOS tick rounding, task scheduling, current rendering and other bounded callbacks; no real-time delivery guarantee.
 
@@ -64,6 +66,4 @@ Generated `ui_tick()` is called on blank wake and before rendering following del
 
 ## Default inactivity policy
 
-`application/DisplayPolicy.cpp` preserves the user-published 5,000 ms inactivity default, 40% brightness, button/touch/wrist wake, USB stay-awake and wake-touch suppression. It creates a one-shot only when awake on battery without an accepted held pointer. Relevant activity resets the interval; USB or held contact cancels it; unplug starts a fresh interval. Settings changes recalculate remaining time relative to last activity; invalid charger samples retain last valid indication. Wrist alone does not reset awake timeout. If the pool is full and the default timer cannot be registered, the application logs the error and remains awake until a later policy rearm succeeds; the framework does not impose a fallback timeout. The old policy deadline hook and `application::tick()` are removed from active code. Stage 8.6 uses the optional `input::set_activity_handler` for loss-resistant reconciliation on existing owner passes, not a periodic deadline of its own. No persistence or hardware change.
-
-Stage 8.7 reran the actual timer pool and owner integration with mocked peripherals; no capacity, callback or scheduling changes. See [regression and cleanup](Regression.md). Stage 8.8 examples should use the existing global and screen-owned timers rather than adding periodic work to the framework.
+`application/ApplicationController.cpp` owns global one-shot timer ID 0, armed for the current page (Info 5 s; other ordinary pages 10 s by default). Held touch, pairing and the selected keep-awake page prevent expiry. An accepted touch release or meaningful activity starts a full interval; applied wake arms the timer. Timeout returns to Charging if actually charging, otherwise requests display sleep. Global ID 1 is reserved for exceptional SD settings cleanup retries. Use distinct IDs for additional timers. See [Application flow](ApplicationFlow.md) and [settings](ApplicationSettings.md).

@@ -1,6 +1,8 @@
 # MIA-M10Q — GNSS receiver
 
-[Hardware reference](README.md) · [Task ownership](../TASKS.md) · [Source component](../../hardware/MIA_M10Q/) · [Public header](../../hardware/MIA_M10Q/include/MIA_M10Q.h)
+[Manual home](../README.md) · [Section index](README.md)
+
+[Task ownership](../TASKS.md) · [Source component](../../hardware/MIA_M10Q/) · [Public header](../../hardware/MIA_M10Q/include/MIA_M10Q.h)
 
 Manages an on-demand GNSS UART worker with independent named consumers for UTC and position.
 
@@ -79,7 +81,7 @@ S --> G
 
 ## Operation, errors and power behavior
 
-First owner powers/configures receiver; last release shuts down worker/rail/guard. Invalid consumer name returns ESP_ERR_INVALID_ARG; duplicate request, unmatched release, not-ready startup or fault/stopping admission returns ESP_ERR_INVALID_STATE where applicable; unavailable slot/allocation returns ESP_ERR_NO_MEM. A successful request still requires matching release even after async failure. UBX CFG-VALSET RAM configuration requires ACK (up to 3 attempts, 2 s deadline); bounded UBX parser and checksum, NAV-PVT 92 bytes, NAV-SAT up to 3068 bytes of payload. UTC and position independently validated; 3 s freshness; watchdog only while streaming. Never invent location or time, and do not treat stale released-session snapshots as current. Fault still requires release; ownership retained on final cleanup failure. GPSService provides higher-level cache, periodic/continuous scheduling and application position requests; TimeService can independently request the receiver. Stage 7 pauses both consumers, not arbitrary rails behind owners.
+First owner powers/configures receiver; last release shuts down worker/rail/guard. Invalid consumer name returns ESP_ERR_INVALID_ARG; duplicate request, unmatched release, not-ready startup or fault/stopping admission returns ESP_ERR_INVALID_STATE where applicable; unavailable slot/allocation returns ESP_ERR_NO_MEM. A successful request still requires matching release even after async failure. UBX CFG-VALSET RAM configuration requires ACK (up to 3 attempts, 2 s deadline); bounded UBX parser and checksum, NAV-PVT 92 bytes, NAV-SAT up to 3068 bytes of payload. UTC and position independently validated; 3 s freshness; watchdog only while streaming. Never invent location or time, and do not treat stale released-session snapshots as current. Fault still requires release; ownership retained on final cleanup failure. GPSService provides higher-level cache, periodic/continuous/on-demand scheduling and application position requests; TimeService can independently request the receiver. PowerService pauses both consumers, not arbitrary rails behind owners.
 
 ## Usage
 
@@ -89,13 +91,9 @@ auto status = services::gps_service::get_status();
 // Check status.position.state and altitude_valid before presenting data.
 ```
 
-
-Historical design and validation: [MIA_M10Q.md](../MIA_M10Q.md).
-
 ## Satellite observations
 
 RAM-only configuration enables automatic 1 Hz NAV-PVT/NAV-SAT UBX output and disables NMEA output on UART1. The parser accepts the full version-1 variable-length message (8 + 12 × numSvs bytes), including all 255 possible records, and retains the first 64 entries. Counts include every entry, even when the stored list is truncated. `Snapshot::satellites` contains GNSS/SV identifiers, C/N0 (dB-Hz), raw quality indicator and navigation-used flag. `visible` is the receiver-reported list size, not guaranteed geometric visibility; `received` counts quality >= 2 with nonzero C/N0 (including detected but unusable); `tracked` counts quality >= 4; `used` counts the NAV-SAT used bit. Data expires after 3 seconds, on stop/fault or a new session. NAV-SAT does not reset the existing NAV-PVT watchdog or establish a position/UTC fix. No additional task or application-side polling. Reference: u-blox M10 SPG 5.10 interface description UBX-21035062, NAV-SAT and CFG-MSGOUT.
-
 
 ## Synchronized UART streaming
 

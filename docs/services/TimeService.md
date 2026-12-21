@@ -1,6 +1,8 @@
 # TimeService — UTC policy
 
-[Services](README.md) · [Header](../../services/TimeService/include/TimeService.h) · [RTC](../hardware/PCF85063A.md) · [GNSS](../hardware/MIA_M10Q.md)
+[Manual home](../README.md) · [Section index](README.md)
+
+[Header](../../services/TimeService/include/TimeService.h) · [RTC](../hardware/PCF85063A.md) · [GNSS](../hardware/MIA_M10Q.md)
 
 Namespace `services::time_service`. Main owns synchronization. Restore valid RTC at startup; check every 900 seconds, correct system difference greater than 2 seconds. GNSS due after 23 hours of valid time or immediately when invalid; initial acquisition timeout 60 s, doubles on failure up to 300 s with valid UTC / 900 s invalid; hourly retry. UTC validity and position fix independent. GNSS time requires resolved valid calendar, confirmation when available, accuracy ≤100 ms. Opportunistic sync once per active receiver generation. Failed RTC write retains repair pending. Phone UTC bridge uses the same policy. No timezone in hardware or UTC service.
 
@@ -14,13 +16,13 @@ T -->|Repair or synchronize| R
 T -->|Independent named request| G
 ```
 
-## Stage 10.4 GPS CLI and validity
+## GPS CLI and validity
 
 The authenticated local companion `gps sync` command queues the existing `request_sync()` mailbox. `gps once -s` queues that request alongside the independent GPSService position request. Success is admission, not proof of synchronization. The existing authenticated phone UTC command/ticket bridge is unchanged. No new task, polling, stored time preference or hardware owner is introduced.
 
 TimeService now explicitly rejects cached UTC samples from a receiver that is not running and configured, and rejects age at or beyond the existing 3 s freshness threshold. Resolved valid calendar, confirmation when available, normalized fraction, monotonic receipt, non-reused samples, RTC range and ≤100 ms accuracy remain required. Time-only GNSS fixes remain eligible; a valid position is not required for UTC. RTC recovery, authenticated phone correction and GNSS retry behavior stay unchanged.
 
-The upstream optional GPS anti-spoofing guard also includes a build-time epoch window, trusted-position requirement, correction-step/drift budget, and a manual alert-acceptance policy. These are not activated here: a stationary reference/trusted-position requirement and a hard correction limit could prevent legitimate recovery or time-only operation on a mobile watch. A separate agreed mobile time-security policy is needed before adding them. The current native checks enforce source quality and freshness, not cryptographic GNSS authenticity. See the [GPSService CLI](GPSService.md) and [Stage 10 handover](https://github.com/zebbel/meshcoreWatchUltraV2/blob/78129ddf770861697f8d8234c309270e7ace37af/MESHCORE_V1_19_UPDATE_HANDOVER.md).
+The upstream optional GPS anti-spoofing guard also includes a build-time epoch window, trusted-position requirement, correction-step/drift budget, and a manual alert-acceptance policy. These are not activated here: a stationary reference/trusted-position requirement and a hard correction limit could prevent legitimate recovery or time-only operation on a mobile watch. A separate agreed mobile time-security policy is needed before adding them. The current native checks enforce source quality and freshness, not cryptographic GNSS authenticity. See the [GPSService CLI](GPSService.md).
 
 ## API
 
@@ -62,8 +64,7 @@ if (services::time_service::read_utc(utc) == ESP_OK) {
 }
 ```
 
-Release only TimeService's named request; retry cleanup after 5 s if needed. GPSService may use fresh position from an independent TimeService acquisition. Shutdown suspends acquisition reversibly. Historical [TimeService record](../TimeService.md).
-
+Release only TimeService's named request; retry cleanup after 5 s if needed. GPSService may use fresh position from an independent TimeService acquisition. Shutdown suspends acquisition reversibly.
 
 ## Low-power GNSS sampling
 

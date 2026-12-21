@@ -1,6 +1,8 @@
-# WatchUI event delivery — Stages 8.2, 8.4 and 8.5
+# WatchUI event delivery
 
-[WatchUI](WatchUI.md) · [Application development](ApplicationDevelopment.md) · [UIEvents.h](../../watch_ui/watch_ui/include/UIEvents.h) · [Core EventBus](../core/EventBus.md) · [Living specification](../WATCH_UI_STAGE8.md)
+[Manual home](../README.md) · [Section index](README.md)
+
+[WatchUI](WatchUI.md) · [Application development](ApplicationDevelopment.md) · [UIEvents.h](../../watch_ui/watch_ui/include/UIEvents.h) · [Core EventBus](../core/EventBus.md)
 
 ## Use the event API from the application
 
@@ -37,7 +39,7 @@ namespace watch_ui::application {
 }
 ```
 
-This is an illustrative replacement for `init` and the empty `on_event` in `Application.cpp`; retain the static screen registrations, `on_timer()` and the existing display policy unless intentionally changing them. It is not another firmware entry point. Global callbacks execute on the existing WatchUI task even when the display is asleep, or headless after successful application initialization. Return `true` to consume; an unconsumed event can reach its captured, still-visible subscribed screen in 8.4. Screen callbacks and per-instance subscriptions are described in [Screens](Screens.md). Stage 8.5 routes raw touch and live gesture callbacks before native pointer interaction; true captures/cancels the remaining contact. Delayed taps are observational. See [Input](Input.md) for exact semantics. No default subscriptions or message wake behavior are added by 8.2. The current initial application's loss-resistant `input::Activity`, accepted-pointer activity, optional synchronous `display::set_transition_handler` observer and application-owned inactivity timer remain independent of optional event delivery; edit `DisplayPolicy.cpp` if changing the existing default wake/timeout behavior. Subscriptions alone do not enable/disable physical hardware or change this existing application policy.
+This is an illustrative replacement for `init` and `on_event` in `Application.cpp`; retain the static screen registrations, `on_timer()` and the existing display policy unless intentionally changing them. It is not another firmware entry point. Global callbacks execute on the existing WatchUI task even when the display is asleep, or headless after successful application initialization. Return `true` to consume; an unconsumed event can reach its captured, still-visible subscribed screen in the owner. Screen callbacks and per-instance subscriptions are described in [Screens](Screens.md). The owner routes raw touch and live gesture callbacks before native pointer interaction; true captures/cancels the remaining contact. Delayed taps are observational. See [Input](Input.md) for exact semantics. No default subscriptions or message wake behavior are added by 8.2. The current initial application's loss-resistant `input::Activity`, accepted-pointer activity, optional synchronous `display::set_transition_handler` observer and application-owned inactivity timer remain independent of optional event delivery; edit `DisplayPolicy.cpp` if changing the existing default wake/timeout behavior. Subscriptions alone do not enable/disable physical hardware or change this existing application policy.
 
 ## Public API
 
@@ -86,7 +88,7 @@ For core payloads, use the existing global `::events` namespace. Additional UI-o
 | DisplayStatusChanged | `revision`; current requested/applied display/brightness/error/hold status | Owner / S |
 | Overflow | Empty; get diagnostics and reconcile authoritative snapshots | R |
 
-Motion events depend on enabled/supported sensor features. The initial defaults request wrist and step count; subscribing does not start orientation/stationary/significant sensors. The wrist-wake hardware issue predates Stage 8; it is not fixed or physically validated; opt-in diagnostics in [Input](Input.md). For Bluetooth, the producer reports generation and availability/authentication changes only. A PIN value is never queued or logged; a repeated PIN action that leaves availability unchanged is not a new availability event. If the pairing UI needs the current PIN, explicitly read `hardware::bluetooth::get_status()` in task context and check connection generation and nonzero active PIN. That existing getter takes the Bluetooth data mutex (can wait); no automatic calls from this bridge. Do not retain obsolete PINs or log them. Add Bluetooth to the application's component dependencies when using its header directly. MeshCore's companion snapshot is an alternative for non-sensitive link state. See [Bluetooth](../hardware/Bluetooth.md).
+Motion events depend on enabled/supported sensor features. The initial defaults request wrist and step count; subscribing does not start orientation/stationary/significant sensors. Wrist and step notifications reflect cached sensor observations, not guaranteed per-sample delivery.
 
 ## Bounded delivery and recovery
 
@@ -107,7 +109,7 @@ flowchart TD
   I --> P[Owner policy, pointer reconciliation, shutdown]
 ```
 
-One existing core registry slot is used by `::events::subscribe_all`; other typed subscriptions retain their existing contract, core capacity 64 and dispatch limit 16 unchanged. UI FIFO drops newest on full, preserving accepted edge order. Nine independent status slots are latest-wins by type and do not consume FIFO capacity. FIFO and status delivery alternate when both pending; statuses use round-robin selection. No strict chronological order is promised across independent producers/status slots. Stage 8.5 excludes duplicate core touch events from the UI queue and delivers raw/gesture observations synchronously before corresponding native pointer interaction. Other core subscribers retain the original touch hints. At most two reports per owner pass, sharing 16 callbacks with queued delivery; input priority may delay optional FIFO work. No extra task, heap allocation or periodic poll; enqueue only signals the owner on transition from no pending work to work. A backlog reschedules through the existing notification/deadline wait. At most one overflow notice per owner pass, within the same 16-callback budget. The main pointer buffer still cancels/resynchronizes on its own overflow independently of UI event loss. Hardware itself may coalesce/drop samples before either queue.
+One existing core registry slot is used by `::events::subscribe_all`; other typed subscriptions retain their existing contract, core capacity 64 and dispatch limit 16 unchanged. UI FIFO drops newest on full, preserving accepted edge order. Nine independent status slots are latest-wins by type and do not consume FIFO capacity. FIFO and status delivery alternate when both pending; statuses use round-robin selection. No strict chronological order is promised across independent producers/status slots. The owner excludes duplicate core touch events from the UI queue and delivers raw/gesture observations synchronously before corresponding native pointer interaction. Other core subscribers retain the original touch hints. At most two reports per owner pass, sharing 16 callbacks with queued delivery; input priority may delay optional FIFO work. No extra task, heap allocation or periodic poll; enqueue only signals the owner on transition from no pending work to work. A backlog reschedules through the existing notification/deadline wait. At most one overflow notice per owner pass, within the same 16-callback budget. The main pointer buffer still cancels/resynchronizes on its own overflow independently of UI event loss. Hardware itself may coalesce/drop samples before either queue.
 
 | Stats field | Meaning |
 |---|---|
@@ -129,8 +131,8 @@ On an `Overflow` callback, inspect stats, use getters to refresh state and recov
 
 ## Resource and validation status
 
-Record size is compile-time bounded to 32 bytes. Host GCC measured 32 bytes per record and 2,552 bytes for the Stage 8.4 queue including FIFO, nine slots, recipient bookkeeping, masks and counters (2,336 bytes record storage; 80 B larger than 8.3). Stage 8.5 host queue size is 2,576 bytes (+24 B diagnostic counters), record size remains 32 bytes. Target ABI size, stack high-water marks, power/latency and native NimBLE behavior are not measured here. See [validation](../history/Validation.md) and [living specification](../WATCH_UI_STAGE8.md). No generated EEZ files or third-party pins are changed.
+Record size is compile-time bounded to 32 bytes.
 
-## Stage 8.4 recipient routing
+## Recipient routing
 
 Producer filtering uses the union of global and currently visible screen subscriptions. One byte of recipient flags per FIFO/status record captures eligibility at UI bridge enqueue. Removing a subscription or departing visibility removes its recipient from all pending records (including overflow), retaining independent global deliveries. A captured screen delivery is rechecked after the global callback, including subscription removal/re-add and pending selection changes. Screen subscriptions persist while inactive but cannot themselves wake WatchUI. Two handlers per record are possible; raw/gesture callbacks and queued callbacks share the 16-callback limit. Reserve room for both handlers before popping another queued record and for a possible context cancellation while held. No stale screen recipient is reassigned to another screen. Core EventBus publication-to-bridge latency still means an earlier upstream event may arrive after a new subscription/selection. Do not use the bridge receipt timestamp as physical touch time. See [Screens](Screens.md).

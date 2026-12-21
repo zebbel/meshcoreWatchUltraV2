@@ -1,5 +1,7 @@
 # Task architecture and shared resources
 
+[Manual home](README.md)
+
 [Architecture](ARCHITECTURE.md) · [Hardware reference](hardware/README.md)
 
 ## Running tasks
@@ -20,7 +22,7 @@ The table is based on explicit task creation and [sdkconfig](../sdkconfig), not 
 flowchart LR
     subgraph Main["Main task"]
         HW["Hardware IRQ processing and cached status"]
-        S["TimeService / GPSService / PowerService"]
+        S["TimeService / GPSService / PowerService / SleepDiagnosticsService"]
         E["EventBus dispatch / Scheduler wait"]
     end
     subgraph MC["MeshCore task"]
@@ -60,7 +62,7 @@ The arrows show actual logical relationships, not permission for direct access t
 ```mermaid
 flowchart TD
 A["hardware loop"] --> B["meshcore loop: currently empty"]
-B --> C["services loop: bridge TimeService GPS policy GPSService PowerService"]
+B --> C["services loop: bridge TimeService GPS policy GPSService PowerService SleepDiagnosticsService"]
 C --> D["watch_ui loop: snapshot bridge / BOOT hold deadline"]
 D --> E["core loop"]
 E --> F{"Startup released?"}
@@ -71,7 +73,7 @@ H --> I["Scheduler wait"]
 I -->|Wake or earliest deadline| A
 ```
 
-Hardware `loop()` runs PMU, buttons, touch and motion, then updates the USB sleep guard. Services performs time bridge before/after TimeService, forwards changed persisted GPS policy, processes GPSService then PowerService. WatchUI loop compares cached input and power state, derives BOOT classification from debounced observations and registers an on-demand Main deadline, no LVGL or panel I/O. Core dispatches events; Scheduler takes binary semaphore until work or earliest absolute deadline. Main must not block waiting on a task that needs its own loop to progress.
+Hardware `loop()` runs PMU, buttons, touch and motion, then updates the USB sleep guard. Services performs time bridge before/after TimeService, forwards changed persisted GPS policy, processes GPSService then PowerService and SleepDiagnosticsService. WatchUI loop compares cached input and power state, derives BOOT classification from debounced observations and registers an on-demand Main deadline, no LVGL or panel I/O. Core dispatches events; Scheduler takes binary semaphore until work or earliest absolute deadline. Main must not block waiting on a task that needs its own loop to progress.
 
 ## MeshCore owner
 
@@ -116,11 +118,13 @@ E --> N[Wait for recovery notification]
 N --> C
 ```
 
-Owner-only EEZ/LVGL/panel, with user-owned application code under `watch_ui/application/`. Stage 8.1 supplies explicit display requests and status; normal startup/wake/sleep/USB/inactivity decisions are in the application policy. Stage 8.3 removes the mandatory 100 ms awake tick and old policy deadline. A 32-slot framework-owned, application-configured timer pool shares the scheduler with LVGL deadlines and 33 ms held-pointer reads. No separate task; generated refresh follows work. The initial application owns a 5 s one-shot inactivity timer. Always timers may run asleep. Touch FIFO 16 reports, overflow cancels/resynchronizes gesture. The default application handles BOOT/POWER/wrist/touch/charger wake and POWER confirmation hint without choosing new screens. System shutdown still overrides normal policy. Stage 8.2 installs a single Main-owned EventBus observer, a separate 64-record UI FIFO, nine latest-value slots and a 16-callback per-pass budget. Subscribed global callbacks run on WatchUI even while asleep; optional unsubscriptions do not disable mandatory pointer/safety processing. Stage 8.4 adds screen lifecycle, screen timer ownership and screen-specific routing in this same task; serialized EEZ fades and their bounded completion deadline join the scheduler. Stage 8.5 handles up to two retained touch reports per pass with pre-LVGL global/screen arbitration, shared 16-callback input/queue budget, cancellation and one-shot gesture deadlines. Stage 8.6 exposes optional `input::Activity` and applied display transition observers; the framework no longer calls a private application policy function. Activity reconciliation precedes timers and is independent of queued hints. No new task or periodic tick. Stage 8.7 changes no runtime scheduling. [Regression](watch_ui/Regression.md). [Input](watch_ui/Input.md). [Screens](watch_ui/Screens.md). [Timers](watch_ui/Timers.md). [WatchUI](watch_ui/WatchUI.md), [Stage 8 specification](WATCH_UI_STAGE8.md).
+Owner-only EEZ/LVGL/panel, with application code under `watch_ui/application/`. A 32-slot application-configured timer pool shares the scheduler with LVGL deadlines and held-pointer reads. Generated refresh is work-triggered, with no compulsory application tick. Global and screen callbacks share the 16-callback per-pass budget; the input FIFO holds 16 reports, the UI event FIFO holds 64 records plus nine latest-value slots. Overflow cancels/resynchronizes gesture state and prompts snapshot reconciliation. The activity observer runs before timer dispatch and provides reconciled input, including long POWER confirmation hints; normal navigation and timeouts are application policy. Screen transitions and gesture deadlines participate in the owner's existing wait. PowerService's transaction-tagged shutdown hold overrides ordinary requests.
+
+See [Input](watch_ui/Input.md), [Screens](watch_ui/Screens.md), [Timers](watch_ui/Timers.md) and [WatchUI](watch_ui/WatchUI.md).
 
 ## GPS and Bluetooth workers
 
-GPS starts on first named request and stops on last successful release; CPU1 affinity keeps UART IRQ setup/teardown consistent. UART work owns a no-light-sleep guard. TimeService and GPSService keep independent requests. NimBLE host services stack callbacks and bounded transport queues, not MeshCore protocol operations. Wake callbacks only notify; do not re-enter Bluetooth APIs. See [GNSS](hardware/MIA_M10Q.md) and [Bluetooth](hardware/Bluetooth.md).
+GPS starts on first named request and stops on last successful release; CPU1 affinity keeps UART IRQ setup/teardown consistent. Active UART streaming owns a no-light-sleep guard; a powered quiet On-demand receiver need not hold that guard. TimeService and GPSService keep independent requests. NimBLE host services stack callbacks and bounded transport queues, not MeshCore protocol operations. Wake callbacks only notify; do not re-enter Bluetooth APIs. See [GNSS](hardware/MIA_M10Q.md) and [Bluetooth](hardware/Bluetooth.md).
 
 ## Communication contracts
 
@@ -154,6 +158,3 @@ GPS starts on first named request and stops on last successful release; CPU1 aff
 | CPU / power locks | All tasks and SDK | Priorities, no arbitrary core pinning, bounded budgets, PM locks; light sleep only when permitted |
 
 SD lock order: SD mutex → PM guard → Board gate → SDK bus. Release in reverse. No cross-task wait while holding shared-resource or snapshot locks. Higher-priority work can preempt other work; no hard real-time latency guarantees. The current scheduler relies on monotonic deadlines rather than wall clock. For actual power residency use diagnostics; no automatic continuous profiler.
-
-
-Stage 8.6: the owner delivers the optional reconciled activity callback on the same existing passes (before timer dispatch), and optional applied display-transition observer outside locks, including forced transition status. Registration adds no task, queue or periodic deadline. App settings changes request one existing owner notification; no direct private notifier call from the application. No normal callbacks during held shutdown except the applied-transition observer, which cannot defeat the interlock. Stage 9 will investigate measured CPU wake frequency/residency.

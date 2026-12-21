@@ -1,6 +1,8 @@
 # Firmware architecture
 
-[Documentation home](README.md) · [Tasks](TASKS.md) · [Entry point](../main/main.cpp)
+[Manual home](README.md)
+
+[Tasks](TASKS.md) · [Entry point](../main/main.cpp)
 
 ## Layer structure
 
@@ -17,7 +19,7 @@ A --> W["WatchUI"]
 C --> ST["Startup / Scheduler / EventBus"]
 H --> B["Board / buses / drivers"]
 M --> E["Native engine / storage / companion"]
-S --> G["GPSService / TimeService / PowerService"]
+S --> G["GPSService / TimeService / PowerService / SleepDiagnosticsService"]
 W --> U["LvglPort / EEZ / user application"]
 ```
 
@@ -93,20 +95,18 @@ The screen-sized PSRAM draw buffer normally allows full page rendering before tr
 
 ## Power modes
 
-Display sleep, ESP32 automatic light sleep and PMU power-off are independent. Stage 8.2 adds a Main-owned core observer, snapshot comparisons, sanitized BLE link hints and an owner-dispatched [UI event queue](watch_ui/Events.md). Optional subscriptions filter delivery even while the panel sleeps; pointer reconciliation and PowerService coordination remain independent. The user application owns normal inactivity and display wake/sleep decisions. Stage 8.3 replaces periodic application/EEZ ticks with a [fixed owner timer pool and work-triggered refresh](watch_ui/Timers.md). A requested display sleep stops LVGL and display-eligible timers (Always timers may still run) and sleeps the CO5300 while MeshCore remains available. Touch wake-only continues normal scanning; step sensing may retain ALDO4. The application uses normal charger detection to keep the screen awake; the framework does not impose that policy. The separate conservative external-power-possible indication protects automatic light sleep and shutdown even when the display may sleep. CPU DFS is 80–240 MHz; LvglPort holds a scoped CPU maximum lock through rendering and final DMA drain. Actual residency depends on locks and runnable work. See [System](hardware/System.md).
+Display sleep, ESP32 automatic light sleep and PMU power-off are independent. A Main-owned core observer, snapshot comparisons, sanitized BLE link hints and an owner-dispatched [UI event queue](watch_ui/Events.md) carry cached observations. Optional subscriptions filter delivery even while the panel sleeps; pointer reconciliation and PowerService coordination remain independent. The user application owns normal inactivity and display wake/sleep decisions. The owner uses a [fixed owner timer pool and work-triggered refresh](watch_ui/Timers.md). A requested display sleep stops LVGL and display-eligible timers (Always timers may still run) and sleeps the CO5300 while MeshCore remains available. Touch wake-only continues normal scanning; step sensing may retain ALDO4. The application keeps the Charging page awake only during actual charging; the framework does not impose that policy. Separate conservative PMU evidence flags protect automatic light sleep and shutdown even when the display may sleep. CPU DFS is 80–240 MHz; LvglPort holds a scoped CPU maximum lock through rendering and final DMA drain. Actual residency depends on locks and runnable work. See [System](hardware/System.md).
 
 Graceful shutdown is battery-only, confirmed by a user action, and coordinated by Main. MeshCore drains accepted work and saves dirty state, then releases RF/BLE; the coordinator suspends GPS, UI, touch and motion, checks rails/power and requests PMU off. A failure initiates recovery rather than forced sleep/reboot. Independent 10 s POWER cutoff does not require firmware cooperation and can lose unsaved state. See [PowerService](services/PowerService.md).
 
 ## Storage and memory
 
-Identity and device preferences live in NVS, authoritative node dataset on SD, message history in RAM. MeshCore runtime and eligible LVGL allocations use PSRAM; DMA, ISR/critical memory and task stacks retain required internal RAM. Native immutable assets and Klio firmware stay in flash. See [Storage](meshcore/Storage.md), [LvglPort](watch_ui/LvglPort.md) and [validation](history/Validation.md) for measured boot memory (not a universal runtime guarantee). The Main screen logo is user-owned test content; no SD image loading service is scheduled until needed.
+Identity and device preferences live in NVS, authoritative node dataset on SD, message history in RAM. MeshCore runtime and eligible LVGL allocations use PSRAM; DMA, ISR/critical memory and task stacks retain required internal RAM. Native immutable assets and Klio firmware stay in flash. See [Storage](meshcore/Storage.md), [LvglPort](watch_ui/LvglPort.md) for memory and storage contracts.
 
 ## Application boundary
 
-[Screen management](watch_ui/Screens.md) separates logical selection from LVGL completion, integrates both navigation paths, and enables screen-owned timer/event routing only when eligible; it stays inside the same WatchUI task. [Input](watch_ui/Input.md) extends the owner with synchronous raw/gesture arbitration before native LVGL pointer processing, a separate per-contact capture decision, independently requested hardware sources, and verified held-wake forwarding. Main derives BOOT timing from debounced snapshots via its scheduler; no change to the PMU classification or shutdown interlock. Input callbacks share the existing 16-callback budget with optional queued events. Gesture deadlines are on demand; no additional task or compulsory tick. Wrist diagnostics are opt-in and cached; user confirmed battery wrist wake after the Stage 8.5 both-FIFO correction. Physical accuracy and power remain separate verification objectives.
+[Screen management](watch_ui/Screens.md) separates logical selection from LVGL completion, integrates both navigation paths, and enables screen-owned timer/event routing only when eligible; it stays inside the same WatchUI task. [Input](watch_ui/Input.md) extends the owner with synchronous raw/gesture arbitration before native LVGL pointer processing, a separate per-contact capture decision, independently requested hardware sources, and verified held-wake forwarding. Main derives BOOT timing from debounced snapshots via its scheduler; no change to the PMU classification or shutdown interlock. Input callbacks share the existing 16-callback budget with optional queued events. Gesture deadlines are on demand; no additional task or compulsory tick. Wrist detection uses the cached motion sensor observations and both FIFO IRQ paths.
 
-The three application hooks live in `WatchApplication.h`; optional `input::Activity` and `display::TransitionHandler` observers replace the transitional default-policy callbacks. No hardwired framework policy or mandatory tick. User-owned `application/include/WatchSettings.h` exposes legacy source-compatible settings; actual defaults, validation and deferred application remain in `DisplayPolicy.cpp`. See [application flow](watch_ui/ApplicationFlow.md) for the published reference app. All normal UI behavior belongs in the user application; framework mechanisms preserve reliable state reconciliation without another task or mandatory polling.
+The three application hooks live in `WatchApplication.h`; optional `input::Activity` and `display::TransitionHandler` observers provide application-controlled policy. No hardwired framework policy or mandatory tick. User-owned `application/include/WatchSettings.h` exposes application settings; defaults come from `WatchSettingsFields.inc`, with validation and deferred application in `WatchSettings.cpp`. See [application flow](watch_ui/ApplicationFlow.md) for the current app. All normal UI behavior belongs in the user application; framework mechanisms preserve reliable state reconciliation without another task or mandatory polling.
 
-## Source of truth
-
-[Architecture before documentation rewrite](history/Architecture-stage7.md) retains the development-era details. The [living specification](WATCH_UI_STAGE8.md) records accepted requirements, actual acceptance and publication status. [Framework regression](watch_ui/Regression.md) records the historical 8.7 closeout. [Display history](history/DisplayPerformance.md) covers the published performance stages through 8.15 and current cleanup. Stage 9 retains guarded automatic light sleep, cold-battery shutdown, the accepted BLE interval and SDK IRAM fast path; Stage 9.6 removes the temporary battery-session collector and profiling while preserving ordinary scheduler and driver behavior. See [historical power experiments](hardware/PowerDiagnostics.md) and [System](hardware/System.md). Earlier forward-looking statements in legacy documents may have been superseded.
+Optional [sleep diagnostics](services/SleepDiagnosticsService.md) measure sleep-call durations only within confirmed display-asleep and battery-only windows. They register callbacks only when requested.

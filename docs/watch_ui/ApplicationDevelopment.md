@@ -1,14 +1,16 @@
-# Application developer guide (Stage 8)
+# Application developer guide
+
+[Manual home](../README.md) · [Section index](README.md)
 
 [WatchUI](WatchUI.md) · [EEZ](EEZ.md) · [MeshCore API](../meshcore/ApplicationAPI.md) · [Services](../services/README.md)
 
-Stage 8.1 separates user-owned code into [`watch_ui/application/`](../../watch_ui/application/). Stage 8.6 completes the initial application migration; 8.7 documents and checks the published framework; Stage 8.8 implements your requested reference application ([flow and code map](ApplicationFlow.md)); see the [living specification](../WATCH_UI_STAGE8.md). Work in `Application.cpp` and `ApplicationController.cpp`, not the removed legacy source, generated screens or low-level owner loops. Stage 8.2 provides [global event subscriptions and on_event](Events.md). Stage 8.3 supplies the [32-slot timer API](Timers.md). Stage 8.4 provides [individual screen classes, lifecycle, screen-owned timers and subscriptions](Screens.md). Stage 8.5 adds [input, configurable gestures and source controls](Input.md). Use C++ bounded callbacks. All examples below are snippets for the existing UI owner, not a new task/entry point. Include the appropriate public header; check component dependencies when adding includes (e.g. direct pairing status from `Bluetooth.h` requires the Bluetooth component dependency if not already available). Avoid holding borrowed LVGL object pointers in other tasks.
+Application code belongs in [watch_ui/application/](../../watch_ui/application/); the framework provides public owner-only APIs. See [Application flow](ApplicationFlow.md).
 
 ## Where execution starts and what to change
 
 The ESP-IDF entry point is `main/main.cpp::app_main()`. Main starts the existing WatchUI task; the owner initializes LVGL and generated EEZ objects, calls `application::init()`, initializes registered screen instances, enters the selected screen and applies deferred requests. Only this owner may use LVGL. During ordinary operation it reconciles input, dispatches subscribed events, calls the optional activity observer, applies navigation/display requests, dispatches eligible timers and services rendering if awake. See [task flow](../TASKS.md).
 
-For Stage 8.8, describe a behavior first (e.g. what the watch should show on wake, during charging, or when a message arrives). Choose global policy vs screen-local logic, subscribe to needed events, use a timer only when necessary, and update the existing EEZ objects from the owner. Do not add a periodic Main/UI tick just to watch a flag.
+Describe a behavior first (e.g. what the watch should show on wake, during charging, or when a message arrives). Choose global policy vs screen-local logic, subscribe to needed events, use a timer only when necessary, and update the existing EEZ objects from the owner. Do not add a periodic Main/UI tick just to watch a flag.
 
 | Question | Mechanism |
 |---|---|
@@ -20,7 +22,7 @@ For Stage 8.8, describe a behavior first (e.g. what the watch should show on wak
 | How to select a screen? | `navigation::show()`; separate logical selection from actual visibility |
 | How to refresh a generated binding? | Work-triggered refresh, or `eez::request_refresh()`; no fixed application tick |
 
-The examples in the linked pages are instructional only, not compiled alternatives. Existing default behavior stays unchanged in Stage 8.7. See the [regression and cleanup record](Regression.md) for the audited framework and outstanding physical checks.
+The examples are illustrative; adapt the existing application hooks without duplicating them.
 
 ## Which API to use
 
@@ -29,7 +31,7 @@ The examples in the linked pages are instructional only, not compiled alternativ
 | Clock | `services::time_service::read_utc` | Direct RTC register writes |
 | Battery | `hardware::axp2101::get_battery_state` | Repeated PMU I2C queries |
 | Steps | `hardware::bhi260ap::get_status`, explicit refresh | Assuming count persists across reset |
-| Position | `services::gps_service::get_status`, `request_position`, temporary override | Starting competing UART owner |
+| Position | `services::gps_service::get_status`, `request_position`, `set_live_view` | Starting competing UART owner |
 | Pairing screen | `hardware::bluetooth::get_status().active_pairing_pin` when a current passkey exists | Logging the passkey or treating an old PIN as current |
 | Display power / brightness | `watch_ui::display::wake/sleep/set_brightness/get_status` | Direct CO5300 power/gate |
 | Normal timeout and wake policy | `application/ApplicationController.cpp`; application-owned `WatchSettings.h` and `watch_ui::get_settings/set_settings` compatibility API | Hardcoded framework policy |
@@ -42,23 +44,24 @@ The examples in the linked pages are instructional only, not compiled alternativ
 
 | File | Ownership and purpose |
 |---|---|
-| `application/Application.cpp` | Owns all five static screen instances, registers them, and forwards framework callbacks to the display policy. |
-| `application/ApplicationController.cpp` | Your ordinary wake, sleep, timeout, brightness and source policy. Initial behavior migrated from Stage 7. |
+| `application/Application.cpp` | Owns all eight static screen instances, registers them, and forwards framework callbacks to the display policy. |
+| `application/ApplicationController.cpp` | Your ordinary wake, sleep, timeout, brightness and source policy. |
 | `application/Application.h` | Private policy declarations; required framework hooks are in `WatchApplication.h`. |
 | `application/include/WatchSettings.h` | Public settings API; defaults and validation ranges come from `WatchSettingsFields.inc`. |
 | `application/WatchSettings.cpp` | Settings RAM owner, INI codec, explicit SD save/load and recovery. |
 | `application/StatusOverlay.cpp` / `StatusOverlay.h` | Passive EEZ overlay objects on the LVGL top layer; centralized event/wake refresh. |
 | `application/sources.cmake` | Explicit user application source list, included by existing WatchUI component. |
-| `application/screens/` | Info, Main, Charging, Pairing, Shutdown and future screen classes; instances live in Application.cpp. |
+| `application/screens/` | Info, Main, GPS, Sleep, SleepGuards, Charging, Pairing and Shutdown screen classes; instances live in Application.cpp. |
 | `watch_ui/watch_ui/include/Screen.h`, `Navigation.h` | Static registration, lifecycle, selection, screen timer/subscription interfaces. |
 | `watch_ui/watch_ui/include/Display.h` | Framework display commands and cached status; no normal display policy. |
 
-The old `WatchApplication.cpp` is an uncompiled, comment-only migration notice and is removed by Stage 8.7 local cleanup. `WatchApplication.h` declares the three required framework hooks. The application is still part of the existing WatchUI component; do not create a second UI task or independent ESP-IDF component with circular dependencies.
+`WatchApplication.h` declares the three required framework hooks. The application is still part of the existing WatchUI component; do not create a second UI task or independent ESP-IDF component with circular dependencies.
 
 Example `Application.cpp` hook (adapt the existing functions, do not add duplicate definitions):
 
 ```cpp
 #include "Application.h"
+#include "SettingsStore.h"
 #include "Display.h"
 #include "Timer.h"
 #include "AXP2101.h"
@@ -67,14 +70,15 @@ Example `Application.cpp` hook (adapt the existing functions, do not add duplica
 
 namespace watch_ui::application {
     void init() {
-        // Retain the five navigation::register_screen calls from the delivered init.
-        policy::init();           // register observers and apply user-owned defaults
-        timer::start(1, 1000, true, TimerMode::DisplayAwake); // example: handle result
+        // Retain the eight navigation::register_screen calls from the delivered init.
+        controller::init();           // register observers and apply user-owned defaults
+        timer::start(2, 1000, true, TimerMode::DisplayAwake); // example: handle result
         display::wake();         // explicitly choose startup visibility
     }
     void on_timer(TimerId id) {
-        if (policy::on_timer(id)) return; // preserve default inactivity timer
-        if (id != 1) return;
+        if (settings_store::on_timer(id)) return;
+        if (controller::on_timer(id)) return; // preserve default inactivity timer
+        if (id != 2) return;
         const auto battery = hardware::axp2101::get_battery_state();
         uint32_t utc = 0;
         const auto time_error = services::time_service::read_utc(utc);
@@ -89,7 +93,7 @@ namespace watch_ui::application {
 
 `display::wake()` and `sleep()` are deferred, owner-only commands. For example, an EEZ action can request sleep by calling `watch_ui::display::sleep()`; the controller safely suspends rendering after the callback returns. `get_status()` distinguishes requested target from actual applied state. The supplied `ApplicationController.cpp` keeps the display awake during actual charging or pairing, not merely while USB is connected. Adjust ordinary application policy there if you want different behavior. The controller does not override your normal policy. `input::set_touch_wake_enabled()` changes off-screen scan mode only, not the decision to illuminate the display. Use `input::set_source_enabled` for independent touch/wrist/ordinary button gates; wrist leaves steps unchanged. Return true from a raw press handler to capture the contact before widgets. See [Input](Input.md).
 
-The supplied application already boots dark unless actual charging or pairing requires wake. The example above intentionally requests a wake. Select a different existing EEZ screen using `navigation::show(id)` or native EEZ `loadScreen()` on the owner. Both use the same deferred lifecycle gateway. Select while asleep without waking, or explicitly call `display::wake()` as policy. Retain the five static registrations when editing the delivered `application::init()`; see [Screens](Screens.md) for a screen class example. The supplied policy registers optional `input::set_activity_handler` and `display::set_transition_handler` observers in `policy::init()`. These are public mechanisms, not mandatory policy hooks. To replace the default behavior, remove the policy init/timer calls and register your own observers if needed. The input observer provides loss-resistant snapshot activity before timers independently of optional events; typed events remain the preferred interface for individual notifications. See [WatchUI](WatchUI.md). Cache previous values, update widgets only on meaningful changes, and keep memory bounded. There is no compulsory application tick. Explicit timers control recurring work; eligible Always timers can run asleep. Refresh from current snapshots on wake. No standalone background animation/task. Subscribed events can execute while asleep; do not assume event receipt wakes the display. See [Events](Events.md) for examples and all available event types.
+The supplied application already boots dark unless actual charging or pairing requires wake. The example above intentionally requests a wake. Select a different existing EEZ screen using `navigation::show(id)` or native EEZ `loadScreen()` on the owner. Both use the same deferred lifecycle gateway. Select while asleep without waking, or explicitly call `display::wake()` as policy. Retain the eight static registrations when editing the delivered `application::init()`; see [Screens](Screens.md) for a screen class example. The supplied policy registers optional `input::set_activity_handler` and `display::set_transition_handler` observers in `controller::init()`. These are public mechanisms, not mandatory policy hooks. To replace the default behavior, remove the policy init/timer calls and register your own observers if needed. The input observer provides loss-resistant snapshot activity before timers independently of optional events; typed events remain the preferred interface for individual notifications. See [WatchUI](WatchUI.md). Cache previous values, update widgets only on meaningful changes, and keep memory bounded. There is no compulsory application tick. Explicit timers control recurring work; eligible Always timers can run asleep. Refresh from current snapshots on wake. No standalone background animation/task. Subscribed events can execute while asleep; do not assume event receipt wakes the display. See [Events](Events.md) for examples and all available event types.
 
 ## Persistent application settings
 
@@ -110,7 +114,7 @@ if (applied == ESP_OK && watch_ui::settings_dirty()) {
 }
 ```
 
-`set_settings()` and `reset_settings()` never access the SD card. `load_settings()` explicitly reloads from disk and `save_settings()` explicitly writes the current accepted RAM preferences. Inspect the error result of each action. The existing SD request/session/release interface is used; there is no new task, periodic settings write or NVS schema. An exceptional cleanup retry uses application-global timer ID 1 only while SD ownership is retained (ID 0 remains the inactivity timer). See [ApplicationSettings](ApplicationSettings.md) for the complete format, extension procedure, recovery behavior and native acceptance checklist.
+`set_settings()` and `reset_settings()` never access the SD card. `load_settings()` explicitly reloads from disk and `save_settings()` explicitly writes the current accepted RAM preferences. Inspect the error result of each action. The existing SD request/session/release interface is used; there is no new task, periodic settings write or NVS schema. An exceptional cleanup retry uses application-global timer ID 1 only while SD ownership is retained (ID 0 remains the inactivity timer). See [ApplicationSettings](ApplicationSettings.md) for the complete format, extension procedure, recovery behavior and settings checks.
 
 ## Send a message
 
@@ -165,8 +169,4 @@ Use the explicit `input::Activity` flag for loss-resistant confirmation-page sel
 
 ## General rules
 
-The user application owns screen/display policy, formatting, predefined messages, confirmation and recipient choice. MeshCore owns RF, storage and companion behavior. Service and hardware getters expose current validity, not synthetic values. Avoid long synchronous work, calls to lower-level owner-only APIs, core EventBus registry changes from UI (use WatchUI subscriptions instead), or new polling tasks. Protect user-generated export and persisted identity/data. Extended physical testing was deferred; investigate observed problems during normal use.
-
-## Stage 8.8 reference application
-
-The active policy is `ApplicationController.cpp`, with five registered screen classes and shared widget helpers in `UiHelpers.h`. All screen instances have static lifetime in `Application.cpp`; screen class implementation files contain behavior, not separate controller instances. No screen instance is exposed to policy. `ShutdownScreen` handles its buttons and uses normal `navigation::previous()` / `show()` for Cancel. For loss-resistant selected-screen reconciliation, override `Screen::on_activity()` (see [Screens](Screens.md)); no additional task or periodic tick is needed. See [ApplicationFlow](ApplicationFlow.md) for actual behavior. All application preferences can be changed through the compatibility setter and explicitly saved with the persistent settings API. Bluetooth and SD dependencies are declared explicitly and generated C discovery remains automatic.
+The user application owns screen/display policy, formatting, predefined messages, confirmation and recipient choice. MeshCore owns RF, storage and companion behavior. Service and hardware getters expose current validity, not synthetic values. Avoid long synchronous work, calls to lower-level owner-only APIs, core EventBus registry changes from UI (use WatchUI subscriptions instead), or new polling tasks. Protect user-generated export and persisted identity/data.

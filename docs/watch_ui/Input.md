@@ -1,6 +1,8 @@
-# WatchUI input, gesture recognition and native pointer arbitration (Stage 8.5)
+# WatchUI input, gesture recognition and native pointer arbitration
 
-[Application guide](ApplicationDevelopment.md) · [Event types](Events.md) · [Screens](Screens.md) · [Input.h](../../watch_ui/watch_ui/include/Input.h) · [Living specification](../WATCH_UI_STAGE8.md)
+[Manual home](../README.md) · [Section index](README.md)
+
+[Application guide](ApplicationDevelopment.md) · [Event types](Events.md) · [Screens](Screens.md) · [Input.h](../../watch_ui/watch_ui/include/Input.h)
 
 ## Configure from your application
 
@@ -87,10 +89,10 @@ The existing Main scheduler receives only an outstanding BOOT hold deadline; the
 
 ## Investigate wrist wake without changing the sensor
 
-The driver requests Bosch virtual sensor 67 (wrist tilt) and 52 (step counter). The original pre-8.5 wrist wake failure was resolved by identity remapping and enabling both FIFO interrupt channels; the user confirmed normal battery wrist wake after removing the temporary startup FIFO workaround. Stage 8.6 preserved this configuration and the user confirmed ordinary operation. The pinned Bosch header also lists a separate wake gesture ID 57; that is **not** evidence that it is a compatible substitute. The existing wake policy uses the cached wrist detection sequence, independently of optional queue delivery. A startup enablement log alone does not establish physical detection or IRQ wake, but the separate user-confirmed battery test does establish functional wake in the tested configuration. CPU wake frequency and other IMU axes remain unmeasured.
+The driver requests Bosch virtual sensor 67 (wrist tilt) and 52 (step counter). Both FIFO interrupt channels are enabled; accelerometer and gyro use identity orientation.
 
-Stage 11 removes the retired wrist logging switch and reporting function. Inspect cached BHI260AP status and existing event counters instead. An explicit `hardware::bhi260ap::request_refresh()` and its completion/error can help investigate pending FIFO data on the actual watch. Do not start periodic refresh or continuous accelerometer sampling. Identity remapping, both FIFO interrupt channels and normal Main IRQ-driven service remain unchanged. See [BHI260AP](../hardware/BHI260AP.md) for historical evidence.
+Inspect cached BHI260AP status and existing event counters. An explicit `hardware::bhi260ap::request_refresh()` and its completion/error can help investigate pending FIFO data on the actual watch. Do not start periodic refresh or continuous accelerometer sampling. Identity remapping, both FIFO interrupt channels and normal Main IRQ-driven service remain unchanged. See [BHI260AP](../hardware/BHI260AP.md) for current driver behavior.
 
-## Reconciled activity observer (Stage 8.6)
+## Reconciled activity observer
 
 For policy that must work independently of optional queue delivery, use `input::set_activity_handler(void (*)(const input::Activity &))` from application init. `nullptr` unregisters. The snapshot reports distinct observed/coalesced `boot_button_pressed` (known BOOT press), `power_button_pressed` (PMU short POWER press), `shutdown_confirmation_requested` (long POWER hint), wrist, touch press, charger validity/connected, accepted pointer activity and held state; it is not raw edge history. WatchUI tracks the button and confirmation sequences internally, seeds them at startup, and discards retained button/confirmation hints during shutdown recovery. The ordinary BOOT and POWER fields respect their respective source gates; long POWER confirmation is independent of those gates. Use the activity flag alone for loss-resistant shutdown-page selection; the optional `ShutdownConfirmation` event is still available for notifications. Initial charger seed and later normal owner passes run after the relevant input processing and before timers. No separate deadline, replay, periodic sampling or shutdown/fault delivery. `input::request_activity_update()` explicitly signals one owner pass, useful for deferred application settings; it does not read hardware or wake the panel. Both APIs return `ESP_ERR_INVALID_STATE` off owner or before application initialization. The default application registers the observer in `ApplicationController.cpp`; a custom app can omit it entirely. A registered screen can override `Screen::on_activity(const input::Activity&)` to receive the same existing snapshot after the global observer, before deferred requests and timers. It is routed only to the logically selected screen, including while asleep/transitioning, unless a different selection is pending, the UI is held for shutdown, or the display is faulted. No separate deadline or input capture is introduced. Use visible-page checks for input actions and keep the callback bounded. Continue using typed raw and gesture subscriptions for capture/consumption. See [WatchUI](WatchUI.md) for precise ordering and display transition observer.

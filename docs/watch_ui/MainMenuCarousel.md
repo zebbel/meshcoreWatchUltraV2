@@ -1,50 +1,19 @@
 # Main menu carousel
 
-Baseline: `f0c5c05f185f042b438338e41c340635c41bb8ae` (main).
+[Manual home](../README.md) · [Section index](README.md) · [MainScreen.cpp](../../watch_ui/application/screens/MainScreen.cpp)
 
-MainScreen owns behavior; EEZ owns artwork and the widget tree. No generated
-files are modified. This is a replacement for the original empty MainScreen,
-not an incremental patch on the earlier mirror-widget proposal.
+MainScreen owns behavior; EEZ owns artwork and the widget tree. It requires five equal-width existing slots with named buttons under `objects.menu_carousel`. The item order is Messages, Contacts, Activity, GPS, Sleep. Initial selection is Messages. GPS and Sleep navigate; the other three are placeholders.
 
-## Circular scrolling
+## Drag, snap and wrap
 
-Based on LVGL's official `examples/scroll/lv_example_scroll_circular.c`:
-move existing boundary children using `lv_obj_move_to_index`, update layout,
-and compensate their displacement with `lv_obj_scroll_to_x(..., LV_ANIM_OFF)`.
-No cloned objects or new timers. LVGL 9.5 public APIs only. The four original
-slots are retained, including their original button pointers and styles.
+The controller manages the LVGL scroll offset itself, disabling native scrolling, momentum, elastic behavior and snapping. It validates viewport/slot geometry (even difference, width at least one slot and no more than three slots plus two gaps), uses 10 px gap, symmetric padding, pitch equal to slot width plus gap, and selected slot at middle index 2.
 
-The 360 px viewport, 120 px equal slots, 10 px gap, and symmetric 120 px padding
-provide two interior snap positions. Start with GPS / Messages / Contacts /
-Activity, centered on Messages. When dragging past the interior centers,
-recycle the opposite offscreen boundary slot, measuring a surviving anchor
-before/after layout. This preserves the visible positions. A recursion guard
-covers the scroll events emitted by the compensation. Scroll-one, center snap,
-and momentum remain native LVGL behavior. Reordering is deferred during native
-snap animations; the scroll-end handler checks the actual position against the
-animation endpoint before recycling a centered boundary slot. On exit/sleep,
-stop any pending snap animation and settle to the nearest item. Enter/wake
-preserve that item. Scaling is applied to buttons, not the fixed layout slots;
-100% at the center, down to 50% at half the viewport width.
+Raw touch tracking captures movement after 8 px slop, distinguishes horizontal/vertical by dominant axis, and cancels native pointer clicks when captured. Horizontal drag is bounded to one pitch either direction. Release snaps to a neighbor once displacement reaches max(8 px, pitch / 4), otherwise centers the selected card. The 130 ms ease-out snap animates the existing scroll offset; allocation failure centers directly. Scale is 256 (100%) at center, 141 at one pitch, minimum 102. Scaling affects buttons, not layout slots.
 
-## Selection
+Once snap finishes, rotate the existing boundary children using `lv_obj_move_to_index` to normalize the selected card into the middle, measuring an anchor to compensate layout offset. No reordering while dragging. A new press can interrupt snap, rebase to the nearest card while preserving position, and consume that contact so a moving card cannot accidentally activate. Sleep, exit, cancellation or lost pointer-held reconciliation settles to the nearest card. Enter/wake preserve the nearest selection.
 
-`LV_EVENT_CLICKED` logs `MainScreen: Menu selected: Messages` (or Contacts,
-Activity, GPS) using the original button identity, independent of child index.
-No navigation yet. Clicks are gated by normal display/visible-screen state.
+## Selection and validation
 
-## Target verification
+Ordinary taps use LVGL button clicks. Accept them only when Main is awake, selected, fully visible, not transitioning or shutdown-held, and no tracking/snap is active. The button identity maps to its destination; child indices are not action IDs. There is no duplicate widget tree, timer or extra task.
 
-Native ESP-IDF build and physical watch checks are required. No host tests.
-- Boot: Messages centered, GPS left, Contacts right.
-- Swipe repeatedly in both directions: four-item circular order, no blank end.
-- Slow, fast, reversed and consecutive swipes; verify snap and scaling.
-- Tap each item: exactly one matching log; a swipe must not log a selection.
-- Leave Main during a snap; reenter and verify nearest item is retained.
-- Sleep/wake, charging and pairing transitions, normal inactivity behavior.
-- Check rendering latency and heap with LVGL transform layers active.
-
-Four equal fixed-width items are assumed; extend the item table and review the
-geometry/recycling band if the EEZ menu changes. No runtime duplicate widgets,
-but LVGL scaling can allocate temporary render layers. Native behavior has not
-been tested on the watch.
+After modifying EEZ, verify five slots, actual button names and equal widths. Test continuous wrapping both directions, slow/reversed drags, consecutive interrupted snaps, independent ordinary taps, GPS/Sleep destinations and wake/charging/pairing transitions. See [Application flow](ApplicationFlow.md).

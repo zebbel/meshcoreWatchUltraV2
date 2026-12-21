@@ -1,6 +1,8 @@
-# Screen management and navigation — Stage 8.4
+# Screen management and navigation
 
-[Application guide](ApplicationDevelopment.md) · [WatchUI](WatchUI.md) · [Events](Events.md) · [Timers](Timers.md) · [EEZ](EEZ.md) · [Screen.h](../../watch_ui/watch_ui/include/Screen.h) · [Navigation.h](../../watch_ui/watch_ui/include/Navigation.h) · [Living specification](../WATCH_UI_STAGE8.md)
+[Manual home](../README.md) · [Section index](README.md)
+
+[Application guide](ApplicationDevelopment.md) · [WatchUI](WatchUI.md) · [Events](Events.md) · [Timers](Timers.md) · [EEZ](EEZ.md) · [Screen.h](../../watch_ui/watch_ui/include/Screen.h) · [Navigation.h](../../watch_ui/watch_ui/include/Navigation.h)
 
 ## Add a screen
 
@@ -9,7 +11,7 @@
 3. Register the instance from `application::init()` after generated objects have been created. Use the exact enum and object pointer from generated `screens.h`.
 4. Override only the callbacks you need. Use component getters, screen-owned timers and subscriptions rather than adding another task.
 
-The supplied Info, Main, Charging, Pairing and Shutdown classes implement the reference application. Keep generated widgets and bindings unchanged; add behavior in the user-owned classes. The following snippet illustrates replacing the current MainScreen class (not an additional class of the same name):
+The supplied Info, Main, GPS, Sleep, SleepGuards, Charging, Pairing and Shutdown classes implement the application. Keep generated widgets and bindings unchanged; add behavior in the user-owned classes. The following snippet illustrates replacing the current MainScreen class (not an additional class of the same name):
 
 ```cpp
 #include "Screen.h"
@@ -120,5 +122,3 @@ Override `on_activity(const input::Activity &activity)` when a screen needs loss
 ## EEZ export integration
 
 The existing component builds only `generated/ui.c` with `loadScreen=watch_ui_generated_loadScreen`. The framework exposes the original C-linkage `loadScreen(enum ScreensEnum)` symbol as a deferred gateway for EEZ actions in other translation units. The generated private `currentScreen` and fade are still updated by the renamed original function at physical-load time. Generated `ui_init()` uses its same-translation-unit original loader; the framework synchronizes its actual initial target after init. Check future generated `ui.c` for new direct same-TU calls, and update the component source list when export adds files. Direct raw `lv_screen_load*()` or direct use of the renamed implementation bypasses generated bookkeeping and is unsupported (detectable unexpected active/loading state faults rather than reports stale visibility). No generated source edits. Work-triggered binding refresh remains; no mandatory periodic application tick.
-
-Host fixture and CMake stub checks are recorded in [validation](../history/Validation.md). Native ESP-IDF build, physical fades, input and power/resource behavior remain target checks.

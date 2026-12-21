@@ -1,6 +1,8 @@
 # SD — removable storage
 
-[Hardware reference](README.md) · [Task ownership](../TASKS.md) · [Source component](../../hardware/SD/) · [Public header](../../hardware/SD/include/SD.h)
+[Manual home](../README.md) · [Section index](README.md)
+
+[Task ownership](../TASKS.md) · [Source component](../../hardware/SD/) · [Public header](../../hardware/SD/include/SD.h)
 
 Manages named ownership of the removable FAT filesystem and exclusive filesystem sessions on shared SPI2.
 
@@ -77,6 +79,3 @@ if (hardware::sd::request("MyApp") == ESP_OK) {
     // Check release result; inspect state/ownership on failure.
 }
 ```
-
-
-Historical design and validation: [SD.md](../SD.md).

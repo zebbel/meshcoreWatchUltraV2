@@ -103,7 +103,7 @@ inline void format_gps_status(const NodeSettings &saved,const GpsCliStatus &s,ch
         s.timeout_seconds!=saved.gps_timeout_seconds||s.on_demand!=saved.gps_on_demand;
     const char *power=!s.power_known?"unknown":s.powered?"on":"off";
     const char *stream=s.on_demand?(s.streaming?", UART streaming":", UART quiet"):"";
-    const char *temporary=s.continuous_requested?", temporary continuous":s.position_requested?", one-shot":"";
+    const char *temporary=s.position_requested?", one-shot":"";
     std::snprintf(out,cap,"> %s, %s, rx %s (%u), %s, %s%s%s%s",saved.gps_enabled?"on":"off",gps_phase(s.phase),
         power,unsigned(s.active_consumers),fix,mode,stream,temporary,pending?", config pending":"");
 }

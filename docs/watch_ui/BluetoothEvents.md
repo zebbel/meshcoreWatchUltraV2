@@ -1,4 +1,6 @@
-# Bluetooth link events — Stage 8.2 integration
+# Bluetooth link events
+
+[Manual home](../README.md) · [Section index](README.md)
 
 [UI event API](Events.md) · [Bluetooth driver reference](../hardware/Bluetooth.md) · [Producer source](../../hardware/Bluetooth/BluetoothTransport.cpp) · [Core event definitions](../../core/EventBus/include/events/HardwareEvents.h)
 

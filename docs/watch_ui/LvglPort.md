@@ -1,5 +1,7 @@
 # LvglPort — single-owner LVGL bridge
 
+[Manual home](../README.md) · [Section index](README.md)
+
 [WatchUI](WatchUI.md) · [Header](../../watch_ui/LvglPort/include/LvglPort.h) · [Component](../../watch_ui/LvglPort/) · [CO5300](../hardware/CO5300.md)
 
 Namespace `watch_ui::lvgl_port`. Exact official managed LVGL 9.5.0. Owner task only after Startup, including status and all LVGL access. The production configuration uses one aligned 410 × 502 RGB565_SWAPPED PSRAM buffer (411,640 bytes) in LVGL PARTIAL mode, large enough to hold a full invalidation without rendering in strips. If that allocation fails, use two aligned 410 × 50 PSRAM partial buffers (41,000 bytes each; 82,000 bytes total), `buffer_rows=50`, with single-buffer fallback. Project-owned PSRAM dynamic allocator without internal fallback; immutable font/image assets in flash. CO5300 separately allocates 41,000-byte internal DMA scratch as needed. No independent task or implicit wake.
@@ -29,7 +31,7 @@ D --> R["Owner drains final transfer before return"]
 | `esp_err_t refresh_full()` | Ensure full successful frame with coverage validation after final DMA drain, before show. Force redraw unless eligible for blank-frame reuse. |
 | `esp_err_t service(uint32_t &next_ms)` | Run handler, drain final DMA, report next deadline (LV_NO_TIMER_READY allowed); owner schedules wait. |
 
-`Status`: initialized/rendering booleans, buffer_bytes (total allocated draw storage)/successful_flushes/failed_flushes uint32_t, last_error esp_err_t. Invalidation expands to full-width even Y strips. Flush verifies selected RGB565 color format and packed stride (820 B), active buffer identity and count; completion is recorded only after the SDK queue drains. Latches errors, releases LVGL flush state, and suspends after failed service. LVGL monotonic tick continues during suspend, so animations may finish on resume. No panel show after failed refresh. No separate rendering thread. Screen-sized storage has a low-memory fallback; all transfers copy into driver-owned internal DMA scratch. For build fonts and LVGL/EEZ version see [EEZ](EEZ.md). Earlier design context is in [the Stage 7 architecture record](../history/Architecture-stage7.md).
+`Status`: initialized/rendering booleans, buffer_bytes (total allocated draw storage)/successful_flushes/failed_flushes uint32_t, last_error esp_err_t. Invalidation expands to full-width even Y strips. Flush verifies selected RGB565 color format and packed stride (820 B), active buffer identity and count; completion is recorded only after the SDK queue drains. Latches errors, releases LVGL flush state, and suspends after failed service. LVGL monotonic tick continues during suspend, so animations may finish on resume. No panel show after failed refresh. No separate rendering thread. Screen-sized storage has a low-memory fallback; all transfers copy into driver-owned internal DMA scratch. For build fonts and LVGL/EEZ version see [EEZ](EEZ.md).
 
 ## Rendering and buffer ownership
 
@@ -45,4 +47,4 @@ The owner acquires `ESP_PM_CPU_FREQ_MAX` during service/full refresh, through fi
 
 ## Operational logging
 
-The standard build logs initialization, mode (`dirty` for screen-sized PARTIAL, `partial` for small-buffer fallback), allocation warnings and faults. Stage 11 removes retired refresh profiling and driver timing counters. Rendering, TE synchronization, DMA completion, fallback and CPU boost locks remain unchanged. See [CO5300](../hardware/CO5300.md) and [display performance history](../history/DisplayPerformance.md) for historical measurements. No SD image loader is planned until a real application requirement arises.
+The standard build logs initialization, mode (`dirty` for screen-sized PARTIAL, `partial` for small-buffer fallback), allocation warnings and faults. Rendering, TE synchronization, DMA completion, fallback and CPU boost locks are part of normal operation. See [CO5300](../hardware/CO5300.md).

@@ -1,5 +1,7 @@
 # MeshCore application API
 
+[Manual home](../README.md) · [Section index](README.md)
+
 [MeshCore](README.md) · [Header: MeshCoreApp.h](../../meshcore/meshcore/include/MeshCoreApp.h) · [Types](Types.md) · [Application developer guide](../watch_ui/ApplicationDevelopment.md)
 
 Namespace `meshcore`. Use these functions from task context after foundation init. The owner performs protocol/I/O. Getters return bounded independent copies; do not retain internal references. Mutation calls queue commands; `ESP_OK` means accepted only. State/revision/ledger getters establish terminal execution, and inbox delivery separately establishes RF progress. State ready is different from loaded dataset and subsystem availability. No phone connection is needed for local text sending.
@@ -101,6 +103,6 @@ if (s.storage.loaded && s.storage.contact_count > 0 &&
 }
 ```
 
-For actual local sends and confirmation examples see [Application development](../watch_ui/ApplicationDevelopment.md). EventBus hints are dispatched in Main and may drop; query current state on activation/resume and ordinary updates. No subscription changes or LVGL from Main callbacks. [Original detailed application contract](../MeshCoreApplicationAPI.md).
+For actual local sends and confirmation examples see [Application development](../watch_ui/ApplicationDevelopment.md). EventBus hints are dispatched in Main and may drop; query current state on activation/resume and ordinary updates. No subscription changes or LVGL from Main callbacks.
 
 For automatic repeater cleanup, read both fields with `get_settings(NodeSettings &)`. Field-specific setters merge with current owner settings and report queue acceptance, not completed execution or SD persistence. Check `StorageStatus.operation_revision`, `last_operation`, `operation_result`, `settings_revision` and `dirty_files`. See [Repeater cleanup](RepeaterCleanup.md) for UI examples and timing rules.

@@ -1,6 +1,8 @@
 # MeshCore reference
 
-[Documentation home](../README.md) · [Task architecture](../TASKS.md)
+[Manual home](../README.md)
+
+[Task architecture](../TASKS.md)
 
 The native MeshCore companion node uses the pinned upstream protocol engine and one authoritative dataset. The watch application is a local consumer of the same owner, not a second MeshCore implementation.
 
@@ -13,5 +15,6 @@ The native MeshCore companion node uses the pinned upstream protocol engine and 
 | [Messaging](Messaging.md) | Local text, ACK, inbox and companion sync |
 | [Storage](Storage.md) | Dataset, persistence, SD/NVS and reset boundaries |
 | [Companion](Companion.md) | Protocol v14, BLE session, configuration and security |
+| [Repeater cleanup](RepeaterCleanup.md) | Automatic removal of eligible repeater contacts |
 
-Detailed wire command tables, advanced protocol contracts and historical evidence remain available in the linked legacy references. Smartphone administration remains the intended configuration interface. The full local watch application is not yet implemented.
+Smartphone administration is the primary configuration interface; see [watch application flow](../watch_ui/ApplicationFlow.md) for local functions.

@@ -11,7 +11,7 @@ namespace meshcore {
         bool on_demand=false, streaming=false;
         uint32_t interval_seconds=0, timeout_seconds=0;
         Phase phase=Phase::disabled;
-        bool position_requested=false, continuous_requested=false;
+        bool position_requested=false;
         uint8_t active_consumers=0, satellites=0;
         Fix fix=Fix::unavailable;
         int32_t latitude_e7=0, longitude_e7=0;

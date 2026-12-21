@@ -1,6 +1,8 @@
 # MCU temperature — ESP32-S3 internal sensor
 
-[Hardware reference](README.md) · [Task ownership](../TASKS.md) · [Source component](../../hardware/MCUTemperature/) · [Public header](../../hardware/MCUTemperature/include/MCUTemperature.h)
+[Manual home](../README.md) · [Section index](README.md)
+
+[Task ownership](../TASKS.md) · [Source component](../../hardware/MCUTemperature/) · [Public header](../../hardware/MCUTemperature/include/MCUTemperature.h)
 
 Provides an on-demand internal MCU temperature conversion for the current single consumer (MeshCore through the Services platform bridge).
 

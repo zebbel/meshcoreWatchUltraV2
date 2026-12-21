@@ -1,6 +1,8 @@
 # Hardware reference
 
-[Documentation home](../README.md) · [Task ownership](../TASKS.md)
+[Manual home](../README.md)
+
+[Task ownership](../TASKS.md)
 
 Drivers expose hardware-level operations; application callers should use the owner/service API unless a getter is explicitly task-safe. No ISR may call blocking I/O. See individual headers for exact declarations.
 
@@ -44,4 +46,4 @@ B --> W["GPIO0 BOOT"]
 B --> N["Native BLE / NVS / temperature"]
 ```
 
-NFC, audio and haptic-related pins are reserved/controlled where documented; no standalone NFC, audio or haptic-pattern driver is implemented. Refer to [Board](Board.md) for pin map and [AXP2101](AXP2101.md) for rail map. Historical driver pages remain at their original paths and are indexed under [history](../history/README.md); the new pages describe the Stage 7 baseline.
+NFC, audio and haptic-related pins are reserved/controlled where documented; no standalone NFC, audio or haptic-pattern driver is implemented. Refer to [Board](Board.md) for pin map and [AXP2101](AXP2101.md) for rail map.

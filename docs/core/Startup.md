@@ -1,5 +1,7 @@
 # Startup
 
+[Manual home](../README.md) · [Section index](README.md)
+
 [Core](README.md) · [Header](../../core/Startup/include/Startup.h)
 
 Namespace `startup`. Persistent barrier: workers must not use dependent resources before Main has finished initialization. EventBus `SystemReady` is informational, not the synchronization mechanism.
@@ -22,4 +24,4 @@ sequenceDiagram
     W->>W: start owner resources
 ```
 
-No public custom structures/constants. Do not replace with delay or event-only readiness. Main cannot wait for an unreleased worker. [Historical record](../STARTUP.md).
+No public custom structures/constants. Do not replace with delay or event-only readiness. Main cannot wait for an unreleased worker.

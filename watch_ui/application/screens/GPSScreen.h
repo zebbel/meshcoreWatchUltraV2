@@ -5,8 +5,6 @@
 
 namespace watch_ui::application {
     class GPSScreen : public Screen {
-        private:
-            static void gps_switch_cb(lv_event_t *event);
         public:
             void init() override;
             void on_enter() override;

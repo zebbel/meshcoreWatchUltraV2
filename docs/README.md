@@ -1,39 +1,33 @@
-# Firmware documentation
+# Firmware manual
 
-[Project README](../README.md) · [Architecture](ARCHITECTURE.md) · [Task reference](TASKS.md) · [Roadmap](ROADMAP.md)
+[Project home](../README.md)
 
-This is the current-behavior reference following the user-published Stage 9.4 (`7b04bd3`) and Stage 9.6 cleanup overlay. Stage 9.4 native functional acceptance is complete; Stage 9.6 native acceptance is pending. Public API pages refer to the real source headers. Read the owner and calling-context rules before using a function. When a call is asynchronous, its acceptance result is not completion. Historical records preserve earlier decisions and test evidence; prefer the organized current references when older instructions differ.
+This manual describes the firmware, user-visible behavior and public interfaces. Links to component headers and implementation files let you inspect the exact contracts. All paths are relative to the repository.
 
-## Start here
+## Use and develop
 
-| Topic | Where to read |
+| Topic | Read this |
 | --- | --- |
-| Overall firmware | [Architecture](ARCHITECTURE.md) |
-| Tasks, scheduling, shared resources | [Tasks](TASKS.md) |
-| Hardware and all public driver interfaces | [Hardware index](hardware/README.md) |
-| Display driver and render path | [CO5300](hardware/CO5300.md), [LvglPort](watch_ui/LvglPort.md) |
-| CPU and sleep policy | [System](hardware/System.md) |
-| Startup, scheduling and typed events | [Core index](core/README.md) |
-| Network, data, companion, node APIs | [MeshCore index](meshcore/README.md) |
-| UTC, position and power policy | [Services index](services/README.md) |
-| Historical power optimization measurements (collector retired) | [PowerDiagnostics](hardware/PowerDiagnostics.md) |
-| UI owner and explicit display control | [WatchUI](watch_ui/WatchUI.md) |
-| UI event subscriptions and recovery | [UI events](watch_ui/Events.md), [Bluetooth events](watch_ui/BluetoothEvents.md) |
-| Application timers / EEZ refresh | [Timers](watch_ui/Timers.md) |
-| Source controls, raw input, gesture arbitration | [Input](watch_ui/Input.md) |
-| Screen classes, navigation, lifecycle | [Screens](watch_ui/Screens.md) |
-| Stage 8 requirements and progress | [Living specification](WATCH_UI_STAGE8.md) |
-| Framework and display closeout | [Framework regression (8.7)](watch_ui/Regression.md), [Display performance and cleanup (8.9–8.16)](history/DisplayPerformance.md) |
-| Writing the actual application | [Application guide](watch_ui/ApplicationDevelopment.md), [Application flow](watch_ui/ApplicationFlow.md) |
-| EEZ exports and LVGL | [EEZ](watch_ui/EEZ.md) |
-| Build and maintenance | [Development](DEVELOPMENT.md) |
-| Scope, decisions and tested vs deferred | [History](history/README.md), [Roadmap](ROADMAP.md) |
+| Watch operation and navigation | [Application flow](watch_ui/ApplicationFlow.md) |
+| Setup, build, flash and regression checks | [Development](DEVELOPMENT.md) |
+| Watch preferences on SD | [Application settings](watch_ui/ApplicationSettings.md) |
+| Smartphone administration | [Companion protocol](meshcore/Companion.md) |
+| GNSS modes and CLI | [GPSService](services/GPSService.md) |
+| Sleep diagnostics and guard measurements | [SleepDiagnosticsService](services/SleepDiagnosticsService.md) |
+| Power-off and recovery | [Shutdown workflow](watch_ui/ShutdownWorkflow.md) |
 
-## Documentation conventions
+## Firmware reference
 
-- Flowchart arrows represent calls, dependencies or explicitly labeled messages, not unrestricted mutual ownership.
-- Task-safe getters return copies; read validity, revision, generation and timestamp fields before using data.
-- Synchronous hardware calls may block on locks/bus operations. Do not execute them from ISRs or from UI callbacks unless the documented owner contract permits it.
-- `ESP_OK` on a mailbox/queue API means accepted. Check the subsequent snapshot/result. `ESP_OK` from an I/O API is not proof of a physical effect such as light output, RF delivery or power removal.
-- Unless explicitly UTC, time/deadline fields ending `_us` use monotonic microseconds; negative sentinel values are documented per API.
-- Examples are caller-context snippets, not alternative firmware entry points or test modes.
+| Section | Contents |
+| --- | --- |
+| [Architecture](ARCHITECTURE.md) | Components, startup, data paths and power modes |
+| [Tasks](TASKS.md) | Execution owners, queues, shared resources and synchronization |
+| [Core](core/README.md) | Startup, Scheduler, EventBus and project PM-lock accounting |
+| [Hardware](hardware/README.md) | Board pin map and individual drivers |
+| [MeshCore](meshcore/README.md) | Native engine, application API, storage, messaging and BLE protocol |
+| [Services](services/README.md) | Time, GPS, power and sleep diagnostics |
+| [WatchUI](watch_ui/README.md) | Application, EEZ, display, input, screen lifecycle, timers and events |
+
+## Reading the API references
+
+The header and source are authoritative. Unless specified as task-safe, call a function only on its owning task. Acceptance of an asynchronous request is not completion; inspect the corresponding status or result. Event hints can coalesce or drop: reconcile with value-copy getters. Deadline and age values use monotonic microseconds unless stated otherwise.

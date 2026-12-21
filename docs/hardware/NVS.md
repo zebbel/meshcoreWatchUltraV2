@@ -1,6 +1,8 @@
 # NVS — nonvolatile settings and identity
 
-[Hardware reference](README.md) · [Task ownership](../TASKS.md) · [Source component](../../hardware/NVS/) · [Public header](../../hardware/NVS/include/NVS.h)
+[Manual home](../README.md) · [Section index](README.md)
+
+[Task ownership](../TASKS.md) · [Source component](../../hardware/NVS/) · [Public header](../../hardware/NVS/include/NVS.h)
 
 Wraps ESP-IDF NVS partitions/namespaces with checked task-context reads/writes, explicit commit and handle cleanup.
 
@@ -52,6 +54,3 @@ Preserve unrelated namespaces. MeshCore owns identity, device preferences and re
 ## Usage
 
 For node settings use MeshCore public APIs. Do not open or modify MeshCore identity or BLE security records from application code. See [Storage](../meshcore/Storage.md).
-
-
-Historical design and validation: [NVS.md](../NVS.md).

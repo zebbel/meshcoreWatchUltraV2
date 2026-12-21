@@ -1,5 +1,7 @@
 # MeshCore public value types
 
+[Manual home](../README.md) · [Section index](README.md)
+
 [MeshCore API](ApplicationAPI.md) · [MeshCoreApp.h](../../meshcore/meshcore/include/MeshCoreApp.h)
 
 These are public value copies, not owner runtime pointers or wire/disk formats. Unless specified, counters are boot-local. Read validity and revision fields before consuming. Refer to the exact declaration links for C++ widths/defaults; only configuration inputs should be changed by callers.
@@ -62,7 +64,9 @@ These are public value copies, not owner runtime pointers or wire/disk formats. 
 | `NodeSettings.message_retention_seconds` | Default 86400 s. |
 | `NodeSettings.repeater_retention_seconds` | Default 0 (disabled); 1..31536000 s when enabled. |
 | `NodeSettings.repeater_cleanup_interval_seconds` | Default 43200 s; range 60..31536000 s. |
-| `NodeSettings.gps_enabled, gps_interval_seconds` | Default false/300 s; acquisition independent of sharing; zero interval continuous if enabled. |
+| `NodeSettings.gps_enabled, gps_interval_seconds` | Default false/300 s; acquisition independent of sharing; zero interval continuous if enabled and not On-demand. |
+| `NodeSettings.gps_timeout_seconds` | Default 300 s; range 30–900 s. |
+| `NodeSettings.gps_on_demand` | Default false; when enabled, On-demand overrides interval selection. |
 | `ContactRecord.public_key[32], name[32], type, flags` | Native contact full key/name/type/flags (type default 1). |
 | `ContactRecord.out_path_len, out_path[64]` | Encoded hash size/count, not raw byte length; 0xff unknown. |
 | `ContactRecord.last_advert_timestamp, lastmod, gps_lat, gps_lon, sync_since` | Native persistent contact advert/modification/location/sync fields; preserve upstream representation. |
@@ -135,4 +139,4 @@ These are public value copies, not owner runtime pointers or wire/disk formats. 
 
 ## Platform callback types
 
-[CompanionPlatform.h](../../meshcore/MeshCoreCompanion/include/CompanionPlatform.h) defines `CompanionPosition` (valid, altitude_valid, latitude_e6, longitude_e6, altitude_mm), `CompanionPlatform` function pointers for UTC read/time request/result, battery, position, temperature and confirmed local power-off. `select_position` validates current source/share/manual policy and never falls back from GPS. These are framework bindings, not UI entry points. Other lower-level wire, engine and storage types are documented in the [protocol/engine references](README.md) and their linked source headers.
+[CompanionPlatform.h](../../meshcore/MeshCoreCompanion/include/CompanionPlatform.h) defines `CompanionPosition` (valid, altitude_valid, latitude_e6, longitude_e6, altitude_mm), `CompanionPlatform` function pointers for UTC read/time request/result, battery, position, temperature, confirmed local power-off, local GPS status/one-shot/sync commands and private BLE local GPS position. `select_position` validates current source/share/manual policy and never falls back from GPS. These are framework bindings, not UI entry points. Other lower-level wire, engine and storage types are documented in the [protocol/engine references](README.md) and their linked source headers.

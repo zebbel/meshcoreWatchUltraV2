@@ -63,7 +63,7 @@ namespace services::gps_service {
         uint32_t timeouts=0, receiver_faults=0;
         esp_err_t last_error=ESP_OK, release_error=ESP_OK;
         Mode effective_mode=Mode::disabled;
-        bool continuous_requested=false, position_requested=false;
+        bool position_requested=false;
         ReceiverState receiver_state=ReceiverState::off;
         bool powered=false, power_known=true, receiver_configured=false;
         bool receiver_streaming=false, live_view_requested=false;
@@ -97,10 +97,6 @@ namespace services::gps_service {
     // Coalesced one-shot request, including when configured acquisition is disabled.
     // Reuses a current acquisition; continuous mode needs no extra one-shot.
     esp_err_t request_position();
-    // One temporary UI continuous request, independent of configured acquisition.
-    // Both calls are idempotent and latest-wins; stop releases only this override.
-    esp_err_t start_continuous();
-    esp_err_t stop_continuous();
     // Task-safe screen visibility mailbox. Only affects saved On-demand mode.
     esp_err_t set_live_view(bool visible);
     // Task-safe copy. Position age/validity and acquisition elapsed time

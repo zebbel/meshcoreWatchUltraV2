@@ -1,6 +1,6 @@
 # Persistent WatchUI application settings
 
-Baseline: `07cb6f18e0b0aafb86101dea194cb8e1dd105c4e` (watch_ui application cleanup). This update adds application-only persistent preferences. There is no settings screen, host-side test or new firmware version. Native build and physical watch acceptance are pending.
+[Manual home](../README.md) · [Section index](README.md)
 
 ## File layout and defaults
 
@@ -24,7 +24,7 @@ double_tap_ms=300
 
 | C++ member | File key | Range |
 |---|---|---|
-| `inactivity_ms` | `display.info_timeout_ms` | 1–4294967295 ms |
+| `info_timeout_ms` | `display.info_timeout_ms` | 1–4294967295 ms |
 | `main_timeout_ms` | `display.main_timeout_ms` | 1–4294967295 ms |
 | `brightness_percent` | `display.brightness_percent` | 0–100 |
 | `touch_wake` | `input.touch_wake` | true/false |
@@ -32,13 +32,13 @@ double_tap_ms=300
 | `charging_brightness_percent` | `display.charging_brightness_percent` | 0–100 |
 | `double_tap_ms` | `input.double_tap_ms` | 1–4294967295 ms |
 
-All durations are integer milliseconds. Zero intervals are invalid. Brightness zero is permitted by the existing display API. Shutdown uses the normal Info inactivity timeout. The retired `[shutdown] confirmation_timeout_ms` key is ignored in existing files and omitted on explicit save. Physical key timing, shutdown authorization and PowerService deadlines are not configurable here.
+All durations are integer milliseconds. Zero intervals are invalid. Brightness zero is permitted by the existing display API. Shutdown uses the ordinary Main inactivity timeout. Physical key timing, shutdown authorization and PowerService deadlines are not configurable here.
 
 The parser accepts LF/CRLF, a UTF-8 BOM, surrounding spaces/tabs, blank lines, full-line `#` or `;` comments, and `true`/`false` or `1`/`0` for booleans. Section/key names are case-sensitive. Values of known integer fields must be unsigned decimal with no suffix, sign, inline comment or extra text. Unknown well-formed section/key pairs are ignored; missing known keys retain their defaults. Duplicate known keys, malformed lines, embedded NUL/control characters, out-of-range values and read errors reject the entire configuration. Maximum file size is 8192 bytes and maximum line length is 192 bytes (excluding LF, including CR if present). A file containing no known fields is valid and supplies defaults. An explicit save writes only current schema keys, so unknown keys and user comments are not retained; keep a copy before downgrading firmware or editing the file externally.
 
 ## API and ownership
 
-All calls belong to the WatchUI owner after framework initialization; no ISR or cross-task access. The original `get_settings()` and `set_settings()` remain source-compatible. New fields are appended, not inserted among existing fields.
+All calls belong to the WatchUI owner after framework initialization; no ISR or cross-task access. Keep schema member order stable when adding fields.
 
 ```cpp
 Settings get_settings();
@@ -80,7 +80,7 @@ WATCH_SETTING(uint32_t, example_timeout_ms, "display", "example_timeout_ms", 200
 
 The structure's default member, validation, reader, writer and dirty comparison are generated from that same entry. For application-only fields, successful `set_settings()` copies the whole accepted schema, so no additional persistence logic is needed. Use the member in application policy or screen code. If a preference requires a framework operation, add that operation and its accepted-state handling to the private `apply_settings()` in `WatchSettings.cpp` before the complete assignment. The codec currently supports bool and unsigned numeric members up to 32 bits; other types need an explicit codec extension. Keep defaults and bounds representable in their type and preserve the bounded file/line format. No schema version or binary struct migration is necessary for additive numeric/boolean settings.
 
-## Native and physical acceptance checklist (pending)
+## Checking settings behavior
 
 - Build ESP-IDF and flash without erasing SD/NVS; verify correct existing identity, contacts, channels and normal boot behavior.
 - With no application settings file, check defaults and that boot creates no settings directory/file. With SD removed, verify UI still starts with defaults (existing MeshCore SD limitations remain).
@@ -89,5 +89,3 @@ The structure's default member, validation, reader, writer and dirty comparison 
 - From an owner-side application callback, change a setting using `set_settings()`. Verify immediate hardware/input requests and timeout changes at the next timer start, `settings_dirty()`, unchanged file, and loss of unsaved changes on reboot. Call `save_settings()` explicitly and verify all keys are written, dirty clears, and settings survive reboot. Save twice and check backup contains the prior file. Remove the primary with watch powered off and verify backup recovery; explicitly save to restore the primary.
 - Call `reset_settings()` without saving, then reboot to confirm previous saved settings remain. Reset and save explicitly to persist defaults.
 - Check save failure with unavailable SD, no loss of current RAM settings, and normal SD release/rail shutdown after successful operations. Verify normal radio, BLE, display sleep/wake, charging, battery shutdown and USB shutdown veto. Do not remove SD during an active write as a routine test.
-
-No new automated host tests were created or run. Actual SD timing, boot latency and power consumption remain unmeasured until target testing.
