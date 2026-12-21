@@ -7,7 +7,10 @@
 #include "screens.h"
 #include "screens/InfoScreen.h"
 #include "screens/MainScreen.h"
-#include "screens/SettingsScreen.h"
+#include "screens/settings/SettingsScreen.h"
+#include "screens/settings/SettingsDisplayScreen.h"
+#include "screens/settings/SettingsInputScreen.h"
+#include "screens/settings/SettingsGpsScreen.h"
 #include "screens/GPSScreen.h"
 #include "screens/SleepScreen.h"
 #include "screens/SleepGuardScreen.h"
@@ -22,6 +25,9 @@ namespace watch_ui::application {
         InfoScreen info_screen;
         MainScreen main_screen;
         SettingsScreen settings_screen;
+        SettingsDisplayScreen settings_display_screen;
+        SettingsInputScreen settings_input_screen;
+        SettingsGpsScreen settings_gps_screen;
         GPSScreen gps_screen;
         SleepScreen sleep_screen;
         SleepGuardScreen sleep_guard_screen;
@@ -36,6 +42,9 @@ namespace watch_ui::application {
         ok &= navigation::register_screen(SCREEN_ID_INFO, objects.info, info_screen) == ESP_OK;
         ok &= navigation::register_screen(SCREEN_ID_MAIN, objects.main, main_screen) == ESP_OK;
         ok &= navigation::register_screen(SCREEN_ID_SETTINGS, objects.settings, settings_screen) == ESP_OK;
+        ok &= navigation::register_screen(SCREEN_ID_SETTINGS_DISPLAY, objects.settings_display, settings_display_screen) == ESP_OK;
+        ok &= navigation::register_screen(SCREEN_ID_SETTINGS_INPUT, objects.settings_input, settings_input_screen) == ESP_OK;
+        ok &= navigation::register_screen(SCREEN_ID_SETTINGS_GPS, objects.settings_gps, settings_gps_screen) == ESP_OK;
         ok &= navigation::register_screen(SCREEN_ID_GPS, objects.gps, gps_screen) == ESP_OK;
         ok &= navigation::register_screen(SCREEN_ID_SLEEP, objects.sleep, sleep_screen) == ESP_OK;
         ok &= navigation::register_screen(SCREEN_ID_SLEEP_GUARDS, objects.sleep_guards, sleep_guard_screen) == ESP_OK;
