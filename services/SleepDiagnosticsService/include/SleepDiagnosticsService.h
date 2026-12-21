@@ -2,7 +2,6 @@
 
 #include "PowerLockDiagnostics.h"
 #include "esp_err.h"
-#include <cstddef>
 #include <cstdint>
 
 namespace services::sleep_diagnostics_service {
@@ -11,7 +10,7 @@ namespace services::sleep_diagnostics_service {
         bool enabled = false;           // Requested, non-persistent
         bool callbacks_registered = false;
         bool display_asleep = false;    // Confirmed by WatchUI
-        bool battery_only = false;      // Latest valid PMU and host observation
+        bool battery_only = false;      // Last PMU/host observation; not refreshed while fully disabled
         Phase phase = Phase::disabled;
         esp_err_t last_error = ESP_OK;
         uint32_t windows = 0;
@@ -31,35 +30,10 @@ namespace services::sleep_diagnostics_service {
         power_lock_diagnostics::Snapshot application_locks{};
     };
 
-    constexpr size_t max_sdk_locks = 64;
-    struct LockRow {
-        char name[16]{}; // ESP-IDF dump truncates names at 15 characters
-        esp_pm_lock_type_t type = ESP_PM_NO_LIGHT_SLEEP;
-        int arg = 0;
-        unsigned active = 0;
-        // Optional approximate sums of SDK counter deltas at Main's window
-        // boundary samples. Not available for ambiguous/new/deleted names.
-        bool timing_available = false;
-        uint64_t window_held_us = 0, window_acquisitions = 0;
-    };
-    struct LockList {
-        size_t count = 0;
-        int64_t sampled_at_us = 0;
-        uint32_t revision = 0;
-        bool truncated = false;
-        bool profiling = false;
-        bool pending = false;
-        esp_err_t last_error = ESP_OK;
-    };
-
     void init();                     // Main, disabled on every boot
     void loop();                     // Existing Main pass, no scheduled tick
     esp_err_t set_enabled(bool enabled); // Task-safe request; applied by Main
     esp_err_t reset();               // Clear session, preserve enabled/physical lock states
     Status get_status();             // Thread-safe value snapshot
     void observe_display(bool asleep); // WatchUI: applied sleeping, before wake
-    void refresh_locks();            // Explicit task-safe request, no I/O on caller
-    LockList get_lock_list();
-    // Read a consistent list revision (retry if a new sample intervened).
-    bool get_lock_row(size_t index, uint32_t revision, LockRow &out);
 }

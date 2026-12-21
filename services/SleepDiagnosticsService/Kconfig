@@ -6,14 +6,4 @@ config MESHCORE_SLEEP_DIAGNOSTICS_CALLBACKS
     default y
     select PM_LIGHT_SLEEP_CALLBACKS
 
-config MESHCORE_SLEEP_DIAGNOSTICS_EXTENDED
-    bool "Extended SDK PM lock profiling (boot-wide overhead)"
-    depends on MESHCORE_SLEEP_DIAGNOSTICS_CALLBACKS
-    default n
-    select PM_PROFILING
-    help
-        Retain SDK-owned lock time and acquisition counters. The SDK
-        instruments all PM lock changes even with the runtime service off.
-        Keep disabled for ordinary battery operation.
-
 endmenu

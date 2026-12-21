@@ -15,11 +15,8 @@
 #endif
 
 // Only the callback facility is required. The collector registers at runtime.
-#if !CONFIG_PM_LIGHT_SLEEP_CALLBACKS || CONFIG_ESP_TIMER_PROFILING
-#error "Enable PM_LIGHT_SLEEP_CALLBACKS and leave ESP_TIMER_PROFILING off; reconfigure."
-#endif
-#if (defined(CONFIG_PM_PROFILING) && CONFIG_PM_PROFILING) != (defined(CONFIG_MESHCORE_SLEEP_DIAGNOSTICS_EXTENDED) && CONFIG_MESHCORE_SLEEP_DIAGNOSTICS_EXTENDED)
-#error "PM_PROFILING must match MESHCORE_SLEEP_DIAGNOSTICS_EXTENDED; reconfigure."
+#if !CONFIG_PM_LIGHT_SLEEP_CALLBACKS || CONFIG_PM_PROFILING || CONFIG_ESP_TIMER_PROFILING
+#error "Enable PM_LIGHT_SLEEP_CALLBACKS and leave PM_PROFILING and ESP_TIMER_PROFILING off; reconfigure."
 #endif
 #if CONFIG_FREERTOS_HZ != 100 || CONFIG_FREERTOS_IDLE_TIME_BEFORE_SLEEP != 2
 #error "Production power policy requires CONFIG_FREERTOS_HZ=100 and CONFIG_FREERTOS_IDLE_TIME_BEFORE_SLEEP=2."
@@ -74,13 +71,7 @@ namespace hardware::system {
         if(hook_error != ESP_OK) ESP_LOGW("System", "USB host idle hook unavailable: %s; PMU IRQ and ordinary samples remain", esp_err_to_name(hook_error));
         else ESP_LOGI("System", "USB host edge monitor ready (CPU0 idle hook)");
         ESP_LOGI("System", "Power management configured: 80-%d MHz, automatic light sleep enabled, USB protection enabled; VBUS guard held pending PMU sample", max_cpu_mhz);
-        ESP_LOGI("System", "Production PM: 100 Hz, 20 ms idle threshold, SDK IRAM fast path enabled, SDK lock profiling=%s",
-#if CONFIG_PM_PROFILING
-            "enabled"
-#else
-            "disabled"
-#endif
-        );
+        ESP_LOGI("System", "Production PM: 100 Hz, 20 ms idle threshold, SDK IRAM fast path enabled, SDK lock profiling=disabled");
     }
 
     bool usb_host_connected(){ return main_usb_host; }
