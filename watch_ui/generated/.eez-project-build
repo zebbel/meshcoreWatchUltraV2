@@ -16,6 +16,7 @@
     "ui_font_clock_96.c",
     "ui_font_gps_40.c",
     "ui_font_menu_110.c",
+    "ui_font_settings_40.c",
     "vars.h"
   ]
 }

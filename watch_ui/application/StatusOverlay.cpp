@@ -1,5 +1,7 @@
 #include "StatusOverlay.h"
 #include "Display.h"
+#include "Navigation.h"
+#include "esp_log.h"
 #include "AXP2101.h"
 #include "Bluetooth.h"
 #include "GPSService.h"
@@ -14,6 +16,10 @@ namespace watch_ui::application::status_overlay{
     namespace{
         bool ready = false;
         lv_obj_t *status_overlay = nullptr;
+
+        void back_clicked(lv_event_t *) {
+            (void)navigation::back();
+        }
 
         void set_battery_text(lv_obj_t *label, const auto &battery) {
             char text[8] = "--%";
@@ -97,6 +103,19 @@ namespace watch_ui::application::status_overlay{
     void init(){
         if (status_overlay || !objects.status_overlay) return;
 
+        // The designer supplies the button on the overlay page. Give it its
+        // own top-layer parentage so hiding the indicators never hides Back.
+        // Reparent it first so the passive indicators remain above it.
+        auto *back_button = objects.status_back_button;
+        if (back_button && lv_obj_get_parent(back_button) == objects.status_overlay) {
+            lv_obj_set_parent(back_button, lv_layer_top());
+            ui_helpers::make_passive(back_button);
+            lv_obj_add_flag(back_button, LV_OBJ_FLAG_CLICKABLE);
+            lv_obj_add_event_cb(back_button, back_clicked, LV_EVENT_CLICKED, nullptr);
+        } else {
+            ESP_LOGE("StatusOverlay", "Expected status_back_button under status_overlay");
+        }
+
         status_overlay = lv_obj_create(lv_layer_top());
         lv_obj_remove_style_all(status_overlay);
         lv_obj_set_size(status_overlay, lv_pct(100), lv_pct(100));
@@ -141,7 +160,7 @@ namespace watch_ui::application::status_overlay{
         }
     }
 
-    void set_visible(bool visible){
+    void set_indicators_visible(bool visible){
         if(!status_overlay) return;
 
         if(visible){
@@ -150,5 +169,9 @@ namespace watch_ui::application::status_overlay{
         }else{
             lv_obj_add_flag(status_overlay, LV_OBJ_FLAG_HIDDEN);
         }
+    }
+
+    void set_back_visible(bool visible) {
+        ui_helpers::set_hidden(objects.status_back_button, !visible);
     }
 }

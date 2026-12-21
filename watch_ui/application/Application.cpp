@@ -7,6 +7,7 @@
 #include "screens.h"
 #include "screens/InfoScreen.h"
 #include "screens/MainScreen.h"
+#include "screens/SettingsScreen.h"
 #include "screens/GPSScreen.h"
 #include "screens/SleepScreen.h"
 #include "screens/SleepGuardScreen.h"
@@ -20,6 +21,7 @@ namespace watch_ui::application {
         // Static lifetime is required by the screen registry.
         InfoScreen info_screen;
         MainScreen main_screen;
+        SettingsScreen settings_screen;
         GPSScreen gps_screen;
         SleepScreen sleep_screen;
         SleepGuardScreen sleep_guard_screen;
@@ -33,6 +35,7 @@ namespace watch_ui::application {
         bool ok = true;
         ok &= navigation::register_screen(SCREEN_ID_INFO, objects.info, info_screen) == ESP_OK;
         ok &= navigation::register_screen(SCREEN_ID_MAIN, objects.main, main_screen) == ESP_OK;
+        ok &= navigation::register_screen(SCREEN_ID_SETTINGS, objects.settings, settings_screen) == ESP_OK;
         ok &= navigation::register_screen(SCREEN_ID_GPS, objects.gps, gps_screen) == ESP_OK;
         ok &= navigation::register_screen(SCREEN_ID_SLEEP, objects.sleep, sleep_screen) == ESP_OK;
         ok &= navigation::register_screen(SCREEN_ID_SLEEP_GUARDS, objects.sleep_guards, sleep_guard_screen) == ESP_OK;

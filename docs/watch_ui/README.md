@@ -13,7 +13,7 @@ WatchUI owns LVGL, EEZ, screen lifecycle, input and rendering. The application s
 | [Application settings](ApplicationSettings.md) | SD INI schema, load/save and validation |
 | [Daily steps](DailySteps.md) | Boot-local step accumulator and local date rollover |
 | [Main menu carousel](MainMenuCarousel.md) | Circular scrolling and selection |
-| [Status overlay](StatusBar.md) | Shared passive battery, BLE and GPS indicators |
+| [Status overlay](StatusBar.md) | Shared battery, BLE and GPS indicators and global Back |
 | [Shutdown workflow](ShutdownWorkflow.md) | Confirmation page and PowerService handoff |
 | [WatchUI framework](WatchUI.md) | Display requests, state and application hooks |
 | [Screens](Screens.md) | Registry, navigation and lifecycle |

@@ -1,6 +1,6 @@
 {
   "navigation": {
-    "selectedUserPageObject": "[WatchUI.eez-project]:/userPages/1",
+    "selectedUserPageObject": "[WatchUI.eez-project]:/userPages/4",
     "selectedFontObject": "[WatchUI.eez-project]:/fonts/0",
     "subnavigationSelectedItems": {
       "variables-tab/sub-navigation/selected-item": "Global"
@@ -196,10 +196,10 @@
                 {
                   "type": "tab",
                   "id": "#205faf8d-9d6f-463e-8dc6-410ff2556a61",
-                  "name": "gps",
+                  "name": "settings",
                   "component": "editor",
                   "config": {
-                    "objectPath": "[WatchUI.eez-project]:/userPages/1",
+                    "objectPath": "[WatchUI.eez-project]:/userPages/4",
                     "permanent": false
                   },
                   "icon": "svg:page"
@@ -1057,7 +1057,7 @@
       "selectionBack": {
         "0": {
           "0": {
-            "1": {
+            "5": {
               "$selected": true
             }
           }
@@ -1081,7 +1081,8 @@
       "selectionFront": {},
       "selectionBack": {
         "0": {
-          "0": {
+          "0": {},
+          "1": {
             "$selected": true
           }
         }
@@ -1126,12 +1127,15 @@
     "[WatchUI.eez-project]:/userPages/4[flow-state]": {
       "selectionFront": {},
       "selectionBack": {
-        "0": {}
+        "0": {
+          "0": {},
+          "2": {}
+        }
       },
       "transform": {
         "translate": {
           "x": -205,
-          "y": -251
+          "y": -250.99999999999994
         },
         "scale": 1
       },

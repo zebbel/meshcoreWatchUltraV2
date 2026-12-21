@@ -10,14 +10,15 @@
 | --- | --- |
 | Info | German local clock (CET/CEST), daily steps and shared indicators. |
 | Main | Circular menu in EEZ order: Settings, GPS, Sleep, Messages, Contacts, Activity. Messages, Contacts and Activity are placeholders. |
+| Settings | Scrollable settings overview; registered controller handles Back. |
 | GPS | Read-only acquisition mode/phase, satellites, elapsed time and UART wake lead. |
 | Sleep | Enable/reset sleep measurements and view totals. |
 | Sleep Guards | GPS UART and SD lock hold fractions/time. Swipe horizontally between Sleep and Sleep Guards. |
-| Charging | Large battery percentage and arc; dedicated charging brightness; status overlay hidden. |
+| Charging | Large battery percentage and arc; dedicated charging brightness; status indicators hidden; global Back remains available. |
 | Pairing | Active pairing PIN; stays awake until pairing completes/cancels. |
 | Shutdown | Explicit confirmation and battery-only eligibility; Cancel returns to previous page. |
 
-Settings opens the generated EEZ page from Main but has no registered application settings controller yet. The generated overlay host supplies shared indicators and is not an application destination.
+Settings opens the EEZ page from Main; settings-specific controls can be bound in its controller as they are implemented. The generated overlay host supplies shared indicators and Back, and is not an application destination.
 
 ## Startup, wake and ordinary navigation
 
@@ -29,6 +30,24 @@ Settings opens the generated EEZ page from Main but has no registered applicatio
 - Info defaults to 5 s; ordinary other pages (including GPS, Sleep and Shutdown) default to 10 s. Actual charging and active pairing hold their own pages awake. Timeout of an interactive page sleeps on battery or returns to Charging if actually charging.
 - The long POWER confirmation hint selects Shutdown when service state permits. Ordinary short POWER is disabled by the application. No shutdown occurs from navigation alone.
 
+## Back navigation
+
+One global Back button is available on the status overlay. Each controller owns its `on_back()` handler; the framework rejects presses while asleep, transitioning, already navigating or held for shutdown.
+
+| Page | Back destination/action |
+| --- | --- |
+| Info | No action (root) |
+| Main | Info |
+| Settings | Main |
+| GPS | Main |
+| Sleep | Main |
+| Sleep Guards | Sleep |
+| Charging | Info |
+| Pairing | No action (pairing has priority) |
+| Shutdown | Existing guarded Cancel behavior |
+
+Future settings subpages should implement their own handler returning to Settings. See [Screens](Screens.md).
+
 ## Charging and pairing
 
 Pairing has the highest ordinary-navigation priority. Completion/cancellation returns to Charging if actually charging, otherwise Info. Start of actual charging selects Charging; charging stops or USB disconnect selects Info. A fully charged battery may still be plugged in but does not keep the ordinary display awake indefinitely. The hardware USB sleep guard and shutdown authorization are independent of actual charging display policy.
@@ -39,10 +58,10 @@ Opening GPS on awake On-demand mode requests the UART stream. Leaving the page o
 
 ## Code map
 
-- `Application.cpp` owns the eight static screen instances, global event/timer hooks, daily steps reconciliation and overlay setup.
+- `Application.cpp` owns the nine static screen instances, global event/timer hooks, daily steps reconciliation and overlay setup.
 - `ApplicationController.cpp` implements cached charging/link reconciliation, explicit wake policy, long-POWER hints, ordinary input, global timer ID 0 and keep-awake page tracking.
 - `screens/*Screen.cpp` owns per-page lifecycle, subscriptions and widget bindings. Info has a one-second visible clock/steps timer.
-- `StatusOverlay.cpp` maintains shared battery, BLE and GPS widgets; Charging hides it on enter and restores it on exit.
+- `StatusOverlay.cpp` maintains shared battery, BLE and GPS widgets and the single Back callback; Charging hides the indicators on enter and restores them on exit.
 - `DailySteps.cpp`, `LocalTime.h`, `UiHelpers.h` implement local presentation data and change-detecting widget helpers.
 - `WatchSettings.cpp` and `WatchSettingsFields.inc` define persistent application preferences. See [settings](ApplicationSettings.md).
 - [Shutdown workflow](ShutdownWorkflow.md) explains the independent confirmed power-off transaction.

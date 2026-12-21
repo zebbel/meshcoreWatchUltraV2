@@ -46,6 +46,10 @@ namespace watch_ui::application {
         refresh();
     }
 
+    esp_err_t SleepScreen::on_back() {
+        return navigation::show(SCREEN_ID_MAIN);
+    }
+
     bool SleepScreen::on_event(const UIEvent &event){
         switch(event.type()){
             case EventType::Swipe:

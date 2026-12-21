@@ -20,6 +20,7 @@ Describe a behavior first (e.g. what the watch should show on wake, during charg
 | What happens after a delay? | Global `timer::start()` or screen `start_timer()`; choose eligibility |
 | When should the display illuminate? | Explicit `display::wake/sleep`; optional activity/transition observers for reliable wake policy |
 | How to select a screen? | `navigation::show()`; separate logical selection from actual visibility |
+| How to handle Back? | Override each controller’s `on_back()`; the global button dispatches through `navigation::back()`. |
 | How to refresh a generated binding? | Work-triggered refresh, or `eez::request_refresh()`; no fixed application tick |
 
 The examples are illustrative; adapt the existing application hooks without duplicating them.
@@ -44,14 +45,14 @@ The examples are illustrative; adapt the existing application hooks without dupl
 
 | File | Ownership and purpose |
 |---|---|
-| `application/Application.cpp` | Owns all eight static screen instances, registers them, and forwards framework callbacks to the display policy. |
+| `application/Application.cpp` | Owns all nine static screen instances, registers them, and forwards framework callbacks to the display policy. |
 | `application/ApplicationController.cpp` | Your ordinary wake, sleep, timeout, brightness and source policy. |
 | `application/Application.h` | Private policy declarations; required framework hooks are in `WatchApplication.h`. |
 | `application/include/WatchSettings.h` | Public settings API; defaults and validation ranges come from `WatchSettingsFields.inc`. |
 | `application/WatchSettings.cpp` | Settings RAM owner, INI codec, explicit SD save/load and recovery. |
-| `application/StatusOverlay.cpp` / `StatusOverlay.h` | Passive EEZ overlay objects on the LVGL top layer; centralized event/wake refresh. |
+| `application/StatusOverlay.cpp` / `StatusOverlay.h` | Passive EEZ indicators and one interactive Back button on the LVGL top layer; centralized event/wake refresh. |
 | `application/sources.cmake` | Explicit user application source list, included by existing WatchUI component. |
-| `application/screens/` | Info, Main, GPS, Sleep, SleepGuards, Charging, Pairing and Shutdown screen classes; instances live in Application.cpp. |
+| `application/screens/` | Info, Main, Settings, GPS, Sleep, SleepGuards, Charging, Pairing and Shutdown screen classes; instances live in Application.cpp. |
 | `watch_ui/watch_ui/include/Screen.h`, `Navigation.h` | Static registration, lifecycle, selection, screen timer/subscription interfaces. |
 | `watch_ui/watch_ui/include/Display.h` | Framework display commands and cached status; no normal display policy. |
 
@@ -70,7 +71,7 @@ Example `Application.cpp` hook (adapt the existing functions, do not add duplica
 
 namespace watch_ui::application {
     void init() {
-        // Retain the eight navigation::register_screen calls from the delivered init.
+        // Retain the navigation::register_screen calls from the delivered init.
         controller::init();           // register observers and apply user-owned defaults
         timer::start(2, 1000, true, TimerMode::DisplayAwake); // example: handle result
         display::wake();         // explicitly choose startup visibility
@@ -93,7 +94,7 @@ namespace watch_ui::application {
 
 `display::wake()` and `sleep()` are deferred, owner-only commands. For example, an EEZ action can request sleep by calling `watch_ui::display::sleep()`; the controller safely suspends rendering after the callback returns. `get_status()` distinguishes requested target from actual applied state. The supplied `ApplicationController.cpp` keeps the display awake during actual charging or pairing, not merely while USB is connected. Adjust ordinary application policy there if you want different behavior. The controller does not override your normal policy. `input::set_touch_wake_enabled()` changes off-screen scan mode only, not the decision to illuminate the display. Use `input::set_source_enabled` for independent touch/wrist/ordinary button gates; wrist leaves steps unchanged. Return true from a raw press handler to capture the contact before widgets. See [Input](Input.md).
 
-The supplied application already boots dark unless actual charging or pairing requires wake. The example above intentionally requests a wake. Select a different existing EEZ screen using `navigation::show(id)` or native EEZ `loadScreen()` on the owner. Both use the same deferred lifecycle gateway. Select while asleep without waking, or explicitly call `display::wake()` as policy. Retain the eight static registrations when editing the delivered `application::init()`; see [Screens](Screens.md) for a screen class example. The supplied policy registers optional `input::set_activity_handler` and `display::set_transition_handler` observers in `controller::init()`. These are public mechanisms, not mandatory policy hooks. To replace the default behavior, remove the policy init/timer calls and register your own observers if needed. The input observer provides loss-resistant snapshot activity before timers independently of optional events; typed events remain the preferred interface for individual notifications. See [WatchUI](WatchUI.md). Cache previous values, update widgets only on meaningful changes, and keep memory bounded. There is no compulsory application tick. Explicit timers control recurring work; eligible Always timers can run asleep. Refresh from current snapshots on wake. No standalone background animation/task. Subscribed events can execute while asleep; do not assume event receipt wakes the display. See [Events](Events.md) for examples and all available event types.
+The supplied application already boots dark unless actual charging or pairing requires wake. The example above intentionally requests a wake. Select a different existing EEZ screen using `navigation::show(id)` or native EEZ `loadScreen()` on the owner. Both use the same deferred lifecycle gateway. Select while asleep without waking, or explicitly call `display::wake()` as policy. Retain all nine static registrations when editing the delivered `application::init()`; see [Screens](Screens.md) for a screen class example. The supplied policy registers optional `input::set_activity_handler` and `display::set_transition_handler` observers in `controller::init()`. These are public mechanisms, not mandatory policy hooks. To replace the default behavior, remove the policy init/timer calls and register your own observers if needed. The input observer provides loss-resistant snapshot activity before timers independently of optional events; typed events remain the preferred interface for individual notifications. See [WatchUI](WatchUI.md). Cache previous values, update widgets only on meaningful changes, and keep memory bounded. There is no compulsory application tick. Explicit timers control recurring work; eligible Always timers can run asleep. Refresh from current snapshots on wake. No standalone background animation/task. Subscribed events can execute while asleep; do not assume event receipt wakes the display. See [Events](Events.md) for examples and all available event types.
 
 ## Persistent application settings
 

@@ -16,12 +16,15 @@ enum ScreensEnum {
     SCREEN_ID_SLEEP = 3,
     SCREEN_ID_SLEEP_GUARDS = 4,
     SCREEN_ID_SETTINGS = 5,
-    SCREEN_ID_STATUS_OVERLAY = 6,
-    SCREEN_ID_INFO = 7,
-    SCREEN_ID_CHARGING = 8,
-    SCREEN_ID_PAIRING = 9,
-    SCREEN_ID_SHUTDOWN = 10,
-    _SCREEN_ID_LAST = 10
+    SCREEN_ID_SETTINGS_DISPLAY = 6,
+    SCREEN_ID_SETTINGS_INPUT = 7,
+    SCREEN_ID_SETTINGS_GPS = 8,
+    SCREEN_ID_STATUS_OVERLAY = 9,
+    SCREEN_ID_INFO = 10,
+    SCREEN_ID_CHARGING = 11,
+    SCREEN_ID_PAIRING = 12,
+    SCREEN_ID_SHUTDOWN = 13,
+    _SCREEN_ID_LAST = 13
 };
 
 typedef struct _objects_t {
@@ -30,6 +33,9 @@ typedef struct _objects_t {
     lv_obj_t *sleep;
     lv_obj_t *sleep_guards;
     lv_obj_t *settings;
+    lv_obj_t *settings_display;
+    lv_obj_t *settings_input;
+    lv_obj_t *settings_gps;
     lv_obj_t *status_overlay;
     lv_obj_t *info;
     lv_obj_t *charging;
@@ -95,10 +101,40 @@ typedef struct _objects_t {
     lv_obj_t *sleep_guard_gps_percentage;
     lv_obj_t *sleep_guard_sd_percentage;
     lv_obj_t *settings_main_header;
+    lv_obj_t *settings_main_list;
+    lv_obj_t *settings_main_display_button;
+    lv_obj_t *settings_main_display_icon_bg;
+    lv_obj_t *settings_main_display_icon;
+    lv_obj_t *settings_main_display_label;
+    lv_obj_t *settings_main_display_arrow;
+    lv_obj_t *settings_main_input_button;
+    lv_obj_t *settings_main_input_icon_bg;
+    lv_obj_t *settings_main_input_icon;
+    lv_obj_t *settings_main_input_label;
+    lv_obj_t *settings_main_input_arrow;
+    lv_obj_t *settings_main_gps_button;
+    lv_obj_t *settings_main_gps_icon_bg;
+    lv_obj_t *settings_main_gps_icon;
+    lv_obj_t *settings_main_gps_label;
+    lv_obj_t *settings_main_gps_arrow;
+    lv_obj_t *settings_main_meshcore_button;
+    lv_obj_t *settings_main_meshcore_icon_bg;
+    lv_obj_t *settings_main_meshcore_icon;
+    lv_obj_t *settings_main_meshcore_label;
+    lv_obj_t *settings_main_meshcore_arrow;
+    lv_obj_t *settings_main_meshcore_button_1;
+    lv_obj_t *settings_main_meshcore_icon_bg_1;
+    lv_obj_t *settings_main_meshcore_icon_1;
+    lv_obj_t *settings_main_meshcore_label_1;
+    lv_obj_t *settings_main_meshcore_arrow_1;
+    lv_obj_t *settings_display_header;
+    lv_obj_t *settings_input_header;
+    lv_obj_t *settings_gps_header;
     lv_obj_t *status_battery_icon;
     lv_obj_t *status_battery_text;
     lv_obj_t *status_bluetooth_icon;
     lv_obj_t *status_gps_icon;
+    lv_obj_t *status_back_button;
     lv_obj_t *info_time_label;
     lv_obj_t *info_steps_const;
     lv_obj_t *info_steps;
@@ -126,6 +162,15 @@ void tick_screen_sleep_guards();
 
 void create_screen_settings();
 void tick_screen_settings();
+
+void create_screen_settings_display();
+void tick_screen_settings_display();
+
+void create_screen_settings_input();
+void tick_screen_settings_input();
+
+void create_screen_settings_gps();
+void tick_screen_settings_gps();
 
 void create_screen_status_overlay();
 void tick_screen_status_overlay();

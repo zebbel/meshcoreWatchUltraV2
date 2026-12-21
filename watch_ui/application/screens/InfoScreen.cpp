@@ -1,6 +1,7 @@
 #include "InfoScreen.h"
 #include "LocalTime.h"
 #include "DailySteps.h"
+#include "StatusOverlay.h"
 #include "UiHelpers.h"
 #include "screens.h"
 #include <cstdio>
@@ -40,11 +41,21 @@ namespace watch_ui::application {
     }
 
     void InfoScreen::on_enter(){
+        status_overlay::set_back_visible(false);
         refresh();
+    }
+
+    void InfoScreen::on_exit(){
+        status_overlay::set_back_visible(true);
     }
 
     void InfoScreen::on_wake(){
         refresh();
+    }
+
+    esp_err_t InfoScreen::on_back() {
+        // Info is the root page.
+        return ESP_ERR_NOT_SUPPORTED;
     }
 
     bool InfoScreen::on_event(const UIEvent &event) {

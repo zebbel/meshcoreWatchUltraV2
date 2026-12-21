@@ -10,6 +10,7 @@ namespace watch_ui::application {
         void init() override;
         void on_enter() override;
         void on_wake() override;
+        esp_err_t on_back() override;
         bool on_event(const UIEvent &event) override;
 
     private:
@@ -17,7 +18,6 @@ namespace watch_ui::application {
         static void cancel_cb(lv_event_t *event);
         bool accepts_input() const;
         void confirm();
-        void cancel();
         void refresh(const services::power_service::Status &status);
         void present(const char *message, bool confirm_enabled, bool cancel_enabled);
         bool ready_ = false, requested_ = false, failed_ = false;

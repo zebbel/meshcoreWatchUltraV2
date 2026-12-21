@@ -221,6 +221,16 @@ esp_err_t show(ScreenId id) {
     pending = id;
     return ESP_OK;
 }
+esp_err_t back() {
+    if (!allowed() || !screen_visible() || pending != none ||
+        services::power_service::get_status().ui_suspend_requested)
+        return ESP_ERR_INVALID_STATE;
+    const auto status = display::get_status();
+    if (status.state != display::State::awake || !status.requested_awake || status.shutdown_held)
+        return ESP_ERR_INVALID_STATE;
+    auto *s = current();
+    return s->screen ? s->screen->on_back() : ESP_ERR_NOT_SUPPORTED;
+}
 ScreenId selected() { return allowed() ? selected_id : none; }
 ScreenId previous() { return allowed() ? previous_id : none; }
 ScreenId requested() { return allowed() ? (pending != none ? pending : selected_id) : none; }

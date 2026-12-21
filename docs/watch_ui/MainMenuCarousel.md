@@ -2,7 +2,7 @@
 
 [Manual home](../README.md) · [Section index](README.md) · [MainScreen.cpp](../../watch_ui/application/screens/MainScreen.cpp)
 
-MainScreen owns behavior; EEZ owns artwork, the widget tree and the cyclic menu order. It supports five or more equal-width slots with named buttons under `objects.menu_carousel`, including even item counts. The item table in MainScreen.cpp maps the generated buttons to destinations and supplies the expected slot count; the table order does not determine the visual order. The current EEZ order is Settings, GPS, Sleep, Messages, Contacts, Activity. The first EEZ child (currently Settings) is centered at initialization. GPS and Sleep navigate to application screens; Settings opens the generated Settings page, which does not yet have a registered settings controller. Messages, Contacts and Activity are placeholders.
+MainScreen owns behavior; EEZ owns artwork, the widget tree and the cyclic menu order. It supports five or more equal-width slots with named buttons under `objects.main_menu_carousel`, including even item counts. The item table in MainScreen.cpp maps the generated buttons to destinations and supplies the expected slot count; the table order does not determine the visual order. The current EEZ order is Settings, GPS, Sleep, Messages, Contacts, Activity. The first EEZ child (currently Settings) is centered at initialization. GPS and Sleep navigate to application screens; Settings opens the registered Settings page; its Back handler returns to Main. Messages, Contacts and Activity are placeholders.
 
 ## Drag, snap and wrap
 

@@ -9,5 +9,7 @@ namespace watch_ui::application::status_overlay{
     void init();
     void refresh();
     void on_event(const UIEvent &event);
-    void set_visible(bool visible);
+    // Charging hides the indicators, never the global Back button.
+    void set_indicators_visible(bool visible);
+    void set_back_visible(bool visible);
 }

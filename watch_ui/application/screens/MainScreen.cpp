@@ -336,6 +336,10 @@ namespace watch_ui::application {
         return consumed;
     }
 
+    esp_err_t MainScreen::on_back() {
+        return navigation::show(SCREEN_ID_INFO);
+    }
+
     bool MainScreen::on_event(const UIEvent &event){
         if(!ready_ || !active_) return false;
         if(event.type() == EventType::TouchCancelled){

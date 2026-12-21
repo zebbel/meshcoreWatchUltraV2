@@ -1,4 +1,5 @@
 #include "ChargingScreen.h"
+#include "Navigation.h"
 #include "Application.h"
 #include "AXP2101.h"
 #include "screens.h"
@@ -25,19 +26,28 @@ namespace watch_ui::application{
     void ChargingScreen::on_enter(){
         controller::set_keep_awake(true);
         (void)display::set_brightness(get_settings().charging_brightness_percent);
-        status_overlay::set_visible(false);
+
+        status_overlay::set_indicators_visible(false);
+        status_overlay::set_back_visible(false);
+
         refresh_charging_screen();
     }
 
     void ChargingScreen::on_exit(){
         controller::set_keep_awake(false);
         (void)display::set_brightness(get_settings().brightness_percent);
-        status_overlay::set_visible(true);
+
+        status_overlay::set_indicators_visible(true);
+        status_overlay::set_back_visible(true);
     }
 
     void ChargingScreen::on_wake(){
         controller::set_keep_awake(true);
         refresh_charging_screen();
+    }
+
+    esp_err_t ChargingScreen::on_back() {
+        return navigation::show(SCREEN_ID_INFO);
     }
 
     bool ChargingScreen::on_event(const UIEvent &event){

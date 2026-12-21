@@ -97,11 +97,13 @@ namespace watch_ui::application {
         }
     }
 
-    void ShutdownScreen::cancel(){
-        if(!accepts_input()) return;
+    esp_err_t ShutdownScreen::on_back(){
+        if(!accepts_input()) return ESP_ERR_INVALID_STATE;
         const auto next = previous_page_ == navigation::none || previous_page_ == SCREEN_ID_SHUTDOWN || previous_page_ == SCREEN_ID_STATUS_OVERLAY ?
             static_cast<navigation::ScreenId>(SCREEN_ID_INFO) : previous_page_;
-        if(navigation::show(next) == ESP_OK) (void)input::request_activity_update();
+        const auto result = navigation::show(next);
+        if(result == ESP_OK) (void)input::request_activity_update();
+        return result;
     }
 
     void ShutdownScreen::confirm_cb(lv_event_t *event){
@@ -109,6 +111,6 @@ namespace watch_ui::application {
     }
 
     void ShutdownScreen::cancel_cb(lv_event_t *event){
-        static_cast<ShutdownScreen *>(lv_event_get_user_data(event))->cancel();
+        (void)static_cast<ShutdownScreen *>(lv_event_get_user_data(event))->on_back();
     }
 }

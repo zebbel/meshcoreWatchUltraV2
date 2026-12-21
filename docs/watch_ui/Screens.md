@@ -11,7 +11,7 @@
 3. Register the instance from `application::init()` after generated objects have been created. Use the exact enum and object pointer from generated `screens.h`.
 4. Override only the callbacks you need. Use component getters, screen-owned timers and subscriptions rather than adding another task.
 
-The supplied Info, Main, GPS, Sleep, SleepGuards, Charging, Pairing and Shutdown classes implement the application. Keep generated widgets and bindings unchanged; add behavior in the user-owned classes. The following snippet illustrates replacing the current MainScreen class (not an additional class of the same name):
+The supplied Info, Main, Settings, GPS, Sleep, SleepGuards, Charging, Pairing and Shutdown classes implement the application. Keep generated widgets and bindings unchanged; add behavior in the user-owned classes. The following snippet illustrates replacing the current MainScreen class (not an additional class of the same name):
 
 ```cpp
 #include "Screen.h"
@@ -48,7 +48,7 @@ private:
 }
 ```
 
-In the existing `Application.cpp`, the static `main_screen` instance is registered with `navigation::register_screen(SCREEN_ID_MAIN, objects.main, main_screen)`. Info, Charging, Pairing and Shutdown use the same registration pattern. Every controller is private to `Application.cpp`; `ShutdownScreen` is an ordinary screen and uses `navigation::previous()` for Cancel. Keep `policy::init()` and the global event/timer hooks unless intentionally changing the application behavior; the normal startup policy is dark unless charging or pairing requires wake.
+In the existing `Application.cpp`, the static `main_screen` instance is registered with `navigation::register_screen(SCREEN_ID_MAIN, objects.main, main_screen)`. Info, Charging, Pairing and Shutdown use the same registration pattern. Every controller is private to `Application.cpp`; `ShutdownScreen` is an ordinary screen and uses `navigation::previous()` for Cancel. Keep `controller::init()` and the global event/timer hooks unless intentionally changing the application behavior; the normal startup policy is dark unless charging or pairing requires wake.
 
 ## Navigation API
 
@@ -58,6 +58,7 @@ Namespace `watch_ui::navigation`, header `Navigation.h`. Calls and queries are o
 |---|---|
 | `esp_err_t register_screen(ScreenId id, lv_obj_t *object, Screen &screen)` | During `application::init()` only, after generated objects exist. Reject wrong ID/object, duplicate instance or ID, and wrong task/closed registration. Static instance must remain alive; no unregister. |
 | `esp_err_t show(ScreenId id)` | Accept a deferred latest-wins selection request. Does not wake the display. `ESP_OK` means accepted, not loaded. Invalid ID -> `ESP_ERR_INVALID_ARG`; unavailable/wrong owner/fault/shutdown -> `ESP_ERR_INVALID_STATE`. Same selected ID is a no-op when applied. |
+| `esp_err_t back()` | Invoke the active registered screen’s `on_back()` once on the WatchUI owner when fully visible and awake. Wrong owner, pending navigation, transitions, sleep, fault or shutdown -> `ESP_ERR_INVALID_STATE`; no registered handler or unsupported Back -> `ESP_ERR_NOT_SUPPORTED`. Returns the handler result. Does not implicitly wake or navigate. |
 | `ScreenId selected()` | Logical selection, including while asleep; `none` before initialization or off owner. |
 | `ScreenId previous()` | Last committed logical selection; `none` before first change or off owner. Same-page and discarded requests do not change it. |
 | `ScreenId requested()` | Latest queued selection if any, otherwise selected; `none` before initialization or off owner. A shutdown hold can discard an uncommitted request. |
@@ -74,6 +75,18 @@ display::wake();
 
 Both these requests are deferred, executed outside application/LVGL callbacks. Navigation is applied before ordinary display requests in an owner pass. Callbacks that request another selection queue the next request; no nested lifecycle invocation. Logical selection changes once per applied target. An in-progress generated fade is allowed to finish before invoking another generated load; the latest logical selection is the eventual load target. During intermediate fades no screen handler or visible timer is enabled. Repeated same-ID requests do not create a new animation. A shutdown hold cancels unexecuted navigation requests and prevents new requests. Recovery restores the prior applied display power and retained logical selection, not an arbitrary screen.
 
+## Global Back
+
+The shared EEZ button lives on StatusOverlay. Its single LVGL click handler calls `navigation::back()`. Implement the destination or custom action in the individual controller, for example:
+
+```cpp
+esp_err_t SettingsScreen::on_back() {
+    return navigation::show(SCREEN_ID_MAIN);
+}
+```
+
+A settings subpage can return to `SCREEN_ID_SETTINGS`, or validate pending changes before requesting navigation. The base handler returns `ESP_ERR_NOT_SUPPORTED`; Back is intentionally unavailable on Info and Pairing. Shutdown delegates to the existing guarded Cancel behavior. No generic history stack is maintained; `previous()` is only the last committed selection. Keep the normal navigation gateway, not direct LVGL screen loads.
+
 ## Lifecycle
 
 All callbacks run in the existing WatchUI task and must be bounded and nonblocking. Registration closes after `application::init()`; then each registered `init()` runs once in generated ID order, followed by the initial selected screen's `on_enter()`. Use generated object references only on this task.
@@ -85,6 +98,7 @@ All callbacks run in the existing WatchUI task and must be bounded and nonblocki
 | `on_enter()` | New logical selection, including asleep; not a claim that fade has completed. |
 | `on_wake()` | Selected screen on actual display wake, before blank transition service and full-frame show. Not called solely for awake navigation. |
 | `on_sleep()` | Selected screen before ordinary sleep or forced shutdown suspension; no duplicate for a panel already asleep. Not called just for navigation. |
+| `on_back()` | Explicit Back action for the fully visible awake controller. Return the result of a deferred navigation request or custom bounded action; default is `ESP_ERR_NOT_SUPPORTED`. |
 | `on_activity(const input::Activity&)` | Existing owner-pass snapshot after the optional global activity observer and before deferred requests/timers. Only the logically selected registered screen; also available asleep/transitioning, but not while a different selection is pending, shutdown-held, or faulted. No independent wake/deadline. |
 | `on_event(const UIEvent&)` | Unconsumed eligible subscribed event, only for the selected, loaded, awake screen. Return consumption; raw press captures the contact, live gesture/move/release may cancel the remaining native interaction. See [Input](Input.md). |
 | `on_timer(TimerId)` | Eligible expiration of this instance's timer. Inactive screens can receive Always/DisplayAwake timers as requested. |

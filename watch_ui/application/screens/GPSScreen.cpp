@@ -1,4 +1,5 @@
 #include "GPSScreen.h"
+#include "Navigation.h"
 #include "GPSService.h"
 #include "UiHelpers.h"
 #include "screens.h"
@@ -63,6 +64,10 @@ namespace watch_ui::application {
 
     void GPSScreen::on_exit(){
         services::gps_service::set_live_view(false);
+    }
+
+    esp_err_t GPSScreen::on_back() {
+        return navigation::show(SCREEN_ID_MAIN);
     }
 
     bool GPSScreen::on_event(const UIEvent &event){

@@ -17,6 +17,8 @@ namespace watch_ui {
         virtual void on_exit() {}
         virtual void on_wake() {}
         virtual void on_sleep() {}
+        // Called only for a fully visible, awake screen by navigation::back().
+        virtual esp_err_t on_back() { return ESP_ERR_NOT_SUPPORTED; }
         // Existing owner-pass snapshot, including while logically selected but
         // asleep/transitioning. Not an input capture hook or periodic tick.
         virtual void on_activity(const input::Activity &) {}

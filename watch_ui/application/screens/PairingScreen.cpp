@@ -43,6 +43,11 @@ namespace watch_ui::application {
         clear_pairing_screen();
     }
 
+    esp_err_t PairingScreen::on_back() {
+        // Active pairing cannot be dismissed by ordinary navigation.
+        return ESP_ERR_NOT_SUPPORTED;
+    }
+
     bool PairingScreen::on_event(const UIEvent &event) {
         switch (event.type()) {
             case EventType::Overflow:
