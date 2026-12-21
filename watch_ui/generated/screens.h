@@ -36,6 +36,10 @@ typedef struct _objects_t {
     lv_obj_t *pairing;
     lv_obj_t *shutdown;
     lv_obj_t *menu_carousel;
+    lv_obj_t *settings_slot;
+    lv_obj_t *settings_button;
+    lv_obj_t *settings_label;
+    lv_obj_t *settings_icon;
     lv_obj_t *gps_slot;
     lv_obj_t *gps_button;
     lv_obj_t *gps_label;
@@ -90,6 +94,7 @@ typedef struct _objects_t {
     lv_obj_t *sleep_guard_sd_value;
     lv_obj_t *sleep_guard_gps_percentage;
     lv_obj_t *sleep_guard_sd_percentage;
+    lv_obj_t *settings_main_header;
     lv_obj_t *status_battery_icon;
     lv_obj_t *status_battery_text;
     lv_obj_t *status_bluetooth_icon;

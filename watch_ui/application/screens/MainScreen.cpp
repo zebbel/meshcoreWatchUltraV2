@@ -13,7 +13,7 @@ namespace watch_ui::application {
         constexpr int32_t full_scale = 256;
         constexpr int32_t neighbor_scale = 141;
         constexpr int32_t min_scale = 102;
-        constexpr uint32_t item_count = 5;
+        constexpr uint32_t item_count = 6;
         constexpr int32_t middle_index = item_count / 2;
         constexpr int32_t drag_slop_px = 8;
         constexpr int32_t snap_threshold_divisor = 4;
@@ -27,11 +27,12 @@ namespace watch_ui::application {
 
         // The generated object pointers remain stable when children are reordered.
         void menu_items(Item (&items)[item_count]){
-            items[0] = {objects.messages_slot, objects.messages_button, navigation::none};
-            items[1] = {objects.contacts_slot, objects.contacts_button, navigation::none};
-            items[2] = {objects.activity_slot, objects.activity_button, navigation::none};
-            items[3] = {objects.gps_slot, objects.gps_button, SCREEN_ID_GPS};
-            items[4] = {objects.sleep_slot, objects.sleep_button, SCREEN_ID_SLEEP};
+            items[0] = {objects.settings_slot, objects.settings_button, SCREEN_ID_SETTINGS};
+            items[1] = {objects.gps_slot, objects.gps_button, SCREEN_ID_GPS};
+            items[2] = {objects.sleep_slot, objects.sleep_button, SCREEN_ID_SLEEP};
+            items[3] = {objects.activity_slot, objects.activity_button, navigation::none};
+            items[4] = {objects.messages_slot, objects.messages_button, navigation::none};
+            items[5] = {objects.contacts_slot, objects.contacts_button, navigation::none};
         }
 
         int32_t center_x(const lv_obj_t *obj){

@@ -135,8 +135,6 @@ namespace watch_ui::application::status_overlay{
             case EventType::MeshCoreStateChanged:
             case EventType::Overflow:
             case EventType::GpsStatusChanged:
-            case EventType::GpsFixAcquired:
-            case EventType::GpsFixLost:
                 refresh();
                 break;
             default: break;
