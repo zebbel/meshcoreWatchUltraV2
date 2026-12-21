@@ -89,8 +89,6 @@ namespace watch_ui::application::status_overlay{
     void refresh(){
         if(!ready || lv_obj_has_flag(status_overlay, LV_OBJ_FLAG_HIDDEN)) return;
 
-        services::gps_service::set_live_view(true);
-
         const auto status = display::get_status();
         if(!status.requested_awake || status.shutdown_held || (status.state != display::State::awake && status.state != display::State::waking)) return;
         
@@ -100,7 +98,6 @@ namespace watch_ui::application::status_overlay{
         set_battery_icon(objects.status_battery_icon, battery);
         set_bluetooth_icon(objects.status_bluetooth_icon);
         set_gps_icon(objects.status_gps_icon);
-        services::gps_service::set_live_view(false);
     }
 
     void on_event(const UIEvent &event){

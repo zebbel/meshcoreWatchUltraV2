@@ -13,11 +13,9 @@
     "ui.h",
     "ui_font_battery_40.c",
     "ui_font_bluetooth_40.c",
-    "ui_font_clock96.c",
+    "ui_font_clock_96.c",
     "ui_font_gps_40.c",
     "ui_font_menu_110.c",
-    "ui_font_menu_200.c",
-    "ui_font_menu_64.c",
     "vars.h"
   ]
 }

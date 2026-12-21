@@ -1222,1181 +1222,6 @@
       "deleteOnScreenUnload": false
     },
     {
-      "objID": "85776546-ec10-47a8-d6bf-de9122be481a",
-      "components": [
-        {
-          "objID": "0c705893-beca-44aa-b657-3780b6a2d0a3",
-          "type": "LVGLScreenWidget",
-          "left": 0,
-          "top": 0,
-          "width": 410,
-          "height": 502,
-          "customInputs": [],
-          "customOutputs": [],
-          "style": {
-            "objID": "b75e0717-9a30-4f0c-b9cf-97e78d716e26",
-            "useStyle": "default",
-            "conditionalStyles": [],
-            "childStyles": []
-          },
-          "timeline": [],
-          "eventHandlers": [],
-          "leftUnit": "px",
-          "topUnit": "px",
-          "widthUnit": "px",
-          "heightUnit": "px",
-          "children": [
-            {
-              "objID": "981ab46e-429d-49e4-9d36-8a6935b83409",
-              "type": "LVGLLabelWidget",
-              "left": 304,
-              "top": 16,
-              "width": 40,
-              "height": 35,
-              "customInputs": [],
-              "customOutputs": [],
-              "style": {
-                "objID": "b5df8086-3dee-4e6c-b02b-20c76f0e9f01",
-                "useStyle": "default",
-                "conditionalStyles": [],
-                "childStyles": []
-              },
-              "timeline": [],
-              "eventHandlers": [],
-              "identifier": "status_battery_icon",
-              "leftUnit": "px",
-              "topUnit": "px",
-              "widthUnit": "content",
-              "heightUnit": "content",
-              "children": [],
-              "widgetFlags": "CLICK_FOCUSABLE|GESTURE_BUBBLE|PRESS_LOCK|SCROLLABLE|SCROLL_CHAIN_HOR|SCROLL_CHAIN_VER|SCROLL_ELASTIC|SCROLL_MOMENTUM|SCROLL_WITH_ARROW|SNAPPABLE",
-              "hiddenFlagType": "literal",
-              "clickableFlagType": "literal",
-              "flagScrollbarMode": "",
-              "flagScrollDirection": "",
-              "scrollSnapX": "",
-              "scrollSnapY": "",
-              "checkedStateType": "literal",
-              "disabledStateType": "literal",
-              "states": "",
-              "localStyles": {
-                "objID": "60b4e8c3-e21d-4c89-c008-34732bd3656a",
-                "definition": {
-                  "MAIN": {
-                    "DEFAULT": {
-                      "text_color": "#00FD41",
-                      "text_font": "battery_40"
-                    }
-                  }
-                }
-              },
-              "group": "",
-              "groupIndex": 0,
-              "text": "",
-              "textType": "literal",
-              "longMode": "WRAP",
-              "recolor": false,
-              "useStaticText": true
-            },
-            {
-              "objID": "94425b5d-7459-434a-892a-8d8514bc2d86",
-              "type": "LVGLLabelWidget",
-              "left": 250,
-              "top": 23,
-              "width": 60,
-              "height": 22,
-              "customInputs": [],
-              "customOutputs": [],
-              "style": {
-                "objID": "52a99a3b-8b02-44be-ff24-870fae45ac7c",
-                "useStyle": "default",
-                "conditionalStyles": [],
-                "childStyles": []
-              },
-              "timeline": [],
-              "eventHandlers": [],
-              "identifier": "status_battery_text",
-              "leftUnit": "px",
-              "topUnit": "px",
-              "widthUnit": "px",
-              "heightUnit": "content",
-              "children": [],
-              "widgetFlags": "CLICK_FOCUSABLE|GESTURE_BUBBLE|PRESS_LOCK|SCROLLABLE|SCROLL_CHAIN_HOR|SCROLL_CHAIN_VER|SCROLL_ELASTIC|SCROLL_MOMENTUM|SCROLL_WITH_ARROW|SNAPPABLE",
-              "hiddenFlagType": "literal",
-              "clickableFlagType": "literal",
-              "flagScrollbarMode": "",
-              "flagScrollDirection": "",
-              "scrollSnapX": "",
-              "scrollSnapY": "",
-              "checkedStateType": "literal",
-              "disabledStateType": "literal",
-              "states": "",
-              "localStyles": {
-                "objID": "b0de78c4-17e4-4977-dc52-c95c07839ccb",
-                "definition": {
-                  "MAIN": {
-                    "DEFAULT": {
-                      "text_font": "MONTSERRAT_20",
-                      "text_align": "RIGHT",
-                      "text_color": "#CDD8DF"
-                    }
-                  }
-                }
-              },
-              "group": "",
-              "groupIndex": 0,
-              "text": "75%",
-              "textType": "literal",
-              "longMode": "WRAP",
-              "recolor": false,
-              "previewValue": "75%",
-              "useStaticText": true
-            },
-            {
-              "objID": "35a4aa63-61e8-4387-9753-1456f850343f",
-              "type": "LVGLLabelWidget",
-              "left": 207,
-              "top": 462,
-              "width": 40,
-              "height": 36,
-              "customInputs": [],
-              "customOutputs": [],
-              "style": {
-                "objID": "0c37456c-f446-4ec3-a1ec-7407d1adc01d",
-                "useStyle": "default",
-                "conditionalStyles": [],
-                "childStyles": []
-              },
-              "timeline": [],
-              "eventHandlers": [],
-              "identifier": "status_bluetooth_icon",
-              "leftUnit": "px",
-              "topUnit": "px",
-              "widthUnit": "content",
-              "heightUnit": "content",
-              "children": [],
-              "widgetFlags": "CLICK_FOCUSABLE|GESTURE_BUBBLE|PRESS_LOCK|SCROLLABLE|SCROLL_CHAIN_HOR|SCROLL_CHAIN_VER|SCROLL_ELASTIC|SCROLL_MOMENTUM|SCROLL_WITH_ARROW|SNAPPABLE",
-              "hiddenFlag": false,
-              "hiddenFlagType": "literal",
-              "clickableFlagType": "literal",
-              "flagScrollbarMode": "",
-              "flagScrollDirection": "",
-              "scrollSnapX": "",
-              "scrollSnapY": "",
-              "checkedStateType": "literal",
-              "disabledStateType": "literal",
-              "states": "",
-              "localStyles": {
-                "objID": "5a183ea6-87ca-464a-cfa5-ffb22c08a36d",
-                "definition": {
-                  "MAIN": {
-                    "DEFAULT": {
-                      "text_font": "bluetooth_40",
-                      "text_color": "#3399FF"
-                    }
-                  }
-                }
-              },
-              "group": "",
-              "groupIndex": 0,
-              "text": "",
-              "textType": "literal",
-              "longMode": "WRAP",
-              "recolor": false,
-              "previewValue": "",
-              "useStaticText": true
-            },
-            {
-              "objID": "7c194bdb-7188-425c-be56-e52f603c81b8",
-              "type": "LVGLLabelWidget",
-              "left": 163,
-              "top": 459,
-              "width": 40,
-              "height": 41,
-              "customInputs": [],
-              "customOutputs": [],
-              "style": {
-                "objID": "ca67dfc8-4042-4ff5-dd44-a3d26f7990cf",
-                "useStyle": "default",
-                "conditionalStyles": [],
-                "childStyles": []
-              },
-              "timeline": [],
-              "eventHandlers": [],
-              "identifier": "status_gps_icon",
-              "leftUnit": "px",
-              "topUnit": "px",
-              "widthUnit": "content",
-              "heightUnit": "content",
-              "children": [],
-              "widgetFlags": "CLICK_FOCUSABLE|GESTURE_BUBBLE|PRESS_LOCK|SCROLLABLE|SCROLL_CHAIN_HOR|SCROLL_CHAIN_VER|SCROLL_ELASTIC|SCROLL_MOMENTUM|SCROLL_WITH_ARROW|SNAPPABLE",
-              "hiddenFlag": false,
-              "hiddenFlagType": "literal",
-              "clickableFlagType": "literal",
-              "flagScrollbarMode": "",
-              "flagScrollDirection": "",
-              "scrollSnapX": "",
-              "scrollSnapY": "",
-              "checkedStateType": "literal",
-              "disabledStateType": "literal",
-              "states": "",
-              "localStyles": {
-                "objID": "b51120ff-ac8a-4733-a139-1adaa5202abc",
-                "definition": {
-                  "MAIN": {
-                    "DEFAULT": {
-                      "text_font": "gps_40",
-                      "text_color": "#00FD41"
-                    }
-                  }
-                }
-              },
-              "group": "",
-              "groupIndex": 0,
-              "text": "",
-              "textType": "literal",
-              "longMode": "WRAP",
-              "recolor": false,
-              "previewValue": "",
-              "useStaticText": true
-            }
-          ],
-          "widgetFlags": "CLICKABLE|PRESS_LOCK|CLICK_FOCUSABLE|GESTURE_BUBBLE|SNAPPABLE|SCROLLABLE|SCROLL_ELASTIC|SCROLL_MOMENTUM|SCROLL_CHAIN_HOR|SCROLL_CHAIN_VER",
-          "hiddenFlagType": "literal",
-          "clickableFlag": true,
-          "clickableFlagType": "literal",
-          "checkedStateType": "literal",
-          "disabledStateType": "literal",
-          "states": "",
-          "localStyles": {
-            "objID": "8c0a9b5e-afab-4d4d-b85f-8532d3a9f013",
-            "definition": {
-              "MAIN": {
-                "DEFAULT": {
-                  "bg_color": "#000000"
-                }
-              }
-            }
-          },
-          "groupIndex": 0
-        }
-      ],
-      "connectionLines": [],
-      "localVariables": [],
-      "componentGroups": [],
-      "userProperties": [],
-      "name": "status_overlay",
-      "left": 0,
-      "top": 0,
-      "width": 410,
-      "height": 502,
-      "isUsedAsUserWidget": false,
-      "createAtStart": true,
-      "deleteOnScreenUnload": false
-    },
-    {
-      "objID": "2eec8d7d-4cdd-466d-da53-369d30f529fc",
-      "components": [
-        {
-          "objID": "796f5fd4-8699-42d2-82c3-047296ad474e",
-          "type": "LVGLScreenWidget",
-          "left": 0,
-          "top": 0,
-          "width": 800,
-          "height": 480,
-          "customInputs": [],
-          "customOutputs": [],
-          "style": {
-            "objID": "8847f0bc-44d8-4564-b8c2-0de0f56eb7e0",
-            "useStyle": "default",
-            "conditionalStyles": [],
-            "childStyles": []
-          },
-          "timeline": [],
-          "eventHandlers": [],
-          "leftUnit": "px",
-          "topUnit": "px",
-          "widthUnit": "px",
-          "heightUnit": "px",
-          "children": [
-            {
-              "objID": "64bf278e-85aa-431b-db7e-56c7918a9256",
-              "type": "LVGLLabelWidget",
-              "left": 0,
-              "top": 0,
-              "width": 410,
-              "height": 102,
-              "customInputs": [],
-              "customOutputs": [],
-              "style": {
-                "objID": "60e34ff8-d8a5-43a7-c8f6-1ab64827f762",
-                "useStyle": "default",
-                "conditionalStyles": [],
-                "childStyles": []
-              },
-              "timeline": [],
-              "eventHandlers": [],
-              "identifier": "info_time_label",
-              "leftUnit": "px",
-              "topUnit": "px",
-              "widthUnit": "px",
-              "heightUnit": "content",
-              "children": [],
-              "widgetFlags": "CLICK_FOCUSABLE|GESTURE_BUBBLE|PRESS_LOCK|SCROLLABLE|SCROLL_CHAIN_HOR|SCROLL_CHAIN_VER|SCROLL_ELASTIC|SCROLL_MOMENTUM|SCROLL_WITH_ARROW|SNAPPABLE",
-              "hiddenFlagType": "literal",
-              "clickableFlagType": "literal",
-              "flagScrollbarMode": "",
-              "flagScrollDirection": "",
-              "scrollSnapX": "",
-              "scrollSnapY": "",
-              "checkedStateType": "literal",
-              "disabledStateType": "literal",
-              "states": "",
-              "localStyles": {
-                "objID": "6c2b6dd1-952d-4d8b-f5dd-e3f37b1eb19d",
-                "definition": {
-                  "MAIN": {
-                    "DEFAULT": {
-                      "text_align": "CENTER",
-                      "align": "CENTER",
-                      "text_font": "Clock96",
-                      "text_color": "#FFFFFF"
-                    }
-                  }
-                }
-              },
-              "group": "",
-              "groupIndex": 0,
-              "text": "14:30",
-              "textType": "literal",
-              "longMode": "WRAP",
-              "recolor": false,
-              "previewValue": "14:31",
-              "useStaticText": true
-            },
-            {
-              "objID": "624ed6ac-cb8c-4649-fdfb-06bc21ca0995",
-              "type": "LVGLLabelWidget",
-              "left": 0,
-              "top": 115,
-              "width": 41,
-              "height": 16,
-              "customInputs": [],
-              "customOutputs": [],
-              "style": {
-                "objID": "21816ea9-7b8d-479f-c075-2deb432d72fe",
-                "useStyle": "default",
-                "conditionalStyles": [],
-                "childStyles": []
-              },
-              "timeline": [],
-              "eventHandlers": [],
-              "identifier": "info_steps_const",
-              "leftUnit": "px",
-              "topUnit": "px",
-              "widthUnit": "content",
-              "heightUnit": "content",
-              "children": [],
-              "widgetFlags": "CLICK_FOCUSABLE|GESTURE_BUBBLE|PRESS_LOCK|SCROLLABLE|SCROLL_CHAIN_HOR|SCROLL_CHAIN_VER|SCROLL_ELASTIC|SCROLL_MOMENTUM|SCROLL_WITH_ARROW|SNAPPABLE",
-              "hiddenFlagType": "literal",
-              "clickableFlagType": "literal",
-              "flagScrollbarMode": "",
-              "flagScrollDirection": "",
-              "scrollSnapX": "",
-              "scrollSnapY": "",
-              "checkedStateType": "literal",
-              "disabledStateType": "literal",
-              "states": "",
-              "localStyles": {
-                "objID": "cf0ec7e9-9c74-4828-a9da-63b43bca4e59",
-                "definition": {
-                  "MAIN": {
-                    "DEFAULT": {
-                      "text_color": "#FFFFFF",
-                      "text_font": "MONTSERRAT_14",
-                      "align": "CENTER"
-                    }
-                  }
-                }
-              },
-              "group": "",
-              "groupIndex": 0,
-              "text": "Steps",
-              "textType": "literal",
-              "longMode": "WRAP",
-              "recolor": false,
-              "useStaticText": true
-            },
-            {
-              "objID": "77347725-463f-4cf7-cee5-7a3dfa7b6efb",
-              "type": "LVGLLabelWidget",
-              "left": 0,
-              "top": 92,
-              "width": 68,
-              "height": 30,
-              "customInputs": [],
-              "customOutputs": [],
-              "style": {
-                "objID": "ebed01be-5ccd-44d1-968f-5c15e3d7a67b",
-                "useStyle": "default",
-                "conditionalStyles": [],
-                "childStyles": []
-              },
-              "timeline": [],
-              "eventHandlers": [],
-              "identifier": "info_steps",
-              "leftUnit": "px",
-              "topUnit": "px",
-              "widthUnit": "content",
-              "heightUnit": "content",
-              "children": [],
-              "widgetFlags": "CLICK_FOCUSABLE|GESTURE_BUBBLE|PRESS_LOCK|SCROLLABLE|SCROLL_CHAIN_HOR|SCROLL_CHAIN_VER|SCROLL_ELASTIC|SCROLL_MOMENTUM|SCROLL_WITH_ARROW|SNAPPABLE",
-              "hiddenFlagType": "literal",
-              "clickableFlagType": "literal",
-              "flagScrollbarMode": "",
-              "flagScrollDirection": "",
-              "scrollSnapX": "",
-              "scrollSnapY": "",
-              "checkedStateType": "literal",
-              "disabledStateType": "literal",
-              "states": "",
-              "localStyles": {
-                "objID": "097fc910-fc15-4adc-8250-74eb00e5d594",
-                "definition": {
-                  "MAIN": {
-                    "DEFAULT": {
-                      "align": "CENTER",
-                      "text_color": "#FFFFFF",
-                      "text_font": "MONTSERRAT_28"
-                    }
-                  }
-                }
-              },
-              "group": "",
-              "groupIndex": 0,
-              "text": "2698",
-              "textType": "literal",
-              "longMode": "WRAP",
-              "recolor": false,
-              "useStaticText": true
-            }
-          ],
-          "widgetFlags": "CLICKABLE|PRESS_LOCK|CLICK_FOCUSABLE|GESTURE_BUBBLE|SNAPPABLE|SCROLL_ELASTIC|SCROLL_MOMENTUM|SCROLL_CHAIN_HOR|SCROLL_CHAIN_VER",
-          "hiddenFlagType": "literal",
-          "clickableFlag": true,
-          "clickableFlagType": "literal",
-          "checkedStateType": "literal",
-          "disabledStateType": "literal",
-          "states": "",
-          "localStyles": {
-            "objID": "1436d24b-cfb3-4eb2-b5da-cb8f27685511",
-            "definition": {
-              "MAIN": {
-                "DEFAULT": {
-                  "bg_color": "#000000"
-                }
-              }
-            }
-          },
-          "groupIndex": 0
-        }
-      ],
-      "connectionLines": [],
-      "localVariables": [],
-      "componentGroups": [],
-      "userProperties": [],
-      "name": "info",
-      "left": 0,
-      "top": 0,
-      "width": 410,
-      "height": 502,
-      "isUsedAsUserWidget": false,
-      "createAtStart": true,
-      "deleteOnScreenUnload": false
-    },
-    {
-      "objID": "0fe7b370-4c42-4d59-aa67-cc587fc8e2a9",
-      "components": [
-        {
-          "objID": "8f50bd92-88e0-4400-dcba-9691477bb3a2",
-          "type": "LVGLScreenWidget",
-          "left": 0,
-          "top": 0,
-          "width": 410,
-          "height": 502,
-          "customInputs": [],
-          "customOutputs": [],
-          "style": {
-            "objID": "cf7ebb50-cafa-4ec8-d621-8c4f0f943ea5",
-            "useStyle": "default",
-            "conditionalStyles": [],
-            "childStyles": []
-          },
-          "timeline": [],
-          "eventHandlers": [],
-          "leftUnit": "px",
-          "topUnit": "px",
-          "widthUnit": "px",
-          "heightUnit": "px",
-          "children": [],
-          "widgetFlags": "CLICKABLE|PRESS_LOCK|CLICK_FOCUSABLE|GESTURE_BUBBLE|SNAPPABLE|SCROLLABLE|SCROLL_ELASTIC|SCROLL_MOMENTUM|SCROLL_CHAIN_HOR|SCROLL_CHAIN_VER",
-          "hiddenFlagType": "literal",
-          "clickableFlag": true,
-          "clickableFlagType": "literal",
-          "checkedStateType": "literal",
-          "disabledStateType": "literal",
-          "states": "",
-          "localStyles": {
-            "objID": "a64eba63-4c45-4d87-9255-76982deb3b2a",
-            "definition": {
-              "MAIN": {
-                "DEFAULT": {
-                  "bg_color": "#000000"
-                }
-              }
-            }
-          },
-          "groupIndex": 0
-        }
-      ],
-      "connectionLines": [],
-      "localVariables": [],
-      "componentGroups": [],
-      "userProperties": [],
-      "name": "settings",
-      "left": 0,
-      "top": 0,
-      "width": 410,
-      "height": 502,
-      "isUsedAsUserWidget": false,
-      "createAtStart": true,
-      "deleteOnScreenUnload": false
-    },
-    {
-      "objID": "aed375ed-0cbf-4324-c260-22f3a33a220b",
-      "components": [
-        {
-          "objID": "b3720506-29d9-4acb-bbc4-39bcd1e7f2a5",
-          "type": "LVGLScreenWidget",
-          "left": 0,
-          "top": 0,
-          "width": 410,
-          "height": 502,
-          "customInputs": [],
-          "customOutputs": [],
-          "style": {
-            "objID": "f40cd53e-137a-440d-affa-9e3b8c47d10c",
-            "useStyle": "default",
-            "conditionalStyles": [],
-            "childStyles": []
-          },
-          "timeline": [],
-          "eventHandlers": [],
-          "leftUnit": "px",
-          "topUnit": "px",
-          "widthUnit": "px",
-          "heightUnit": "px",
-          "children": [
-            {
-              "objID": "33bd19a1-e177-43ee-bb8d-252b2d3f65a8",
-              "type": "LVGLLabelWidget",
-              "left": 0,
-              "top": 0,
-              "width": 410,
-              "height": 102,
-              "customInputs": [],
-              "customOutputs": [],
-              "style": {
-                "objID": "49503f4c-45d4-491e-9b9f-8a6ca4539a04",
-                "useStyle": "default",
-                "conditionalStyles": [],
-                "childStyles": []
-              },
-              "timeline": [],
-              "eventHandlers": [],
-              "identifier": "charge_percent_label",
-              "leftUnit": "px",
-              "topUnit": "px",
-              "widthUnit": "px",
-              "heightUnit": "content",
-              "children": [],
-              "widgetFlags": "CLICK_FOCUSABLE|GESTURE_BUBBLE|PRESS_LOCK|SCROLLABLE|SCROLL_CHAIN_HOR|SCROLL_CHAIN_VER|SCROLL_ELASTIC|SCROLL_MOMENTUM|SCROLL_WITH_ARROW|SNAPPABLE",
-              "hiddenFlagType": "literal",
-              "clickableFlagType": "literal",
-              "flagScrollbarMode": "",
-              "flagScrollDirection": "",
-              "scrollSnapX": "",
-              "scrollSnapY": "",
-              "checkedStateType": "literal",
-              "disabledStateType": "literal",
-              "states": "",
-              "localStyles": {
-                "objID": "367d05ee-68f1-4f5b-8335-182967a79d02",
-                "definition": {
-                  "MAIN": {
-                    "DEFAULT": {
-                      "text_font": "Clock96",
-                      "text_align": "CENTER",
-                      "text_color": "#CDD8DF",
-                      "align": "CENTER"
-                    }
-                  }
-                }
-              },
-              "group": "",
-              "groupIndex": 0,
-              "text": "75%",
-              "textType": "literal",
-              "longMode": "WRAP",
-              "recolor": false,
-              "previewValue": "75%",
-              "useStaticText": true
-            },
-            {
-              "objID": "65cf3ba3-cf93-4540-a753-94e16c9e9aa6",
-              "type": "LVGLArcWidget",
-              "left": 0,
-              "top": 0,
-              "width": 380,
-              "height": 380,
-              "customInputs": [],
-              "customOutputs": [],
-              "style": {
-                "objID": "71d4e943-282c-4dcf-912a-6a8a2399fdde",
-                "useStyle": "default",
-                "conditionalStyles": [],
-                "childStyles": []
-              },
-              "timeline": [],
-              "eventHandlers": [],
-              "identifier": "charge_prcentage_arc",
-              "leftUnit": "px",
-              "topUnit": "px",
-              "widthUnit": "px",
-              "heightUnit": "px",
-              "children": [],
-              "widgetFlags": "CLICK_FOCUSABLE|GESTURE_BUBBLE|PRESS_LOCK|SCROLL_ELASTIC|SCROLL_MOMENTUM|SCROLL_WITH_ARROW|SNAPPABLE",
-              "hiddenFlagType": "literal",
-              "clickableFlag": false,
-              "clickableFlagType": "literal",
-              "flagScrollbarMode": "",
-              "flagScrollDirection": "",
-              "scrollSnapX": "",
-              "scrollSnapY": "",
-              "checkedStateType": "literal",
-              "disabledStateType": "literal",
-              "states": "",
-              "localStyles": {
-                "objID": "7181fef7-dd81-4bcc-c49e-4746580afb48",
-                "definition": {
-                  "MAIN": {
-                    "DEFAULT": {
-                      "align": "CENTER",
-                      "arc_color": "#33383D",
-                      "arc_width": 25
-                    }
-                  },
-                  "INDICATOR": {
-                    "DEFAULT": {
-                      "arc_color": "#00FD41",
-                      "arc_width": 25
-                    }
-                  },
-                  "KNOB": {
-                    "DEFAULT": {
-                      "bg_opa": 0,
-                      "border_opa": 0,
-                      "shadow_opa": 0
-                    }
-                  }
-                }
-              },
-              "group": "",
-              "groupIndex": 0,
-              "useAngle": false,
-              "rangeMin": 0,
-              "rangeMinType": "literal",
-              "rangeMax": 100,
-              "rangeMaxType": "literal",
-              "value": 75,
-              "valueType": "literal",
-              "previewValue": "75",
-              "mode": "NORMAL",
-              "startAngle": 270,
-              "startAngleType": "literal",
-              "previewStartAngle": "135",
-              "endAngle": 0,
-              "endAngleType": "literal",
-              "previewEndAngle": "45",
-              "bgStartAngle": 0,
-              "bgStartAngleType": "literal",
-              "previewBgStartAngle": "135",
-              "bgEndAngle": 360,
-              "bgEndAngleType": "literal",
-              "previewBgEndAngle": "45",
-              "rotation": 90,
-              "rotationType": "literal",
-              "previewRotation": "0"
-            }
-          ],
-          "widgetFlags": "CLICKABLE|PRESS_LOCK|CLICK_FOCUSABLE|GESTURE_BUBBLE|SNAPPABLE|SCROLL_ELASTIC|SCROLL_MOMENTUM|SCROLL_CHAIN_HOR|SCROLL_CHAIN_VER",
-          "hiddenFlagType": "literal",
-          "clickableFlag": true,
-          "clickableFlagType": "literal",
-          "checkedStateType": "literal",
-          "disabledStateType": "literal",
-          "states": "",
-          "localStyles": {
-            "objID": "cebeeabd-2731-476f-dc87-d5d4e0f0b7e4",
-            "definition": {
-              "MAIN": {
-                "DEFAULT": {
-                  "bg_color": "#000000",
-                  "bg_opa": 255
-                }
-              }
-            }
-          },
-          "groupIndex": 0
-        }
-      ],
-      "connectionLines": [],
-      "localVariables": [],
-      "componentGroups": [],
-      "userProperties": [],
-      "name": "charging",
-      "left": 0,
-      "top": 0,
-      "width": 410,
-      "height": 502,
-      "isUsedAsUserWidget": false,
-      "createAtStart": true,
-      "deleteOnScreenUnload": false
-    },
-    {
-      "objID": "1d0c0930-3092-4760-c248-3e591d1614c3",
-      "components": [
-        {
-          "objID": "b82e9508-4566-4e1f-bf45-212de4a8a836",
-          "type": "LVGLScreenWidget",
-          "left": 0,
-          "top": 0,
-          "width": 410,
-          "height": 502,
-          "customInputs": [],
-          "customOutputs": [],
-          "style": {
-            "objID": "19c3a6af-c277-4f4b-8b44-50d9863ef0c7",
-            "useStyle": "default",
-            "conditionalStyles": [],
-            "childStyles": []
-          },
-          "timeline": [],
-          "eventHandlers": [],
-          "leftUnit": "px",
-          "topUnit": "px",
-          "widthUnit": "px",
-          "heightUnit": "px",
-          "children": [
-            {
-              "objID": "f3e5eec1-8c8b-422d-8af0-07a80ebf2e9b",
-              "type": "LVGLLabelWidget",
-              "left": 0,
-              "top": 0,
-              "width": 366,
-              "height": 102,
-              "customInputs": [],
-              "customOutputs": [],
-              "style": {
-                "objID": "f18f6550-ceff-403a-f230-32d2cb181e03",
-                "useStyle": "default",
-                "conditionalStyles": [],
-                "childStyles": []
-              },
-              "timeline": [],
-              "eventHandlers": [],
-              "leftUnit": "px",
-              "topUnit": "px",
-              "widthUnit": "content",
-              "heightUnit": "content",
-              "children": [],
-              "widgetFlags": "CLICK_FOCUSABLE|GESTURE_BUBBLE|PRESS_LOCK|SCROLLABLE|SCROLL_CHAIN_HOR|SCROLL_CHAIN_VER|SCROLL_ELASTIC|SCROLL_MOMENTUM|SCROLL_WITH_ARROW|SNAPPABLE",
-              "hiddenFlagType": "literal",
-              "clickableFlagType": "literal",
-              "flagScrollbarMode": "",
-              "flagScrollDirection": "",
-              "scrollSnapX": "",
-              "scrollSnapY": "",
-              "checkedStateType": "literal",
-              "disabledStateType": "literal",
-              "states": "",
-              "localStyles": {
-                "objID": "7e128e53-04be-46cf-9b4d-ace4e6ea955e",
-                "definition": {
-                  "MAIN": {
-                    "DEFAULT": {
-                      "text_color": "#EBE9E9",
-                      "text_font": "Clock96",
-                      "align": "CENTER"
-                    }
-                  }
-                }
-              },
-              "group": "",
-              "groupIndex": 0,
-              "text": "123456",
-              "textType": "literal",
-              "longMode": "WRAP",
-              "recolor": false,
-              "previewValue": "123456",
-              "useStaticText": true
-            }
-          ],
-          "widgetFlags": "CLICKABLE|PRESS_LOCK|CLICK_FOCUSABLE|GESTURE_BUBBLE|SNAPPABLE|SCROLLABLE|SCROLL_ELASTIC|SCROLL_MOMENTUM|SCROLL_CHAIN_HOR|SCROLL_CHAIN_VER",
-          "hiddenFlagType": "literal",
-          "clickableFlag": true,
-          "clickableFlagType": "literal",
-          "checkedStateType": "literal",
-          "disabledStateType": "literal",
-          "states": "",
-          "localStyles": {
-            "objID": "d8d4f24e-82f1-48c0-c4b9-209656a5f9e9",
-            "definition": {
-              "MAIN": {
-                "DEFAULT": {
-                  "bg_color": "#000000"
-                }
-              }
-            }
-          },
-          "groupIndex": 0
-        }
-      ],
-      "connectionLines": [],
-      "localVariables": [],
-      "componentGroups": [],
-      "userProperties": [],
-      "name": "pairing",
-      "left": 0,
-      "top": 0,
-      "width": 410,
-      "height": 502,
-      "isUsedAsUserWidget": false,
-      "createAtStart": true,
-      "deleteOnScreenUnload": false
-    },
-    {
-      "objID": "248024cc-6a58-4a84-ba83-a093e0bca22b",
-      "components": [
-        {
-          "objID": "d4933b12-d375-4988-c3f1-dc02d4e0da0e",
-          "type": "LVGLScreenWidget",
-          "left": 0,
-          "top": 0,
-          "width": 800,
-          "height": 480,
-          "customInputs": [],
-          "customOutputs": [],
-          "style": {
-            "objID": "db5302e8-a671-420f-c1f5-30da60934a00",
-            "useStyle": "default",
-            "conditionalStyles": [],
-            "childStyles": []
-          },
-          "timeline": [],
-          "eventHandlers": [],
-          "leftUnit": "px",
-          "topUnit": "px",
-          "widthUnit": "px",
-          "heightUnit": "px",
-          "children": [
-            {
-              "objID": "13ae0e45-3d72-4cd9-f6d4-d39c314a21e4",
-              "type": "LVGLButtonWidget",
-              "left": 219,
-              "top": 281,
-              "width": 173,
-              "height": 65,
-              "customInputs": [],
-              "customOutputs": [],
-              "style": {
-                "objID": "0a95a0a9-f09a-444e-fe05-9479ed3fbd95",
-                "useStyle": "default",
-                "conditionalStyles": [],
-                "childStyles": []
-              },
-              "timeline": [],
-              "eventHandlers": [],
-              "identifier": "shutdown_confirm",
-              "leftUnit": "px",
-              "topUnit": "px",
-              "widthUnit": "px",
-              "heightUnit": "px",
-              "children": [
-                {
-                  "objID": "acc54628-d4f9-4cac-f8a6-1f0e620511b3",
-                  "type": "LVGLLabelWidget",
-                  "left": 0,
-                  "top": 0,
-                  "width": 146,
-                  "height": 33,
-                  "customInputs": [],
-                  "customOutputs": [],
-                  "style": {
-                    "objID": "6516648e-5b90-484b-c11b-6d59e24dad77",
-                    "useStyle": "default",
-                    "conditionalStyles": [],
-                    "childStyles": []
-                  },
-                  "timeline": [],
-                  "eventHandlers": [],
-                  "leftUnit": "px",
-                  "topUnit": "px",
-                  "widthUnit": "content",
-                  "heightUnit": "content",
-                  "children": [],
-                  "widgetFlags": "CLICK_FOCUSABLE|GESTURE_BUBBLE|PRESS_LOCK|SCROLLABLE|SCROLL_CHAIN_HOR|SCROLL_CHAIN_VER|SCROLL_ELASTIC|SCROLL_MOMENTUM|SCROLL_WITH_ARROW|SNAPPABLE",
-                  "hiddenFlagType": "literal",
-                  "clickableFlagType": "literal",
-                  "flagScrollbarMode": "",
-                  "flagScrollDirection": "",
-                  "scrollSnapX": "",
-                  "scrollSnapY": "",
-                  "checkedStateType": "literal",
-                  "disabledStateType": "literal",
-                  "states": "",
-                  "localStyles": {
-                    "objID": "968a01b9-c375-4aaa-d356-68d3c06e172f",
-                    "definition": {
-                      "MAIN": {
-                        "DEFAULT": {
-                          "align": "CENTER",
-                          "text_font": "MONTSERRAT_30"
-                        }
-                      }
-                    }
-                  },
-                  "group": "",
-                  "groupIndex": 0,
-                  "text": "Power off",
-                  "textType": "literal",
-                  "longMode": "WRAP",
-                  "recolor": false,
-                  "useStaticText": true
-                }
-              ],
-              "widgetFlags": "CLICK_FOCUSABLE|GESTURE_BUBBLE|PRESS_LOCK|SCROLL_CHAIN_HOR|SCROLL_CHAIN_VER|SCROLL_ELASTIC|SCROLL_MOMENTUM|SCROLL_ON_FOCUS|SCROLL_WITH_ARROW|SNAPPABLE",
-              "hiddenFlagType": "literal",
-              "clickableFlag": true,
-              "clickableFlagType": "literal",
-              "flagScrollbarMode": "",
-              "flagScrollDirection": "",
-              "scrollSnapX": "",
-              "scrollSnapY": "",
-              "checkedStateType": "literal",
-              "disabledStateType": "literal",
-              "states": "",
-              "localStyles": {
-                "objID": "2b1984cb-0cf5-4f00-f215-466f97fdf82f",
-                "definition": {
-                  "MAIN": {
-                    "DEFAULT": {
-                      "bg_color": "#eb2d2d"
-                    }
-                  }
-                }
-              },
-              "group": "",
-              "groupIndex": 0
-            },
-            {
-              "objID": "93c140b7-cc84-4142-bee2-f0e662dc49fd",
-              "type": "LVGLButtonWidget",
-              "left": 32,
-              "top": 281,
-              "width": 173,
-              "height": 65,
-              "customInputs": [],
-              "customOutputs": [],
-              "style": {
-                "objID": "814ce601-3814-4353-b2f5-31657b778edd",
-                "useStyle": "default",
-                "conditionalStyles": [],
-                "childStyles": []
-              },
-              "timeline": [],
-              "eventHandlers": [],
-              "identifier": "shutdown_cancel",
-              "leftUnit": "px",
-              "topUnit": "px",
-              "widthUnit": "px",
-              "heightUnit": "px",
-              "children": [
-                {
-                  "objID": "d93b50c9-1d0d-49a3-9bfe-26180ba60efe",
-                  "type": "LVGLLabelWidget",
-                  "left": 0,
-                  "top": 0,
-                  "width": 104,
-                  "height": 33,
-                  "customInputs": [],
-                  "customOutputs": [],
-                  "style": {
-                    "objID": "233b95cc-4437-4eb9-ddd4-7b1f1e7194a9",
-                    "useStyle": "default",
-                    "conditionalStyles": [],
-                    "childStyles": []
-                  },
-                  "timeline": [],
-                  "eventHandlers": [],
-                  "leftUnit": "px",
-                  "topUnit": "px",
-                  "widthUnit": "content",
-                  "heightUnit": "content",
-                  "children": [],
-                  "widgetFlags": "CLICK_FOCUSABLE|GESTURE_BUBBLE|PRESS_LOCK|SCROLLABLE|SCROLL_CHAIN_HOR|SCROLL_CHAIN_VER|SCROLL_ELASTIC|SCROLL_MOMENTUM|SCROLL_WITH_ARROW|SNAPPABLE",
-                  "hiddenFlagType": "literal",
-                  "clickableFlagType": "literal",
-                  "flagScrollbarMode": "",
-                  "flagScrollDirection": "",
-                  "scrollSnapX": "",
-                  "scrollSnapY": "",
-                  "checkedStateType": "literal",
-                  "disabledStateType": "literal",
-                  "states": "",
-                  "localStyles": {
-                    "objID": "52ec1ba6-8444-4bfa-9cfc-8f2ad674e17d",
-                    "definition": {
-                      "MAIN": {
-                        "DEFAULT": {
-                          "align": "CENTER",
-                          "text_font": "MONTSERRAT_30"
-                        }
-                      }
-                    }
-                  },
-                  "group": "",
-                  "groupIndex": 0,
-                  "text": "Cancel",
-                  "textType": "literal",
-                  "longMode": "WRAP",
-                  "recolor": false,
-                  "useStaticText": true
-                }
-              ],
-              "widgetFlags": "CLICK_FOCUSABLE|GESTURE_BUBBLE|PRESS_LOCK|SCROLL_CHAIN_HOR|SCROLL_CHAIN_VER|SCROLL_ELASTIC|SCROLL_MOMENTUM|SCROLL_ON_FOCUS|SCROLL_WITH_ARROW|SNAPPABLE",
-              "hiddenFlagType": "literal",
-              "clickableFlag": true,
-              "clickableFlagType": "literal",
-              "flagScrollbarMode": "",
-              "flagScrollDirection": "",
-              "scrollSnapX": "",
-              "scrollSnapY": "",
-              "checkedStateType": "literal",
-              "disabledStateType": "literal",
-              "states": "",
-              "localStyles": {
-                "objID": "bf6c1517-7515-4331-a020-1f00f73ea7cd",
-                "definition": {
-                  "MAIN": {
-                    "DEFAULT": {
-                      "bg_color": "#808080"
-                    }
-                  }
-                }
-              },
-              "group": "",
-              "groupIndex": 0
-            },
-            {
-              "objID": "70f0b792-2f84-4eb3-f41f-46d58d7a73d1",
-              "type": "LVGLLabelWidget",
-              "left": 0,
-              "top": -20,
-              "width": 410,
-              "height": 30,
-              "customInputs": [],
-              "customOutputs": [],
-              "style": {
-                "objID": "35340390-a3c9-4ddc-969a-0df1471197b6",
-                "useStyle": "default",
-                "conditionalStyles": [],
-                "childStyles": []
-              },
-              "timeline": [],
-              "eventHandlers": [],
-              "identifier": "shutdown_status",
-              "leftUnit": "px",
-              "topUnit": "px",
-              "widthUnit": "px",
-              "heightUnit": "content",
-              "children": [],
-              "widgetFlags": "CLICK_FOCUSABLE|GESTURE_BUBBLE|PRESS_LOCK|SCROLLABLE|SCROLL_CHAIN_HOR|SCROLL_CHAIN_VER|SCROLL_ELASTIC|SCROLL_MOMENTUM|SCROLL_WITH_ARROW|SNAPPABLE",
-              "hiddenFlagType": "literal",
-              "clickableFlagType": "literal",
-              "flagScrollbarMode": "",
-              "flagScrollDirection": "",
-              "scrollSnapX": "",
-              "scrollSnapY": "",
-              "checkedStateType": "literal",
-              "disabledStateType": "literal",
-              "states": "",
-              "localStyles": {
-                "objID": "d66784d0-ee00-4eac-f9b5-2244606ffd0e",
-                "definition": {
-                  "MAIN": {
-                    "DEFAULT": {
-                      "text_font": "MONTSERRAT_28",
-                      "text_color": "#FFFFFF",
-                      "align": "CENTER",
-                      "text_align": "CENTER"
-                    }
-                  }
-                }
-              },
-              "group": "",
-              "groupIndex": 0,
-              "text": "Text",
-              "textType": "literal",
-              "longMode": "WRAP",
-              "recolor": false,
-              "useStaticText": true
-            }
-          ],
-          "widgetFlags": "CLICKABLE|PRESS_LOCK|CLICK_FOCUSABLE|GESTURE_BUBBLE|SNAPPABLE|SCROLL_ELASTIC|SCROLL_MOMENTUM|SCROLL_CHAIN_HOR|SCROLL_CHAIN_VER",
-          "hiddenFlagType": "literal",
-          "clickableFlag": true,
-          "clickableFlagType": "literal",
-          "checkedStateType": "literal",
-          "disabledStateType": "literal",
-          "states": "",
-          "localStyles": {
-            "objID": "0b95e126-ed88-484b-9a7c-e135c435986d",
-            "definition": {
-              "MAIN": {
-                "DEFAULT": {
-                  "bg_color": "#000000"
-                }
-              }
-            }
-          },
-          "groupIndex": 0
-        }
-      ],
-      "connectionLines": [],
-      "localVariables": [],
-      "componentGroups": [],
-      "userProperties": [],
-      "name": "shutdown",
-      "left": 0,
-      "top": 0,
-      "width": 410,
-      "height": 502,
-      "isUsedAsUserWidget": false,
-      "createAtStart": true,
-      "deleteOnScreenUnload": false
-    },
-    {
       "objID": "abb6ad25-4c49-4290-b789-9c917b0ac9f8",
       "components": [
         {
@@ -4472,6 +3297,1181 @@
       "isUsedAsUserWidget": false,
       "createAtStart": true,
       "deleteOnScreenUnload": false
+    },
+    {
+      "objID": "0fe7b370-4c42-4d59-aa67-cc587fc8e2a9",
+      "components": [
+        {
+          "objID": "8f50bd92-88e0-4400-dcba-9691477bb3a2",
+          "type": "LVGLScreenWidget",
+          "left": 0,
+          "top": 0,
+          "width": 410,
+          "height": 502,
+          "customInputs": [],
+          "customOutputs": [],
+          "style": {
+            "objID": "cf7ebb50-cafa-4ec8-d621-8c4f0f943ea5",
+            "useStyle": "default",
+            "conditionalStyles": [],
+            "childStyles": []
+          },
+          "timeline": [],
+          "eventHandlers": [],
+          "leftUnit": "px",
+          "topUnit": "px",
+          "widthUnit": "px",
+          "heightUnit": "px",
+          "children": [],
+          "widgetFlags": "CLICKABLE|PRESS_LOCK|CLICK_FOCUSABLE|GESTURE_BUBBLE|SNAPPABLE|SCROLLABLE|SCROLL_ELASTIC|SCROLL_MOMENTUM|SCROLL_CHAIN_HOR|SCROLL_CHAIN_VER",
+          "hiddenFlagType": "literal",
+          "clickableFlag": true,
+          "clickableFlagType": "literal",
+          "checkedStateType": "literal",
+          "disabledStateType": "literal",
+          "states": "",
+          "localStyles": {
+            "objID": "a64eba63-4c45-4d87-9255-76982deb3b2a",
+            "definition": {
+              "MAIN": {
+                "DEFAULT": {
+                  "bg_color": "#000000"
+                }
+              }
+            }
+          },
+          "groupIndex": 0
+        }
+      ],
+      "connectionLines": [],
+      "localVariables": [],
+      "componentGroups": [],
+      "userProperties": [],
+      "name": "settings",
+      "left": 0,
+      "top": 0,
+      "width": 410,
+      "height": 502,
+      "isUsedAsUserWidget": false,
+      "createAtStart": true,
+      "deleteOnScreenUnload": false
+    },
+    {
+      "objID": "85776546-ec10-47a8-d6bf-de9122be481a",
+      "components": [
+        {
+          "objID": "0c705893-beca-44aa-b657-3780b6a2d0a3",
+          "type": "LVGLScreenWidget",
+          "left": 0,
+          "top": 0,
+          "width": 410,
+          "height": 502,
+          "customInputs": [],
+          "customOutputs": [],
+          "style": {
+            "objID": "b75e0717-9a30-4f0c-b9cf-97e78d716e26",
+            "useStyle": "default",
+            "conditionalStyles": [],
+            "childStyles": []
+          },
+          "timeline": [],
+          "eventHandlers": [],
+          "leftUnit": "px",
+          "topUnit": "px",
+          "widthUnit": "px",
+          "heightUnit": "px",
+          "children": [
+            {
+              "objID": "981ab46e-429d-49e4-9d36-8a6935b83409",
+              "type": "LVGLLabelWidget",
+              "left": 304,
+              "top": 16,
+              "width": 40,
+              "height": 35,
+              "customInputs": [],
+              "customOutputs": [],
+              "style": {
+                "objID": "b5df8086-3dee-4e6c-b02b-20c76f0e9f01",
+                "useStyle": "default",
+                "conditionalStyles": [],
+                "childStyles": []
+              },
+              "timeline": [],
+              "eventHandlers": [],
+              "identifier": "status_battery_icon",
+              "leftUnit": "px",
+              "topUnit": "px",
+              "widthUnit": "content",
+              "heightUnit": "content",
+              "children": [],
+              "widgetFlags": "CLICK_FOCUSABLE|GESTURE_BUBBLE|PRESS_LOCK|SCROLLABLE|SCROLL_CHAIN_HOR|SCROLL_CHAIN_VER|SCROLL_ELASTIC|SCROLL_MOMENTUM|SCROLL_WITH_ARROW|SNAPPABLE",
+              "hiddenFlagType": "literal",
+              "clickableFlagType": "literal",
+              "flagScrollbarMode": "",
+              "flagScrollDirection": "",
+              "scrollSnapX": "",
+              "scrollSnapY": "",
+              "checkedStateType": "literal",
+              "disabledStateType": "literal",
+              "states": "",
+              "localStyles": {
+                "objID": "60b4e8c3-e21d-4c89-c008-34732bd3656a",
+                "definition": {
+                  "MAIN": {
+                    "DEFAULT": {
+                      "text_color": "#00FD41",
+                      "text_font": "battery_40"
+                    }
+                  }
+                }
+              },
+              "group": "",
+              "groupIndex": 0,
+              "text": "",
+              "textType": "literal",
+              "longMode": "WRAP",
+              "recolor": false,
+              "useStaticText": true
+            },
+            {
+              "objID": "94425b5d-7459-434a-892a-8d8514bc2d86",
+              "type": "LVGLLabelWidget",
+              "left": 250,
+              "top": 23,
+              "width": 60,
+              "height": 22,
+              "customInputs": [],
+              "customOutputs": [],
+              "style": {
+                "objID": "52a99a3b-8b02-44be-ff24-870fae45ac7c",
+                "useStyle": "default",
+                "conditionalStyles": [],
+                "childStyles": []
+              },
+              "timeline": [],
+              "eventHandlers": [],
+              "identifier": "status_battery_text",
+              "leftUnit": "px",
+              "topUnit": "px",
+              "widthUnit": "px",
+              "heightUnit": "content",
+              "children": [],
+              "widgetFlags": "CLICK_FOCUSABLE|GESTURE_BUBBLE|PRESS_LOCK|SCROLLABLE|SCROLL_CHAIN_HOR|SCROLL_CHAIN_VER|SCROLL_ELASTIC|SCROLL_MOMENTUM|SCROLL_WITH_ARROW|SNAPPABLE",
+              "hiddenFlagType": "literal",
+              "clickableFlagType": "literal",
+              "flagScrollbarMode": "",
+              "flagScrollDirection": "",
+              "scrollSnapX": "",
+              "scrollSnapY": "",
+              "checkedStateType": "literal",
+              "disabledStateType": "literal",
+              "states": "",
+              "localStyles": {
+                "objID": "b0de78c4-17e4-4977-dc52-c95c07839ccb",
+                "definition": {
+                  "MAIN": {
+                    "DEFAULT": {
+                      "text_font": "MONTSERRAT_20",
+                      "text_align": "RIGHT",
+                      "text_color": "#CDD8DF"
+                    }
+                  }
+                }
+              },
+              "group": "",
+              "groupIndex": 0,
+              "text": "75%",
+              "textType": "literal",
+              "longMode": "WRAP",
+              "recolor": false,
+              "previewValue": "75%",
+              "useStaticText": true
+            },
+            {
+              "objID": "35a4aa63-61e8-4387-9753-1456f850343f",
+              "type": "LVGLLabelWidget",
+              "left": 207,
+              "top": 462,
+              "width": 40,
+              "height": 36,
+              "customInputs": [],
+              "customOutputs": [],
+              "style": {
+                "objID": "0c37456c-f446-4ec3-a1ec-7407d1adc01d",
+                "useStyle": "default",
+                "conditionalStyles": [],
+                "childStyles": []
+              },
+              "timeline": [],
+              "eventHandlers": [],
+              "identifier": "status_bluetooth_icon",
+              "leftUnit": "px",
+              "topUnit": "px",
+              "widthUnit": "content",
+              "heightUnit": "content",
+              "children": [],
+              "widgetFlags": "CLICK_FOCUSABLE|GESTURE_BUBBLE|PRESS_LOCK|SCROLLABLE|SCROLL_CHAIN_HOR|SCROLL_CHAIN_VER|SCROLL_ELASTIC|SCROLL_MOMENTUM|SCROLL_WITH_ARROW|SNAPPABLE",
+              "hiddenFlag": false,
+              "hiddenFlagType": "literal",
+              "clickableFlagType": "literal",
+              "flagScrollbarMode": "",
+              "flagScrollDirection": "",
+              "scrollSnapX": "",
+              "scrollSnapY": "",
+              "checkedStateType": "literal",
+              "disabledStateType": "literal",
+              "states": "",
+              "localStyles": {
+                "objID": "5a183ea6-87ca-464a-cfa5-ffb22c08a36d",
+                "definition": {
+                  "MAIN": {
+                    "DEFAULT": {
+                      "text_font": "bluetooth_40",
+                      "text_color": "#3399FF"
+                    }
+                  }
+                }
+              },
+              "group": "",
+              "groupIndex": 0,
+              "text": "",
+              "textType": "literal",
+              "longMode": "WRAP",
+              "recolor": false,
+              "previewValue": "",
+              "useStaticText": true
+            },
+            {
+              "objID": "7c194bdb-7188-425c-be56-e52f603c81b8",
+              "type": "LVGLLabelWidget",
+              "left": 163,
+              "top": 459,
+              "width": 40,
+              "height": 41,
+              "customInputs": [],
+              "customOutputs": [],
+              "style": {
+                "objID": "ca67dfc8-4042-4ff5-dd44-a3d26f7990cf",
+                "useStyle": "default",
+                "conditionalStyles": [],
+                "childStyles": []
+              },
+              "timeline": [],
+              "eventHandlers": [],
+              "identifier": "status_gps_icon",
+              "leftUnit": "px",
+              "topUnit": "px",
+              "widthUnit": "content",
+              "heightUnit": "content",
+              "children": [],
+              "widgetFlags": "CLICK_FOCUSABLE|GESTURE_BUBBLE|PRESS_LOCK|SCROLLABLE|SCROLL_CHAIN_HOR|SCROLL_CHAIN_VER|SCROLL_ELASTIC|SCROLL_MOMENTUM|SCROLL_WITH_ARROW|SNAPPABLE",
+              "hiddenFlag": false,
+              "hiddenFlagType": "literal",
+              "clickableFlagType": "literal",
+              "flagScrollbarMode": "",
+              "flagScrollDirection": "",
+              "scrollSnapX": "",
+              "scrollSnapY": "",
+              "checkedStateType": "literal",
+              "disabledStateType": "literal",
+              "states": "",
+              "localStyles": {
+                "objID": "b51120ff-ac8a-4733-a139-1adaa5202abc",
+                "definition": {
+                  "MAIN": {
+                    "DEFAULT": {
+                      "text_font": "gps_40",
+                      "text_color": "#00FD41"
+                    }
+                  }
+                }
+              },
+              "group": "",
+              "groupIndex": 0,
+              "text": "",
+              "textType": "literal",
+              "longMode": "WRAP",
+              "recolor": false,
+              "previewValue": "",
+              "useStaticText": true
+            }
+          ],
+          "widgetFlags": "CLICKABLE|PRESS_LOCK|CLICK_FOCUSABLE|GESTURE_BUBBLE|SNAPPABLE|SCROLLABLE|SCROLL_ELASTIC|SCROLL_MOMENTUM|SCROLL_CHAIN_HOR|SCROLL_CHAIN_VER",
+          "hiddenFlagType": "literal",
+          "clickableFlag": true,
+          "clickableFlagType": "literal",
+          "checkedStateType": "literal",
+          "disabledStateType": "literal",
+          "states": "",
+          "localStyles": {
+            "objID": "8c0a9b5e-afab-4d4d-b85f-8532d3a9f013",
+            "definition": {
+              "MAIN": {
+                "DEFAULT": {
+                  "bg_color": "#000000"
+                }
+              }
+            }
+          },
+          "groupIndex": 0
+        }
+      ],
+      "connectionLines": [],
+      "localVariables": [],
+      "componentGroups": [],
+      "userProperties": [],
+      "name": "status_overlay",
+      "left": 0,
+      "top": 0,
+      "width": 410,
+      "height": 502,
+      "isUsedAsUserWidget": false,
+      "createAtStart": true,
+      "deleteOnScreenUnload": false
+    },
+    {
+      "objID": "2eec8d7d-4cdd-466d-da53-369d30f529fc",
+      "components": [
+        {
+          "objID": "796f5fd4-8699-42d2-82c3-047296ad474e",
+          "type": "LVGLScreenWidget",
+          "left": 0,
+          "top": 0,
+          "width": 800,
+          "height": 480,
+          "customInputs": [],
+          "customOutputs": [],
+          "style": {
+            "objID": "8847f0bc-44d8-4564-b8c2-0de0f56eb7e0",
+            "useStyle": "default",
+            "conditionalStyles": [],
+            "childStyles": []
+          },
+          "timeline": [],
+          "eventHandlers": [],
+          "leftUnit": "px",
+          "topUnit": "px",
+          "widthUnit": "px",
+          "heightUnit": "px",
+          "children": [
+            {
+              "objID": "64bf278e-85aa-431b-db7e-56c7918a9256",
+              "type": "LVGLLabelWidget",
+              "left": 0,
+              "top": 0,
+              "width": 410,
+              "height": 73,
+              "customInputs": [],
+              "customOutputs": [],
+              "style": {
+                "objID": "60e34ff8-d8a5-43a7-c8f6-1ab64827f762",
+                "useStyle": "default",
+                "conditionalStyles": [],
+                "childStyles": []
+              },
+              "timeline": [],
+              "eventHandlers": [],
+              "identifier": "info_time_label",
+              "leftUnit": "px",
+              "topUnit": "px",
+              "widthUnit": "px",
+              "heightUnit": "content",
+              "children": [],
+              "widgetFlags": "CLICK_FOCUSABLE|GESTURE_BUBBLE|PRESS_LOCK|SCROLLABLE|SCROLL_CHAIN_HOR|SCROLL_CHAIN_VER|SCROLL_ELASTIC|SCROLL_MOMENTUM|SCROLL_WITH_ARROW|SNAPPABLE",
+              "hiddenFlagType": "literal",
+              "clickableFlagType": "literal",
+              "flagScrollbarMode": "",
+              "flagScrollDirection": "",
+              "scrollSnapX": "",
+              "scrollSnapY": "",
+              "checkedStateType": "literal",
+              "disabledStateType": "literal",
+              "states": "",
+              "localStyles": {
+                "objID": "6c2b6dd1-952d-4d8b-f5dd-e3f37b1eb19d",
+                "definition": {
+                  "MAIN": {
+                    "DEFAULT": {
+                      "text_align": "CENTER",
+                      "align": "CENTER",
+                      "text_font": "clock_96",
+                      "text_color": "#FFFFFF"
+                    }
+                  }
+                }
+              },
+              "group": "",
+              "groupIndex": 0,
+              "text": "14:30",
+              "textType": "literal",
+              "longMode": "WRAP",
+              "recolor": false,
+              "previewValue": "14:31",
+              "useStaticText": true
+            },
+            {
+              "objID": "624ed6ac-cb8c-4649-fdfb-06bc21ca0995",
+              "type": "LVGLLabelWidget",
+              "left": 0,
+              "top": 115,
+              "width": 41,
+              "height": 16,
+              "customInputs": [],
+              "customOutputs": [],
+              "style": {
+                "objID": "21816ea9-7b8d-479f-c075-2deb432d72fe",
+                "useStyle": "default",
+                "conditionalStyles": [],
+                "childStyles": []
+              },
+              "timeline": [],
+              "eventHandlers": [],
+              "identifier": "info_steps_const",
+              "leftUnit": "px",
+              "topUnit": "px",
+              "widthUnit": "content",
+              "heightUnit": "content",
+              "children": [],
+              "widgetFlags": "CLICK_FOCUSABLE|GESTURE_BUBBLE|PRESS_LOCK|SCROLLABLE|SCROLL_CHAIN_HOR|SCROLL_CHAIN_VER|SCROLL_ELASTIC|SCROLL_MOMENTUM|SCROLL_WITH_ARROW|SNAPPABLE",
+              "hiddenFlagType": "literal",
+              "clickableFlagType": "literal",
+              "flagScrollbarMode": "",
+              "flagScrollDirection": "",
+              "scrollSnapX": "",
+              "scrollSnapY": "",
+              "checkedStateType": "literal",
+              "disabledStateType": "literal",
+              "states": "",
+              "localStyles": {
+                "objID": "cf0ec7e9-9c74-4828-a9da-63b43bca4e59",
+                "definition": {
+                  "MAIN": {
+                    "DEFAULT": {
+                      "text_color": "#FFFFFF",
+                      "text_font": "MONTSERRAT_14",
+                      "align": "CENTER"
+                    }
+                  }
+                }
+              },
+              "group": "",
+              "groupIndex": 0,
+              "text": "Steps",
+              "textType": "literal",
+              "longMode": "WRAP",
+              "recolor": false,
+              "useStaticText": true
+            },
+            {
+              "objID": "77347725-463f-4cf7-cee5-7a3dfa7b6efb",
+              "type": "LVGLLabelWidget",
+              "left": 0,
+              "top": 92,
+              "width": 68,
+              "height": 30,
+              "customInputs": [],
+              "customOutputs": [],
+              "style": {
+                "objID": "ebed01be-5ccd-44d1-968f-5c15e3d7a67b",
+                "useStyle": "default",
+                "conditionalStyles": [],
+                "childStyles": []
+              },
+              "timeline": [],
+              "eventHandlers": [],
+              "identifier": "info_steps",
+              "leftUnit": "px",
+              "topUnit": "px",
+              "widthUnit": "content",
+              "heightUnit": "content",
+              "children": [],
+              "widgetFlags": "CLICK_FOCUSABLE|GESTURE_BUBBLE|PRESS_LOCK|SCROLLABLE|SCROLL_CHAIN_HOR|SCROLL_CHAIN_VER|SCROLL_ELASTIC|SCROLL_MOMENTUM|SCROLL_WITH_ARROW|SNAPPABLE",
+              "hiddenFlagType": "literal",
+              "clickableFlagType": "literal",
+              "flagScrollbarMode": "",
+              "flagScrollDirection": "",
+              "scrollSnapX": "",
+              "scrollSnapY": "",
+              "checkedStateType": "literal",
+              "disabledStateType": "literal",
+              "states": "",
+              "localStyles": {
+                "objID": "097fc910-fc15-4adc-8250-74eb00e5d594",
+                "definition": {
+                  "MAIN": {
+                    "DEFAULT": {
+                      "align": "CENTER",
+                      "text_color": "#FFFFFF",
+                      "text_font": "MONTSERRAT_28"
+                    }
+                  }
+                }
+              },
+              "group": "",
+              "groupIndex": 0,
+              "text": "2698",
+              "textType": "literal",
+              "longMode": "WRAP",
+              "recolor": false,
+              "useStaticText": true
+            }
+          ],
+          "widgetFlags": "CLICKABLE|PRESS_LOCK|CLICK_FOCUSABLE|GESTURE_BUBBLE|SNAPPABLE|SCROLL_ELASTIC|SCROLL_MOMENTUM|SCROLL_CHAIN_HOR|SCROLL_CHAIN_VER",
+          "hiddenFlagType": "literal",
+          "clickableFlag": true,
+          "clickableFlagType": "literal",
+          "checkedStateType": "literal",
+          "disabledStateType": "literal",
+          "states": "",
+          "localStyles": {
+            "objID": "1436d24b-cfb3-4eb2-b5da-cb8f27685511",
+            "definition": {
+              "MAIN": {
+                "DEFAULT": {
+                  "bg_color": "#000000"
+                }
+              }
+            }
+          },
+          "groupIndex": 0
+        }
+      ],
+      "connectionLines": [],
+      "localVariables": [],
+      "componentGroups": [],
+      "userProperties": [],
+      "name": "info",
+      "left": 0,
+      "top": 0,
+      "width": 410,
+      "height": 502,
+      "isUsedAsUserWidget": false,
+      "createAtStart": true,
+      "deleteOnScreenUnload": false
+    },
+    {
+      "objID": "aed375ed-0cbf-4324-c260-22f3a33a220b",
+      "components": [
+        {
+          "objID": "b3720506-29d9-4acb-bbc4-39bcd1e7f2a5",
+          "type": "LVGLScreenWidget",
+          "left": 0,
+          "top": 0,
+          "width": 410,
+          "height": 502,
+          "customInputs": [],
+          "customOutputs": [],
+          "style": {
+            "objID": "f40cd53e-137a-440d-affa-9e3b8c47d10c",
+            "useStyle": "default",
+            "conditionalStyles": [],
+            "childStyles": []
+          },
+          "timeline": [],
+          "eventHandlers": [],
+          "leftUnit": "px",
+          "topUnit": "px",
+          "widthUnit": "px",
+          "heightUnit": "px",
+          "children": [
+            {
+              "objID": "33bd19a1-e177-43ee-bb8d-252b2d3f65a8",
+              "type": "LVGLLabelWidget",
+              "left": 0,
+              "top": 0,
+              "width": 410,
+              "height": 102,
+              "customInputs": [],
+              "customOutputs": [],
+              "style": {
+                "objID": "49503f4c-45d4-491e-9b9f-8a6ca4539a04",
+                "useStyle": "default",
+                "conditionalStyles": [],
+                "childStyles": []
+              },
+              "timeline": [],
+              "eventHandlers": [],
+              "identifier": "charge_percent_label",
+              "leftUnit": "px",
+              "topUnit": "px",
+              "widthUnit": "px",
+              "heightUnit": "content",
+              "children": [],
+              "widgetFlags": "CLICK_FOCUSABLE|GESTURE_BUBBLE|PRESS_LOCK|SCROLLABLE|SCROLL_CHAIN_HOR|SCROLL_CHAIN_VER|SCROLL_ELASTIC|SCROLL_MOMENTUM|SCROLL_WITH_ARROW|SNAPPABLE",
+              "hiddenFlagType": "literal",
+              "clickableFlagType": "literal",
+              "flagScrollbarMode": "",
+              "flagScrollDirection": "",
+              "scrollSnapX": "",
+              "scrollSnapY": "",
+              "checkedStateType": "literal",
+              "disabledStateType": "literal",
+              "states": "",
+              "localStyles": {
+                "objID": "367d05ee-68f1-4f5b-8335-182967a79d02",
+                "definition": {
+                  "MAIN": {
+                    "DEFAULT": {
+                      "text_font": "clock_96",
+                      "text_align": "CENTER",
+                      "text_color": "#CDD8DF",
+                      "align": "CENTER"
+                    }
+                  }
+                }
+              },
+              "group": "",
+              "groupIndex": 0,
+              "text": "75%",
+              "textType": "literal",
+              "longMode": "WRAP",
+              "recolor": false,
+              "previewValue": "75%",
+              "useStaticText": true
+            },
+            {
+              "objID": "65cf3ba3-cf93-4540-a753-94e16c9e9aa6",
+              "type": "LVGLArcWidget",
+              "left": 0,
+              "top": 0,
+              "width": 380,
+              "height": 380,
+              "customInputs": [],
+              "customOutputs": [],
+              "style": {
+                "objID": "71d4e943-282c-4dcf-912a-6a8a2399fdde",
+                "useStyle": "default",
+                "conditionalStyles": [],
+                "childStyles": []
+              },
+              "timeline": [],
+              "eventHandlers": [],
+              "identifier": "charge_prcentage_arc",
+              "leftUnit": "px",
+              "topUnit": "px",
+              "widthUnit": "px",
+              "heightUnit": "px",
+              "children": [],
+              "widgetFlags": "CLICK_FOCUSABLE|GESTURE_BUBBLE|PRESS_LOCK|SCROLL_ELASTIC|SCROLL_MOMENTUM|SCROLL_WITH_ARROW|SNAPPABLE",
+              "hiddenFlagType": "literal",
+              "clickableFlag": false,
+              "clickableFlagType": "literal",
+              "flagScrollbarMode": "",
+              "flagScrollDirection": "",
+              "scrollSnapX": "",
+              "scrollSnapY": "",
+              "checkedStateType": "literal",
+              "disabledStateType": "literal",
+              "states": "",
+              "localStyles": {
+                "objID": "7181fef7-dd81-4bcc-c49e-4746580afb48",
+                "definition": {
+                  "MAIN": {
+                    "DEFAULT": {
+                      "align": "CENTER",
+                      "arc_color": "#33383D",
+                      "arc_width": 25
+                    }
+                  },
+                  "INDICATOR": {
+                    "DEFAULT": {
+                      "arc_color": "#00FD41",
+                      "arc_width": 25
+                    }
+                  },
+                  "KNOB": {
+                    "DEFAULT": {
+                      "bg_opa": 0,
+                      "border_opa": 0,
+                      "shadow_opa": 0
+                    }
+                  }
+                }
+              },
+              "group": "",
+              "groupIndex": 0,
+              "useAngle": false,
+              "rangeMin": 0,
+              "rangeMinType": "literal",
+              "rangeMax": 100,
+              "rangeMaxType": "literal",
+              "value": 75,
+              "valueType": "literal",
+              "previewValue": "75",
+              "mode": "NORMAL",
+              "startAngle": 270,
+              "startAngleType": "literal",
+              "previewStartAngle": "135",
+              "endAngle": 0,
+              "endAngleType": "literal",
+              "previewEndAngle": "45",
+              "bgStartAngle": 0,
+              "bgStartAngleType": "literal",
+              "previewBgStartAngle": "135",
+              "bgEndAngle": 360,
+              "bgEndAngleType": "literal",
+              "previewBgEndAngle": "45",
+              "rotation": 90,
+              "rotationType": "literal",
+              "previewRotation": "0"
+            }
+          ],
+          "widgetFlags": "CLICKABLE|PRESS_LOCK|CLICK_FOCUSABLE|GESTURE_BUBBLE|SNAPPABLE|SCROLL_ELASTIC|SCROLL_MOMENTUM|SCROLL_CHAIN_HOR|SCROLL_CHAIN_VER",
+          "hiddenFlagType": "literal",
+          "clickableFlag": true,
+          "clickableFlagType": "literal",
+          "checkedStateType": "literal",
+          "disabledStateType": "literal",
+          "states": "",
+          "localStyles": {
+            "objID": "cebeeabd-2731-476f-dc87-d5d4e0f0b7e4",
+            "definition": {
+              "MAIN": {
+                "DEFAULT": {
+                  "bg_color": "#000000",
+                  "bg_opa": 255
+                }
+              }
+            }
+          },
+          "groupIndex": 0
+        }
+      ],
+      "connectionLines": [],
+      "localVariables": [],
+      "componentGroups": [],
+      "userProperties": [],
+      "name": "charging",
+      "left": 0,
+      "top": 0,
+      "width": 410,
+      "height": 502,
+      "isUsedAsUserWidget": false,
+      "createAtStart": true,
+      "deleteOnScreenUnload": false
+    },
+    {
+      "objID": "1d0c0930-3092-4760-c248-3e591d1614c3",
+      "components": [
+        {
+          "objID": "b82e9508-4566-4e1f-bf45-212de4a8a836",
+          "type": "LVGLScreenWidget",
+          "left": 0,
+          "top": 0,
+          "width": 410,
+          "height": 502,
+          "customInputs": [],
+          "customOutputs": [],
+          "style": {
+            "objID": "19c3a6af-c277-4f4b-8b44-50d9863ef0c7",
+            "useStyle": "default",
+            "conditionalStyles": [],
+            "childStyles": []
+          },
+          "timeline": [],
+          "eventHandlers": [],
+          "leftUnit": "px",
+          "topUnit": "px",
+          "widthUnit": "px",
+          "heightUnit": "px",
+          "children": [
+            {
+              "objID": "f3e5eec1-8c8b-422d-8af0-07a80ebf2e9b",
+              "type": "LVGLLabelWidget",
+              "left": 0,
+              "top": 0,
+              "width": 366,
+              "height": 102,
+              "customInputs": [],
+              "customOutputs": [],
+              "style": {
+                "objID": "f18f6550-ceff-403a-f230-32d2cb181e03",
+                "useStyle": "default",
+                "conditionalStyles": [],
+                "childStyles": []
+              },
+              "timeline": [],
+              "eventHandlers": [],
+              "leftUnit": "px",
+              "topUnit": "px",
+              "widthUnit": "content",
+              "heightUnit": "content",
+              "children": [],
+              "widgetFlags": "CLICK_FOCUSABLE|GESTURE_BUBBLE|PRESS_LOCK|SCROLLABLE|SCROLL_CHAIN_HOR|SCROLL_CHAIN_VER|SCROLL_ELASTIC|SCROLL_MOMENTUM|SCROLL_WITH_ARROW|SNAPPABLE",
+              "hiddenFlagType": "literal",
+              "clickableFlagType": "literal",
+              "flagScrollbarMode": "",
+              "flagScrollDirection": "",
+              "scrollSnapX": "",
+              "scrollSnapY": "",
+              "checkedStateType": "literal",
+              "disabledStateType": "literal",
+              "states": "",
+              "localStyles": {
+                "objID": "7e128e53-04be-46cf-9b4d-ace4e6ea955e",
+                "definition": {
+                  "MAIN": {
+                    "DEFAULT": {
+                      "text_color": "#EBE9E9",
+                      "text_font": "clock_96",
+                      "align": "CENTER"
+                    }
+                  }
+                }
+              },
+              "group": "",
+              "groupIndex": 0,
+              "text": "123456",
+              "textType": "literal",
+              "longMode": "WRAP",
+              "recolor": false,
+              "previewValue": "123456",
+              "useStaticText": true
+            }
+          ],
+          "widgetFlags": "CLICKABLE|PRESS_LOCK|CLICK_FOCUSABLE|GESTURE_BUBBLE|SNAPPABLE|SCROLLABLE|SCROLL_ELASTIC|SCROLL_MOMENTUM|SCROLL_CHAIN_HOR|SCROLL_CHAIN_VER",
+          "hiddenFlagType": "literal",
+          "clickableFlag": true,
+          "clickableFlagType": "literal",
+          "checkedStateType": "literal",
+          "disabledStateType": "literal",
+          "states": "",
+          "localStyles": {
+            "objID": "d8d4f24e-82f1-48c0-c4b9-209656a5f9e9",
+            "definition": {
+              "MAIN": {
+                "DEFAULT": {
+                  "bg_color": "#000000"
+                }
+              }
+            }
+          },
+          "groupIndex": 0
+        }
+      ],
+      "connectionLines": [],
+      "localVariables": [],
+      "componentGroups": [],
+      "userProperties": [],
+      "name": "pairing",
+      "left": 0,
+      "top": 0,
+      "width": 410,
+      "height": 502,
+      "isUsedAsUserWidget": false,
+      "createAtStart": true,
+      "deleteOnScreenUnload": false
+    },
+    {
+      "objID": "248024cc-6a58-4a84-ba83-a093e0bca22b",
+      "components": [
+        {
+          "objID": "d4933b12-d375-4988-c3f1-dc02d4e0da0e",
+          "type": "LVGLScreenWidget",
+          "left": 0,
+          "top": 0,
+          "width": 800,
+          "height": 480,
+          "customInputs": [],
+          "customOutputs": [],
+          "style": {
+            "objID": "db5302e8-a671-420f-c1f5-30da60934a00",
+            "useStyle": "default",
+            "conditionalStyles": [],
+            "childStyles": []
+          },
+          "timeline": [],
+          "eventHandlers": [],
+          "leftUnit": "px",
+          "topUnit": "px",
+          "widthUnit": "px",
+          "heightUnit": "px",
+          "children": [
+            {
+              "objID": "13ae0e45-3d72-4cd9-f6d4-d39c314a21e4",
+              "type": "LVGLButtonWidget",
+              "left": 219,
+              "top": 281,
+              "width": 173,
+              "height": 65,
+              "customInputs": [],
+              "customOutputs": [],
+              "style": {
+                "objID": "0a95a0a9-f09a-444e-fe05-9479ed3fbd95",
+                "useStyle": "default",
+                "conditionalStyles": [],
+                "childStyles": []
+              },
+              "timeline": [],
+              "eventHandlers": [],
+              "identifier": "shutdown_confirm",
+              "leftUnit": "px",
+              "topUnit": "px",
+              "widthUnit": "px",
+              "heightUnit": "px",
+              "children": [
+                {
+                  "objID": "acc54628-d4f9-4cac-f8a6-1f0e620511b3",
+                  "type": "LVGLLabelWidget",
+                  "left": 0,
+                  "top": 0,
+                  "width": 146,
+                  "height": 33,
+                  "customInputs": [],
+                  "customOutputs": [],
+                  "style": {
+                    "objID": "6516648e-5b90-484b-c11b-6d59e24dad77",
+                    "useStyle": "default",
+                    "conditionalStyles": [],
+                    "childStyles": []
+                  },
+                  "timeline": [],
+                  "eventHandlers": [],
+                  "leftUnit": "px",
+                  "topUnit": "px",
+                  "widthUnit": "content",
+                  "heightUnit": "content",
+                  "children": [],
+                  "widgetFlags": "CLICK_FOCUSABLE|GESTURE_BUBBLE|PRESS_LOCK|SCROLLABLE|SCROLL_CHAIN_HOR|SCROLL_CHAIN_VER|SCROLL_ELASTIC|SCROLL_MOMENTUM|SCROLL_WITH_ARROW|SNAPPABLE",
+                  "hiddenFlagType": "literal",
+                  "clickableFlagType": "literal",
+                  "flagScrollbarMode": "",
+                  "flagScrollDirection": "",
+                  "scrollSnapX": "",
+                  "scrollSnapY": "",
+                  "checkedStateType": "literal",
+                  "disabledStateType": "literal",
+                  "states": "",
+                  "localStyles": {
+                    "objID": "968a01b9-c375-4aaa-d356-68d3c06e172f",
+                    "definition": {
+                      "MAIN": {
+                        "DEFAULT": {
+                          "align": "CENTER",
+                          "text_font": "MONTSERRAT_30"
+                        }
+                      }
+                    }
+                  },
+                  "group": "",
+                  "groupIndex": 0,
+                  "text": "Power off",
+                  "textType": "literal",
+                  "longMode": "WRAP",
+                  "recolor": false,
+                  "useStaticText": true
+                }
+              ],
+              "widgetFlags": "CLICK_FOCUSABLE|GESTURE_BUBBLE|PRESS_LOCK|SCROLL_CHAIN_HOR|SCROLL_CHAIN_VER|SCROLL_ELASTIC|SCROLL_MOMENTUM|SCROLL_ON_FOCUS|SCROLL_WITH_ARROW|SNAPPABLE",
+              "hiddenFlagType": "literal",
+              "clickableFlag": true,
+              "clickableFlagType": "literal",
+              "flagScrollbarMode": "",
+              "flagScrollDirection": "",
+              "scrollSnapX": "",
+              "scrollSnapY": "",
+              "checkedStateType": "literal",
+              "disabledStateType": "literal",
+              "states": "",
+              "localStyles": {
+                "objID": "2b1984cb-0cf5-4f00-f215-466f97fdf82f",
+                "definition": {
+                  "MAIN": {
+                    "DEFAULT": {
+                      "bg_color": "#eb2d2d"
+                    }
+                  }
+                }
+              },
+              "group": "",
+              "groupIndex": 0
+            },
+            {
+              "objID": "93c140b7-cc84-4142-bee2-f0e662dc49fd",
+              "type": "LVGLButtonWidget",
+              "left": 32,
+              "top": 281,
+              "width": 173,
+              "height": 65,
+              "customInputs": [],
+              "customOutputs": [],
+              "style": {
+                "objID": "814ce601-3814-4353-b2f5-31657b778edd",
+                "useStyle": "default",
+                "conditionalStyles": [],
+                "childStyles": []
+              },
+              "timeline": [],
+              "eventHandlers": [],
+              "identifier": "shutdown_cancel",
+              "leftUnit": "px",
+              "topUnit": "px",
+              "widthUnit": "px",
+              "heightUnit": "px",
+              "children": [
+                {
+                  "objID": "d93b50c9-1d0d-49a3-9bfe-26180ba60efe",
+                  "type": "LVGLLabelWidget",
+                  "left": 0,
+                  "top": 0,
+                  "width": 104,
+                  "height": 33,
+                  "customInputs": [],
+                  "customOutputs": [],
+                  "style": {
+                    "objID": "233b95cc-4437-4eb9-ddd4-7b1f1e7194a9",
+                    "useStyle": "default",
+                    "conditionalStyles": [],
+                    "childStyles": []
+                  },
+                  "timeline": [],
+                  "eventHandlers": [],
+                  "leftUnit": "px",
+                  "topUnit": "px",
+                  "widthUnit": "content",
+                  "heightUnit": "content",
+                  "children": [],
+                  "widgetFlags": "CLICK_FOCUSABLE|GESTURE_BUBBLE|PRESS_LOCK|SCROLLABLE|SCROLL_CHAIN_HOR|SCROLL_CHAIN_VER|SCROLL_ELASTIC|SCROLL_MOMENTUM|SCROLL_WITH_ARROW|SNAPPABLE",
+                  "hiddenFlagType": "literal",
+                  "clickableFlagType": "literal",
+                  "flagScrollbarMode": "",
+                  "flagScrollDirection": "",
+                  "scrollSnapX": "",
+                  "scrollSnapY": "",
+                  "checkedStateType": "literal",
+                  "disabledStateType": "literal",
+                  "states": "",
+                  "localStyles": {
+                    "objID": "52ec1ba6-8444-4bfa-9cfc-8f2ad674e17d",
+                    "definition": {
+                      "MAIN": {
+                        "DEFAULT": {
+                          "align": "CENTER",
+                          "text_font": "MONTSERRAT_30"
+                        }
+                      }
+                    }
+                  },
+                  "group": "",
+                  "groupIndex": 0,
+                  "text": "Cancel",
+                  "textType": "literal",
+                  "longMode": "WRAP",
+                  "recolor": false,
+                  "useStaticText": true
+                }
+              ],
+              "widgetFlags": "CLICK_FOCUSABLE|GESTURE_BUBBLE|PRESS_LOCK|SCROLL_CHAIN_HOR|SCROLL_CHAIN_VER|SCROLL_ELASTIC|SCROLL_MOMENTUM|SCROLL_ON_FOCUS|SCROLL_WITH_ARROW|SNAPPABLE",
+              "hiddenFlagType": "literal",
+              "clickableFlag": true,
+              "clickableFlagType": "literal",
+              "flagScrollbarMode": "",
+              "flagScrollDirection": "",
+              "scrollSnapX": "",
+              "scrollSnapY": "",
+              "checkedStateType": "literal",
+              "disabledStateType": "literal",
+              "states": "",
+              "localStyles": {
+                "objID": "bf6c1517-7515-4331-a020-1f00f73ea7cd",
+                "definition": {
+                  "MAIN": {
+                    "DEFAULT": {
+                      "bg_color": "#808080"
+                    }
+                  }
+                }
+              },
+              "group": "",
+              "groupIndex": 0
+            },
+            {
+              "objID": "70f0b792-2f84-4eb3-f41f-46d58d7a73d1",
+              "type": "LVGLLabelWidget",
+              "left": 0,
+              "top": -20,
+              "width": 410,
+              "height": 30,
+              "customInputs": [],
+              "customOutputs": [],
+              "style": {
+                "objID": "35340390-a3c9-4ddc-969a-0df1471197b6",
+                "useStyle": "default",
+                "conditionalStyles": [],
+                "childStyles": []
+              },
+              "timeline": [],
+              "eventHandlers": [],
+              "identifier": "shutdown_status",
+              "leftUnit": "px",
+              "topUnit": "px",
+              "widthUnit": "px",
+              "heightUnit": "content",
+              "children": [],
+              "widgetFlags": "CLICK_FOCUSABLE|GESTURE_BUBBLE|PRESS_LOCK|SCROLLABLE|SCROLL_CHAIN_HOR|SCROLL_CHAIN_VER|SCROLL_ELASTIC|SCROLL_MOMENTUM|SCROLL_WITH_ARROW|SNAPPABLE",
+              "hiddenFlagType": "literal",
+              "clickableFlagType": "literal",
+              "flagScrollbarMode": "",
+              "flagScrollDirection": "",
+              "scrollSnapX": "",
+              "scrollSnapY": "",
+              "checkedStateType": "literal",
+              "disabledStateType": "literal",
+              "states": "",
+              "localStyles": {
+                "objID": "d66784d0-ee00-4eac-f9b5-2244606ffd0e",
+                "definition": {
+                  "MAIN": {
+                    "DEFAULT": {
+                      "text_font": "MONTSERRAT_28",
+                      "text_color": "#FFFFFF",
+                      "align": "CENTER",
+                      "text_align": "CENTER"
+                    }
+                  }
+                }
+              },
+              "group": "",
+              "groupIndex": 0,
+              "text": "Text",
+              "textType": "literal",
+              "longMode": "WRAP",
+              "recolor": false,
+              "useStaticText": true
+            }
+          ],
+          "widgetFlags": "CLICKABLE|PRESS_LOCK|CLICK_FOCUSABLE|GESTURE_BUBBLE|SNAPPABLE|SCROLL_ELASTIC|SCROLL_MOMENTUM|SCROLL_CHAIN_HOR|SCROLL_CHAIN_VER",
+          "hiddenFlagType": "literal",
+          "clickableFlag": true,
+          "clickableFlagType": "literal",
+          "checkedStateType": "literal",
+          "disabledStateType": "literal",
+          "states": "",
+          "localStyles": {
+            "objID": "0b95e126-ed88-484b-9a7c-e135c435986d",
+            "definition": {
+              "MAIN": {
+                "DEFAULT": {
+                  "bg_color": "#000000"
+                }
+              }
+            }
+          },
+          "groupIndex": 0
+        }
+      ],
+      "connectionLines": [],
+      "localVariables": [],
+      "componentGroups": [],
+      "userProperties": [],
+      "name": "shutdown",
+      "left": 0,
+      "top": 0,
+      "width": 410,
+      "height": 502,
+      "isUsedAsUserWidget": false,
+      "createAtStart": true,
+      "deleteOnScreenUnload": false
     }
   ],
   "userWidgets": [],
@@ -4487,7 +4487,7 @@
   "fonts": [
     {
       "objID": "0981a160-f091-4d2c-ce3b-af8dcee29cc5",
-      "name": "Clock96",
+      "name": "clock_96",
       "renderingEngine": "LVGL",
       "source": {
         "objID": "f163f7aa-08fd-4329-9583-80e95a9e7377",
@@ -4501,7 +4501,7 @@
       "ascent": 78,
       "descent": 24,
       "glyphs": [],
-      "lvglRanges": "31-127",
+      "lvglRanges": "0x2D,0x30-0x3A",
       "lvglSymbols": "",
       "lvglAdditionalSources": [],
       "lvglGlyphs": {
@@ -4606,64 +4606,6 @@
       }
     },
     {
-      "objID": "9da7cf76-10b1-4bcb-bb42-f0a1a0a0daab",
-      "name": "menu_200",
-      "renderingEngine": "LVGL",
-      "source": {
-        "objID": "e03dd134-0ed6-4a31-9728-98d7c4d6c2f6",
-        "filePath": "meshcore_menu.ttf",
-        "size": 200
-      },
-      "embeddedFontFile": "AAEAAAAKAIAAAwAgT1MvMiTfNx8AAAEoAAAAYGNtYXAADOBeAAABpAAAADRnbHlmkLQiWgAAAfQAAEciaGVhZDGwitYAAACsAAAANmhoZWEH9gQgAAAA5AAAACRobXR4BoQDrQAAAYgAAAAcbG9jYXyPiuIAAAHYAAAAHG1heHAAFQWTAAABCAAAACBuYW1l0lrpZQAASRgAAAF3cG9zdCbQ7Z4AAEqQAAAAowABAAAAAQAAzmFcZV8PPPUAAwPoAAAAAOdGovwAAAAA50ai/ABbAFsDsgOjAAAAAwACAAAAAAAAAAEAAAPoAAAAAAPoAFsANgOyAAEAAAAAAAAAAAAAAAAAAAABAAEAAAANBZEABwAAAAAAAgAAAAAAAAAAAAAAAAAAAAAAAwPoAZAABQAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAPz8/PwAA4ADgCwPoAAAAAAPoAAAAAAAAAAAAAAAAAAAAAAAgAAAD6AAAAFsAWwB2AKYAbgDMAJQAbgBuAPEAWwCBAAAAAgAAAAMAAAAUAAMAAQAAABQABAAgAAAABAAEAAEAAOAL//8AAOAA//8gAQABAAAAAAAAAAADBAfODC8P5BMZE9QZ/BxTHtkfeCFuI5EAAwBbAFsDjQNnAQ0BoQK7AAA3NS8INS8ENSc1JzUnNS8CNS8CNSc1JzUnNSc9Aic9Dzc1NTc1NzU3NzU3NT8CNT8CNT8UMz8IMzczNzM3OwQhOwQXMxczFzMfCDMfFBUfAhUfAhUXFRcXFRcVFxUVFx0CERUVBxUVBxUHFQcHFQcVDwIVDwIVDxQjDwgjByMHIwcrBCEPBCMjLwkBISMjByMHIwcjDxAVBxUHHQQHHQUXFRUXFRcVFxUfAxUfBzMfCBUVPwQzITMzNzM3MzczPxA1NzU3PQIRPQInNSc1LxAjJyMnIycjFy8INTU/CTMzHxUVHwQVFxUXFRcVHwIVHwIVFxUXFRcVFx0CFx0LERUVBxUVBxUHFQcHFQcVDwIVDwIVDxQjDwgjByMHIwcrBRUVDwkjLwQjIy8JNTU/CTsCHwM1NT8JOwM3MzczNzM/EDU3NTc9AhE1Nz0FJzU1JzUnNSc1LwM1LweBAgECAQIBAgECAgEBAQICAgIBAQEBAQEBAQEBAQEBAQEBAgEBAgIBAgIBAgEDAQIBAwECAQMBAwIDAQMBAwIDAgMBBAEEAQQCAwIEAQQCBAEEAQHCAQQBBAIEAQQCAwIEAQQBBAEDAgMCAwEDAQMCAwEDAQIBAwECAQMBAgECAgECAgEBAgEBAQEBAQEBAQECAQECAgECAgECAQMBAgEDAQIBAwEDAgMBAwEDAgMCAwEEAQQBBAIDAgQBBAIEAQQB/uCyBAQEBQQEBQQEBAMDAwIBAQIJ/j4CAgICAgICAgICAQICAQIBAgEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAgEBAQECAgMEAgMCAQGFBAQEBAUBLAICAgICAgICAgIBAgIBAgECAQEBAQEBAQEBAQEBAQEBAQEBAQECAQIBAgIBAgICAgICAgICrAICAwQCAwIBAQEBAgMDAwQEBAQFBAUEBAIBAwECAQIBAgECAQIBAgECAQICAQEBAgICAgEBAQEBAQEBAQEBAQEBAQECAQECAgECAgECAQMBAgEDAQIBAwEDAgMBAwEDAgMCAwEEAQQBBAIDAgQBBAIEAQQBBAEBAgMDAwQEBAQFBAUEBLNoBAQEBAQDAwMCAQEBAQIDAwMEBAQEBHEFBAQEiQEBAgMDAwQEBAQEJgICAgICAgICAgIBAgIBAgECAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQECAQEB7s8CAQIBAgECAQIBAgECAQIBAwECAQMBAgEDAQMBAgEDAQMBAwEDAQMBAwEDAQMBAwEDAQMBAd8BBAIEAQQCBAEEAQQCAwIDAgMBBAEDAgMBAwEDAQMBAwECAgIBAgECAQIBAgIBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAgIBAgECAQIBAgICAQMBAwEDAQMBAwIDAQQBAwIDAgMCBAEEAQQCBAEEAgQB/tQEAgQBBAIEAQQBBAIDAgMCAwEEAQMCAwEDAQMBAwEDAQICAgECAQIBAgECAgEBAQEBAQEBAQEBjwICAgEBAQIDAgQDBAUEAjsBAQEBAQEBAQIBAQIBAgECAgIBAgICAgICAgPgBAICAgECAQIBAgECAQECAQIBAQIBAQEBAgEBAQEBAQEDAwMEBAQEBZpqAgMBAQEBAQEBAQEBAgEBAgECAQICAgECAgICAgICAwErAwICAgICAgIBAgICAQIBAgEBAgEBAQEBAQEBlAEBAwMDBAQEBAUEBQQEAwQCAwIBAQEBAgIBAQEBAQIBAQECAQIBAgECAQIBAgECAQIBAwECAQMBAgEDAQMBAgEDAQMBAwEDAQMBAwEDAQMBAwEDAQMBAf7VBAIEAQQCBAEEAQQCAwIDAgMBBAEDAgMBAwEDAQMBAwECAgIBAgECAQIBAgIBAQEBAQEBAQEBAU8EBQQEBAMDAgICAQEBAQJsAQECAwMDBAQEBAUEBAQEBAMDAwIBAQEBA1E1BAQEBAQDAwMCAQEBAQEBAQEBAQIBAQIBAgECAgIBAgICAgICAgMBKwQCAgIBAgECAQIBAgEBAgECAQECAQEBAQIBAQEBAQAFAFsAgQONA1QBPwHfAs4DxQRWAAABHQYHFRUHBxUHFQcVDwQVDwoVBxUHFQ8GIwcjByMPCiMPBCMHIwcjBwcjIwcrCCcjIycnIycjJyMvBCMvCiMnIycjLwY1JzUnNS8KNS8ENSc1JzUnJzU1Jz0INzU1Nzc1NzU3NT8ENT8KNTc1NzU/BjM3MzczPwozPwQzNzM3Mzc3MzM3OwgXMzMXFzMXMxczHwQzHwozFzMXMx8GFRcVFxUfChUfBBUXFRcVFxcVFRcVBz0DJzUvHyMnKwMHIw8fFQcdAxcVHx8zFzsDNzM/HzU3Lwo1Jzc1PwgzMx8GMxczHxAVHwQVHwYVHwIVFxUXFR8CFRcVFxUXFRcdCAcVBxUHFQcVDwIVBxUHFQ8CFQ8GFQ8EFQ8MIw8IIw8CIyMvCDUnNzU/IjU1NzU1JzU1LxYBDwIVFQcVDwgjIy8INSc1NTc9Ajc1NzU3NTc1PwQ1NzU/GjM3Mz8CMzczNzM3Mzc7BRczFzMXMxczHwIzFzMfGhUXFR8EFRcVFxUXFRcdAhcVFQcVDwgjIy8INSc1NS8dKwIPGSUvDjU/CjMXFzMXMxczFzMXMxczHwgzHwoVHxAVFxUXFRcVFxUXHQIHFQ8IIyMvCDUnPQIvFwIoAQEBAQIBAQEBAgIBAgECAQIBAwEDBAQEAQMBBAEEAQQBBAEEAQUBBAEFAQUBBQEFAQUBBQEFAgUBBQEFAgUBBQIFAQUCBQEFAgUBBQEFAgUBBQEFAQUBBQEFAQUBBAEFAQQBBAEEAQQBBAEDAQQEBAMBAwECAQIBAgECAgEBAQECAQEBAQEBAQECAQEBAQICAQIBAgECAQMBAwQEBAEDAQQBBAEEAQQBBAEFAQQBBQEFAQUBBQEFAQUBBQIFAQUBBQIFAQUCBQEFAgUBBQIFAQUBBQIFAQUBBQEFAQUBBQEFAQQBBQEEAQQBBAEEAQQBAwEEBAQDAQMBAgECAQIBAgIBAQEBAgEBAQFDAQEBAQEBAQICAQICAwICAwMCAwMDAwQDAwQDBAMEBAMEBAQEAwQEBAQEAwQEAwQDBAMDBAMDAwMCAwMCAgMCAgECAgEBAQEBAQEBAQEBAQEBAgIBAgIDAgIDAwIDAwMDBAMDBAMEAwQEAwQEBAQEAwQEBAQDBAQDBAMEAwMEAwMDAwIDAwICAwICAQICAQEBAQEBpwMEAwQEBAMDAgICAQECAgIDBAMEBAUEBQQEBQEEAgQBBAIEAQQBBAEEAQMBBAEDAQMBBAMBAwEDAwECAQIBAgIBAgICAQEBAQEBAQEBAQEBAQECAgIBAgIBAgECAQMDAQMBAwQBAwEDAQQBAwEEAQQBBAEEAgQBBAIEAQUEBAUEBQQEAwQDAgICAQECAgIDAwQEBAMEAwMDAwMCAwMCAwICAgICAgECAQEBAQEBAQEBAQEBAQEBAQIBAgICAgICAwIDAwIDAwP+FAEBAQECAgIDAwQEBAUEBAUEBAQDAwICAgEBAgICAwMBAwEEBQUBBQEFAQUBBgEGAgYBBwEHAgcBCAEIAggBCQEJAQkCCAIJAgkCCQIJAgqWAQoCCQIJAgkCCQIIAgkBCQEJAQgCCAEIAQcCBwEHAQYCBgEGAQUBBQEFAQUFBAEDAQMDAgICAQECAgIDAwQEBAUEBAUEBAQDAwICAgEBAQECAgIDAwMEBAQFBQUFBgYGBgYHBwcHBwcICAgIlQgICAgHBwcHBwcGBgYGBgUFBQUEBAQDAwMCAgJLBgcGBwcFBAQDAwMCAQEBAQECAgMDBAQEBAUEBAkBCAIIAQgBCAEHAgcBBwEHAQcBBwEGAQYBBQEGAQUBBQUBBAEEAQMBAwEDAQIBAgECAgIBAQEBAgICAwMEBAQFBAQFBAQEAwMCAgIBAQEBAQICAgMDAwMEAwQFBAUEBQYFBgUGArcCBQEFAgUBBQIFAQUBBQIFAQUBBQEFAQUBBQEFAQQBBQEEAQQBBAEEAQQBAwEEBAQDAQMBAgECAQIBAgIBAQEBAgEBAQEBAQEBAgEBAQECAgECAQIBAgEDAQMEBAQBAwEEAQQBBAEEAQQBBQEEAQUBBQEFAQUBBQEFAQUCBQEFAQUCBQEFAgUBBQIFAQUCBQEFAQUCBQEFAQUBBQEFAQUBBQEEAQUBBAEEAQQBBAEEAQMBBAQEAwEDAQIBAgECAQICAQEBAQIBAQEBAQEBAQIBAQEBAgIBAgECAQIBAwEDBAQEAQMBBAEEAQQBBAEEAQUBBAEFAQUBBQEFAQUBBQEFAgUBBQEFAgUBFAQEAwQEBAQDBAQDBAMEAwMEAwMDAwIDAwICAwICAQICAQEBAQEBAQEBAQEBAQECAgECAgMCAgMDAgMDAwMEAwMEAwQDBAQDBAQEBAMEBAQEBAMEBAMEAwQDAwQDAwMDAgMDAgIDAgIBAgIBAQEBAQEBAQEBAQEBAQICAQICAwICAwMCAwMDAwQDAwQDBAMEBAMEBF4BAgIBAgMDAwQEBAQFBAQFBAMEAgMCAQEBAQIBAgECAwMBAgEDAQMBAwEDAQMBAwEEAQQBAwEEAQQBBQEEAQQBBQEEAgQBBQEFAQUBBQEFAQUBBQEFAgUBBQEFAgUBBQEFAQUBBQEFAQQCBAEFAQQBBQEEAQQBBAEEAQQBBAEDAQQBAwEDAQMBAwEDAwECAQIBAgECAgIBAQECAwMDBAQEBAUEBAQEBAMDAwICAQICAgICAgIDAgMCAwMDAwMDAwQDAwQDBAMEBAMEBAMEBAMEBAMEAwMEAwMDAwMDAwMDAgMCAgMCAv4yCAcICHEEBAQEBAMDAwIBAQEBAgMDAwQEBAQEcQEKAQoBCgEKAQkCCQIIAggCCAIIAQgBCAEIAQcBBwEHAQYBBgEGAQUBBQEEAQQBBAQDAQIDAgEBAQECAwIBAwQEAQQBBAEFAQUBBgEGAQYBBwEHAQcBCAEIAQgBCAIIAggCCAIJAgkBCgEKAQoBCgFxBAQEBAQDAwMCAQEBAQIDAwMEBAQEBHEICAcIBwgHBwcGBwYGBgUGBQUEBQQDBAMCAwICAQEBAQEBAgIDAgMEAwQFBAUFBgUGBgYHBgcHBwhEAwIDAQIBAgIDAwQEBAQFBAQFBAQDAwMCAQEBAQIDAwMEBAQBBAEEAQUBBQYBBQEGAQYBBgEGAgYBBwEHAQgBBwEIAQgBCAEIAggBCAIIAQkBCAIITAQEBAQEAwMDAgEBAQECAwMDBAQEBARLCAcHBwYHBgYHBgYGBQYFBQUFBQQFBAMEAwQABwB2AFsDcgNCAUUBtwG6AkkC2ANnA/YAAAEdBgcdAgcVFQcVBxUHFQcHFQ8CFQ8SIw8DFxUfBBUfAhUVDwgjBycjLwcjDwcjBycjLwg1NT8CNT8ENTcvAyMvEjUvAjUnJzUnNSc1JzU1Jz0CJz0INz0CNzU1NzU3NTc1Nzc1PwI1PxIzPwgzPwMzNzczNzM3MzczNzsCNzsMFzsCFzMXMxczFzMXFzMfAzMfCDMfEhUfAhUXFxUXFRcVFxUVFx0CFxUHPQcjNTUnNSc1Jyc1Iyc1IycjNSMnIycrAicrBwcrAgcjByMVIwcjFQcjFQcHFQcVBxUVIx0MMxUVFxU/BTMzNzMzFzMzHwU1NzU1Mz0DEycHAT8LMx8JHQIPEx8THQIPCSMvDDUvCDUnNSc1JzUnNSc1Jz0ENzU3NTc1NzU3NTc1Pwg1Fzc1PwozMx8KFQ8QFQcVFRcVHxAVDwojIy8KNS8ENSc1JzUnNSc1JzUvAjU1Jz0GNzU1PwI1NzU3NTc1NzU3NT8CBS8JNT8KMzMfChUfBBUXFRcVFxUXFRcVHwIVFRcdBgcVFQ8CFQcVBxUHFQcVBxUPBBUPCiMjLwo1PxA1NzU1JzUvBTcvCj0CPwkzHwwVHwgVFxUXFRcVFxUXFRcdBAcVBxUHFQcVBxUHFQ8IFQ8MIy8JPQI/Ey8HAk4BAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQECAQEBAgECAQIBVAMDAgEBSQEBAQECAwMDBAQEBAQFBAQEBAMDAwJFrkUCAwMDBAQEBAUEBAQEBAMDAwIBAQEBSQEBAgMDVAECAQIBAgEBAQIBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQECAQEBAgECAQIBAQIBAgECAgECAQIBAgEDAQIBAgICAQICAgECAgIBAgICAQICAgECAgIBAgICAQIBAwECAQIBAgECAgECAQIBAQIBAgECAQEBAgEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAUQBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQICAgICAgMCAgICAwICAgICAgEBASU7O/77AQkBCQELAwMEBAQFBAUEBAQDBAIDAQIBAgIDCggJBwcGBgUFBAMDAgEBAQEBAQIDAwQFBQYGBwcJCAoDAgIBAgEDAgQDBAQEBQQFBAQEAwMLAQkBCQEJCAEHAQYBBQEFBQQDAwIBAQIDAwQFBQEFAQYBBwEIhQQEAQQBBQIEAwQEBQQEBQQEBAMDAwIBAQEBAQIDBAMDAwMDAgICAQIBAQEBAQECAQICAgMDAwMDBAMCAQEBAQECAwMDBAQEBQQEBQQEAwQCBQEEAQQEAQMBAwMDAwICAQEBAQEBAQECAgMDAwMBAwFTAwMDAwMEAwIBAQEBAQIDAwMEBAQFBAQFBAQDBAIFAQQBBAQBAwEDAwMDAgIBAQEBAQEBAQICAwMDAwEDAQQEAQQBBQIEAwQEBQQEBQQEBAMDAwIBAQEBAQIDBAMDAwMDAgICAQIBAQEBAQECAQICkgYGBwcJCAoDAgIBAgEDAgQDBAQEBQQFBAQEAwMLAQkBCQEJCAEHAQYBBQEFBQQDAwIBAQIDAwQFBQEFAQYBBwEICQEJAQkBCwMDBAQEBQQFBAQEAwQCAwECAQICAwoICQcHBgYFBQQDAwIBAQEBAQECAwMEBQJpAgIBAgICAQICAgECAgIBAgICAQIBAgICAQIBAgECAQIBAgECAQEBAgECAQEBAgIBAQHKAQMEBAQEBa4EBQQEBQQEAwQDAgICAQECAgIDAwQEp6cEBAMDAgICAQECAgIDBAMEBAUEBAUErgUEBAQEAwHKAQEBAgIBAQECAQIBAQECAQIBAgECAQIBAgECAgIBAgECAgIBAgICAQICAgECAgIBAgICAQICAgECAgIBAgICAQIBAgICAQIBAgECAQIBAgECAQEBAgECAQEBAgIBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQICAQEBAgECAQEBAgECAQIBAgECAQIBAgICAQIBAgICAQICAgECAgIBCAEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQH++I2NAbICDQEMAgwDAwICAQEBAQICAgMEBAQEBAUEBAUDBAwLCwwMDQwNDQ0ODQ0ODQ4ODQ4NDQ4NDQ0MDQwMCwsMBAMFBAQFBAQEBAQDAgICAQEBAQICAwMMAgwBDQINAQ4BDgEOAg4BDwEPAQ8BDwIPAQ8CDwEPAg8BDwIPAQ8CDwEPAQ8BDwEOAg4BDgEOAVkGAgYBBwEGBAMCAgIBAQECAgMDBAQEBAQFBAQEBAYFBgUGBQYGBgYGBgYGBgYGBgYGBgYGBgYGBQYFBgUGBAQEBAUEBAQEBAMDAgIBAQECAgIDBAYBBwEGAgYCBgIHAQcBBwIHAQcCBwEHAgcBCAEIAQcCBwEIAQgBBwIHAQcCBwEHAgcBBwEHAgYpBQYFBgUGBAQEBAUEBAQEBAMDAgIBAQECAgIDBAYBBwEGAgYCBgIHAQcBBwIHAQcCBwEHAgcBCAEIAQcCBwEIAQgBBwIHAQcCBwEHAgcBBwEHAgYCBgIGAQcBBgQDAgICAQEBAgIDAwQEBAQEBQQEBAQGBQYFBgUGBgYGBgYGBgYGBgYGBgYGBgYGQgwNDAwLCwwEAwUEBAUEBAQEBAMCAgIBAQEBAgIDAwwCDAENAg0BDgEOAQ4CDgEPAQ8BDwEPAg8BDwIPAQ8CDwEPAg8BDwIPAQ8BDwEPAQ4CDgEOAQ4BDQINAQwCDAMDAgIBAQEBAgICAwQEBAQEBQQEBQMEDAsLDAwNDA0NDQ4NDQ4NDg4NDg0NDg0NAAQApgBbA0IDjQE/Ad8C0wNJAAABHQMHHQIHFQcVBxUPAhUHFQcVBxUPAhUPBhUPCiMPBiMPAiMHIwcjByMPAiMHIwcjBysCBysEJysCJyMnIycjLwIjJyMnIycjLwIjLwYjLwo1LwY1LwI1JzUnNSc1LwI1JzUnNSc9Aic9BDc9Ajc1NzU3NT8CNTc1NzU3NT8CNT8GNT8KMz8GMz8CMzczNzM3Mz8CMzczNzM3OwI3OwQXOwIXMxczFzMfAjMXMxczFzMfAjMfBjMfChUfBhUfAhUXFRcVFxUfAhUXFRcVFx0CFwc9Ayc1JzUvGSMnIycrBQcjByMPGRUHFQcdBRcVFxUfGTMXMxc7BTczNzM/GTU3NTc1JRUHFQcVDwQVDwQVDwIVBxUHIw8CFQ8DIwcVByMHByMHIw8DFQ8HIwcnIy8HNS8DIycjJycjJzUnIy8DNS8CIyc1JzUvAjUvBDUvBDUnNSc1NzU3NTc1NzU3NT8qMzczNzM3MzczNzMXMxczFzMXMxczHyoVFxUXFRcVFxUXARc/GjUvHSMjDx0VHxgCfwEBAQEBAQECAgICAQICAQIBAgEDAwEDAQIBAwEDAQQBAwEDAQQBBAEDAgMCAwIDAgMCBAEEAQQCBAEEAQQCBAEEAgQBBAIEAQQBBAIEAQQBBAIDAgMCAwIDAgMBBAEEAQMBAwEEAQMBAwECAQMBAwMBAgECAQICAQICAgIBAQEBAQEBAQEBAQEBAQICAgIBAgIBAgECAQMDAQMBAgEDAQMBBAEDAQMBBAEEAQMCAwIDAgMCAwIEAQQBBAIEAQQBBAIEAQQCBAEEAgQBBAEEAgQBBAEEAgMCAwIDAgMCAwEEAQQBAwEDAQQBAwEDAQIBAwEDAwECAQIBAgIBAgICAgEBAQEBAQFEAQEBAQEBAgEBAgECAgICAgICAgIDAgMCAwIDAwIDAwMCAwMDAwIDAwMCAwMCAwIDAgMCAgICAgICAgIBAgEBAgEBAQEBAQEBAQEBAQIBAQIBAgICAgICAgICAwIDAgMCAwMCAwMDAgMDAwMCAwMDAgMDAgMCAwIDAgICAgICAgICAQIBAQIBAQEBAQEBBwEDBAEFAQcIAQkBCgsBDA0NAQ0BDg4PDg4BDg0BDQwBCwELCgoIBwYEAwEDBAQFBAQFBAQDAQMEBgcICgoLAQsBDA0BDQ4BDg4PDg4BDQENDQwBCwoBCQEIBwEFAQQDAQEBAgMEBAEEAQUBBgEGAQcBCAEIAQkBCQIJAgoBCwEMAQwBDAIMAg0BDQINAg4CDgEPAg4CDwIPAg8CDwIPAg8CDgIPAQ4CDgINAg0BDQIMAgwBDAEMAQsBCgIJAgkBCQEIAQgBBwEGAQYBBQEEAQQEAwIBAf6sBgYJCgoMDAwNDg0ODQ4NDQwMCwoKCAgGBQMCAQECAgMEBAUFBgYHCAgICQkKCgoLCwwLDA0MDQ0ODQ4ODQ4NDQwNDAsMCwsKCgoJCQgICAcGBgUFBAQDAgIBAQIDBQYICAoKCwwMDQ0ODQ4NDg0MDAwKCgJEBAIEAQQCBAEEAQQCBAEEAQQCAwIDAgMCAwIDAQQBBAEDAQMBBAEDAQMBAgEDAQMDAQIBAgECAgECAgICAQEBAQEBAQEBAQEBAQECAgICAQICAQIBAgEDAwEDAQIBAwEDAQQBAwEDAQQBBAEDAgMCAwIDAgMCBAEEAQQCBAEEAQQCBAEEAgQBBAIEAQQBBAIEAQQBBAIDAgMCAwIDAgMBBAEEAQMBAwEEAQMBAwECAQMBAwMBAgECAQICAQICAgIBAQEBAQEBAQEBAQEBAQICAgIBAgIBAgECAQMDAQMBAgEDAQMBBAEDAQMBBAEEAQMCAwIDAgMCAwIEAQQBBAIEAQQBBAIECQMDAwIDAwMCAwMCAwIDAgMCAgICAgICAgIBAgEBAgEBAQEBAQEBAQEBAQIBAQIBAgICAgICAgICAwIDAgMCAwMCAwMDAgMDAwMCAwMDAgMDAgMCAwIDAgICAgICAgICAQIBAQIBAQEBAQEBAQEBAQECAQECAQICAgICAgICAgMCAwIDAgMDAgMDAwIGARUDFQMUAxUBFQIUAhQCEwITARQBEgETEgERAREREA8OAQ0NDAsKCQgGAQUFAwIBAgICAQECAgIBAgMFBQEGCAkKCwwNDQEODxAREQERARITARIBFAETAhMCFAIUAhUBFQMUAxUDFQIPAg8CDwIOAg8BDgIOAg0CDQENAgwCDAEMAQwBCwEKAgkCCQEJAQgBCAEHAQYBBgEFAQQBBAQDAgEBAQECAwQEAQQBBQEGAQYBBwEIAQgBCQEJAgkCCgELAQwBDAEMAgwCDQENAg0CDgIOAQ8CDgIPAg8CD/5tBQUICAoKCwwNDg4PEBAQEhESEhMSExMTEhMTEg4NDg0NDA0MCwwLCwoKCgkJCAgIBwYGBQUEBAMCAgEBAgIDBAQFBQYGBwgICAkJCgoKCwsMCwwNDA0NDg0OEhMTEhMTExITEhIREhAQEA8ODg0MCwoKCAAABABuAIEDegNnAJcA/wI/At8AAAE7Ah8KPwMzMx8KFRUPBRUfBRUVDwojIy8DDworAi8KDwMjIy8KNTU/BTUvBTU1PwozMx8DPwkXIw8KIyMvAwcfBR0CDwUXPwMzMx8KMz8KMzMfAzcvBT0CPwUnDwMjIy8JFx0DBx0CBxUHFQ8CFQcVBxUHFQ8CFQcVBxUPFiMHIwcjDwIjByMHIwcjDwIjByMHKwIHKwQnKwInIycjLwIjJyMnIycjLwIjJyMnIy8WNSc1JzUvAjUnNSc1JzUvAjUnNSc9Aic9BDc9Ajc1NzU/AjU3NTc1NzU/AjU3NTc1PxYzNzM3Mz8CMzczNzM3Mz8CMzczNzsCNzsEFzsCFzMXMx8CMxczFzMXMx8CMxczFzMfFhUXFRcVHwIVFxUXFRcVHwIVFxUXHQIXBz0DJzUvHSMnKwUHIw8dFQcdBRcVHx0zFzsFNzM/HTU3NQGlBJYEBQQEBAMDAgICGS1WBAQEBQQFBAQEAwMCSwICAQECAQMDSEgDAwECAQECAksCAwMEBAQFBAUEBARWLRkCAgIDAwQEBAUElgQFBAQEAwMCAgIZLVYEBAQFBAUEBAQDAwJLAgIBAQIBAwNISAMDAQIBAQICSwIDAwQEBAUEBQQEBFYtGQICAgMDBAQEhWIXAgICAwMDBEsEBQUEBQQESC1AAwICAgEBAgICA0AtSAQEBQQFBQRLBAMDAwICAhdiFwICAgMDAwRLBAUFBAUEBEgtQAMCAgIBAQICAgNALUgEBAUEBQUESwQDAwMCAgJSAQEBAQEBAgICAgECAwMDAQIBAwEDAQMBAwEDAQQBAwEEAQQBBAEEAQUBBAEFAQQBBQEFAQQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEAgQCBAEFAQUBBAEFAQQBBQEEAQQBBAEEAQMBBAEDAQMBAwEDAQMBAgEDAwMCAQICAgIBAQEBAQEBAQEBAQECAgICAQIDAwMBAgEDAQMBAwEDAQMBBAEDAQQBBAEEAQQBBQEEAQUBBAEFAQUBBAIEAgQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEAQUBBQEEAQUBBAEFAQQBBAEEAQQBAwEEAQMBAwEDAQMBAwECAQMDAwIBAgICAgEBAQEBAUQBAQEBAQECAQIBAgICAgMCAgMDAgMDAwMDAwMDBAMDBAMDBAMDBAMDBAMDBAMDAwMDAwMDAgMDAgIDAgICAgECAQIBAQEBAQEBAQEBAQECAQIBAgICAgMCAgMDAgMDAwMDAwMDBAMDBAMDBAMDBAMDBAMDBAMDAwMDAwMDAgMDAgIDAgICAgECAQIBAQEBAQEDZwEBAgMDAwQEBGEUMwICAQEBAgMDAwR/BAQFBAUEBAQEA0k2SQMEBAQEBQQFBAR/BAMDAwIBAQECAjMUYQQEBAMDAwIBAQEBAgMDAwQEBGEUMwICAQEBAgMDAwR/BAQFBAUEBAQEA0k2SQMEBAQEBQQFBAR/BAMDAwIBAQECAjMUYQQEBAMDAwIBQlgEBAMDAwMCIgEBAQECK0xAAwQEBAQFUgUEBAQEA0BMKwIBAQEBIgIDAwMDBARYWAQEAwMDAwIiAQEBAQIrTEADBAQEBAVSBQQEBAQDQEwrAgEBAQEiAgMDAwMEBNMEAgQCBAIEAgQCBAIEAgQBBQEFAQQBBQEEAQUBBAEEAQQBBAEDAQQBAwEDAQMBAwEDAQIBAwMDAgECAgICAQEBAQEBAQEBAQEBAgICAgECAwMDAQIBAwEDAQMBAwEDAQQBAwEEAQQBBAEEAQUBBAEFAQQBBQEFAQQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEAgQCBAEFAQUBBAEFAQQBBQEEAQQBBAEEAQMBBAEDAQMBAwEDAQMBAgEDAwMCAQICAgIBAQEBAQEBAQEBAQECAgICAQIDAwMBAgEDAQMBAwEDAQMBBAEDAQQBBAEEAQQBBQEEAQUBBAEFAQUBBAIEAgQCBAIEAgQKAwMEAwMEAwMEAwMDAwMDAwMCAwMCAgMCAgICAQIBAgEBAQEBAQEBAQEBAQIBAgECAgICAwICAwMCAwMDAwMDAwMEAwMEAwMEAwMEAwMEAwMEAwMDAwMDAwMCAwMCAgMCAgICAQIBAgEBAQEBAQEBAQEBAQIBAgECAgICAwICAwMCAwMDAwMDAwMEAwMEAwMAAAMAzACmAxwDQgAxAGMAlQAAARUXEQcVDwcjBycjLwc1JxE3NT8HMzcXMx8GBR8CFREVDwgjBycjLwg1ETU/CTMzHwUFHwIVERUPCCMHJyMvCDURNT8IMzcXMx8EAhUBAQICAgMDBAQEBQQEBQQEBAMDAgICAQECAgIDAwQEBAUEBAUEBAQDAwICAQUCAQEBAQIDAwMEBAQEBQQEBAQEAwMDAgEBAQECAwMDBAQEBAQFBAQEBAMD/fYCAQEBAQIDAwMEBAQEBAUEBAQEAwMDAgEBAQECAwMDBAQEBAUEBAQEBAMDAykFBP2oBAUEBAQDAwICAgEBAgICAwMEBAQFBAJYBAUEBAQDAwICAgEBAgICAwMEBLgEBAQF/mQEBQQEBAMDAgICAQECAgIDAwQEBAUEAZwFBAQEBAMDAwIBAQEBAgMDA3QEBAUE/tQEBQQEBAMDAgICAQECAgIDAwQEBAUEASwEBQQEBAMDAgICAQECAgIDAwAABQCUAO4DVAOjAO4DEAOwBPAFkAAAAQ8CFQ8IIyMvCDUnNzc1PwQ1NzU3NT8CNTc1PwI1PxszNzsFFzMfIBUXFRcVFxUXHQYHFQcVBxUHFQ8CFQ8CFQ8KIy8JPQI/Cz0CJyc1LxIjIwcjDxUzFxUXFRcVFxUXFRcVFxUXFRcVFx0KBxUHFQcVBxUHFQcVBxUHFQcVDwQVDxAVMzMfCBUXFRcVHwIVHwIVFx0GBxUHFQ8EFQ8eIw8CIwcrBCcjJyMnIy8eNS8CNSc1JzUvAjUnNScnNT8KMx8iMxczMz8VNTc9Ai8JNTU/AyMHIwcjBwcjByMjBysCJyMnIycjLwYjJyMnIy8IIy8EIyc1LwIjJyMnNSc1LwQjLwQ1LwI1JzUnIyc1JzUnNSc1JzUnNSc1JzUnNSc9Cjc1NzU3NTc1NzU3NTc1NzU3NT8ENT8aMzczNzczNzMzNzsCFzMXMxczHwYzFzMXMx8IMx8EMxcVHwIzFzMXFRcVHwQzHwQVHwIVFxUHLyAjJysDByMPFxUHFQcdAhcVHyYzFzsDNzM/FzU3NTc9Aic1LwQBFQcVByMHFQcVDwIVDwQjDwQVBxUHIwcjDwIVByMPBCMPCCMHIwcjDwYjByMHIwcrAicjIycjJycjJyMvGjUvBDUnNSc1JzUnNSc1JzUnNSc1Jz0KNzU3NTc1NzU3NTc1NzU3NTc1NzM3NTc1PwI1PwQzPwQ1NzU3MzczPwI1NzM/BDM/CDM3MzczPwYzNzM3Mzc7AhczMxczFxczFzMfGhUfBBUXFRcVFxUXFRcVFxUXFRcVFx0KBxUHFQcVBxUHFQcVBxUHPwk1Nz0CJzUnNS8XIycrAwcjDyYVBx0CFxUXFR8XMxc7AzczPxsCZAEBAgICAgMEAwQEBQQEBQQEBAMDAgICAQEBAQEBAQIDAwMBAwQEAQQEAQUBBAEFAQUBBQIFAgUCBQIFAgYCBQIGAgYCBgMGAgYCBgMGAgYCBwIGAgYCBQIFAgUCBQIEAgQCAwIDAQQBAwECAQIBAgICAQEBAQECAgECAgEDAwEDAgMDAwQEBQQEBQQEBAMEAgMBAgECAwMCAgIBAQEBAQEBAQIBAgECAgIDAgMDAwQDBQQEBAQEBAQEAwQEAwQDBAMEAwMDBAIDAwIDAgKbAQIDAgICAQIBAQEBAQEBAgICAgMCAQIBAwMBAwEDAQQBAwEEAQQBBAIEAwQEBQMEAwMCAgQDAwIBAgEBAQEBAQEBAQECAwECAQMBAwIDAgMCBAIEAgUBBQIGAQYCBgIGAgYCBwIHAgcCBgIHAgcCBwIGAgcCBgIGAgYCBgEGAgUCBQEFAgUBBQEEAQQBBAEEAQMBBAMBAwMDAgECAgEBAQICAgMDBAQEBAQFBAQEBAMDAwIBAQIBAgIDAgMCAwMDAwQDBAMEAwQEAwQEBAQEBAUEBQUFBQUEBQQDBAMDAgMCAgICAQIBAQEBAQECAgIDAwEBAQICAgEEAgUCBAIFAgUCBQIFAgUCBQEGAQUCBQIFAQYBBQEGAQUBBQEFAQUBBQEFAQUBBAEFBQEEAQQBBAUEAQMBAwEDAQMBAwMBAwMCAQIDAgICAQIBAQEBAQEBAgICAgMCAQIBAwMBAwEDAQQBAwEEAQQBBAIEAQQCBAIEAgUCBAIFAgQCBQIFAgUCBQIFAgUBBgEFAgUCBQEGAQUBBgEFAQUBBQEFAQUBBQEFAQQBBQUBBAEEAQQFBAEDAQMBAwEDAQMDAQMDNwICAgIDAgMDAwMDAwQDBAMEBAQDBAQEBAQEBAQDBAQDBAMDBAMDAwIDAwMCAwMCAwICAwICAwICAgICAQIBAQIBAQEBAQEBAQIBAgICAgMCAwMDAwMDBAMEAwQEBAMEBAQEBAQEBAMEBAMEAwMEAwMDAgMDAwIDAwIDAgIDAgIDAgICAgIBAgEBAgEBAQEBAQEBAgG1AwIBAgMDAQMDAQMBAwEDAQMBBAUEAQQBBAEFBQEEAQUBBQEFAQUBBQEFAQUBBgEFAQYBBQIFAgUBBgEFAgUCBQIFAgUCBQIEAgUCBAIFAgQCBAIEAQQCBAEEAQQBAwEEAQMBAwEDAwECAQIDAgICAgEBAQEBAQECAQICAgMCAQIDAwEDAwEDAQMBAwEDAQQFBAEEAQQBBQUBBAEFAQUBBQEFAQUBBQEFAQYBBQEGAQUCBQIFAQYBBQIFAgUCBQIFAgUCBAIFAgQCBQIEAgQCBAEEAgQBBAEEAQMBBAEDAQMBAwMBAgECAwICAgIBAQEBAQEBAgECAkkCAgICAQIBAQEBAQEBAQIBAQIBAgICAgIDAgIDAgIDAgMDAgMDAwIDAwMEAwMEAwQEAwQEBAQEBAQEAwQEBAMEAwQDAwMDAwMCAwICAgIBAgEBAQEBAQEBAgEBAgECAgICAgMCAgMCAgMCAwMCAwMDAgMDAwQDAwQDBAQDBAQEBAQEBAQDBAQEAwQDBAMDAwMDAwIDDQcICAQEBAQDAwMCAQEBAQIDAwMEBAQEBQQJAQkBCQEIAgcCBwIHAQcCBwEGAgYBBgEGAQUCBQEEAgQBBAEDAQMBAwECAQIBAQEBAQEBAQEBAQIBAgECAQMBAwIDAgMCBAIEAgQCBQEFAgUCBgIFAgYBBgIGAgYCBgEHAQcBBwEHAgYCBwEHAQcBBwEHAQcCBwMEAwMCAgEBAQECAgIDBAQEBAQFBAQFBgYGBgUGBQYFBQUEBQQEBAQEAwMDAwIDAgICAgIBAgEBAQEBAQEBAgICAgMCBAMEBAQFBQYFBgYHLAcBBwEHAQcBBwEHAQcBBwEHAQcBBwEHAQcBBwEHAQcBBgEHAQYBBwEGAQYBBgEGAQYBBQEFAgQCBAIEAQUBBAEEAQQBAwEDAQEBAwIDAwQECQEJAQgBCQEIAQgCBwIHAgcCBwIHAgcBBwIGAgcBBwEGAgYCBQIFAgUCBAIFAQQCBAEEAQMBAwEDAQIBAgECAQEBAQEBAgIBAgEDAQMBAwIEAQQBBQEFAgUCBQIGAQcBBwEIAQgBCAEIAggBCQEKAQoBCgEKBAUEBAQEAwMDAgEBAQECAgIDAwQEBAQKCQkICAcHBwcGBQUFBAQEAwMDAgICAQIBAQEBAQECAgICAgIDAwIDBAMDBAQEBQQFBQYFBgcGBwcHBwgIBAQFBAQFAwMCAgEBAQEBAQEBAQEBAQECAwMDAQMBAwEDAQQEAQQBBQUBBQEFBgYBBQEGAQYBBgcBBgEGAQcBBgEHAQcHAQcBBwEHAQcBBwEHAQcBBwEHAQcBBwEHAQcBBwEHAQYBBwEGAQcBBgEGAQYBBgEGAQUBBQIEAgQCBAEFAQQBBAEEAQMBAwEDAQIBAgECAQICAQEBAQEBAQEBAQEBAQIDAwMBAwEDAQMBBAQBBAEFBQEFAQUGBgEFAQYBBgEGBwEGAQYBBwEGAQcBMAYGBgcGBQYGBgUFBgUEBQUEBAQEAwMDAwMCAgICAQEBAQEBAQEBAgECAgICAgMDAwMEBAQEBAUEBQUGBQYFBgYGBgYGBwYGBgcGBgYGBwYFBgYGBQUGBQQFBQQEBAQDAwMDAwICAgIBAQEBAQEBAQECAQICAgICAwMDAwQEBAQEBQQFBQYFBgUGBgYGBgYHBgYGB/7tAQcBBwcBBwEGAQcBBgEGAQcGAQYBBgEFAQYGBQEFAQUFAQQBBAQBAwEDAQMBAwMDAgEBAQEBAQEBAQEBAQECAgECAQIBAgEDAQMBAwEEAQQBBAEFAQQCBAIEAgUBBQEGAQYBBgEGAQYBBwEGAQcBBgEHAQcBBwEHAQcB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BwEHAQgBCAEJAQkBCgEKAQoBCwELAQwBDAEMAQwCDAENAQ0CDQEOAQ0CDQINAg4BDgEOAQ4CDgEOAQ4BDgINAg0CDQEOAQ0CDQENAQwCDAEMAQwBDAELAQsBCgEKAQoBCQEJAQgBCAEHAQcBBgEGBgEFBQQBAwMBAgICAQECAgIBAwMBBAUFAQYGAQYBBwEHAQgBCAEJAQkBCgEKAQoBCwELAQwBDAEMAQwCDAENAQ0CDQEOAQ0CDQINAg4BDgEOAQ4CDgEOAQ4BDgINAg0CDQEOAQ0CDQENAQwCDAEMAQwBDAELAQsBCgEKAQoBCQEJAQgBCAEHAQcBBgEGBgEFBQQBAwMBAgICRAEBAQEDAgQDBAUFBgYGBwcICAgJCQoJCgsKCwwLDAsMDA0MDQwNDA0NDA0MDQwNDAwLDAsMCwoLCgkKCQkICAgHBwYGBgUFBAMEAgMBAQEBAQEDAgQDBAUFBgYGBwcICAgJCQoJCgsKCwwLDAsMDA0MDQwNDA0NDA0MDQwNDAwLDAsMCwoLCgkKCQkICAgHBwYGBgUFBAMEAgMB/qECAQECAgIDAwQEBAUEBAUEBAQDAwICAgEBAgICAwMEBAQFBAQFBAQEAwMCAo8BAQECAwMDBAQEBAUEBAQEBAMDAwIBAQEBAgMDAwQEBAQEBQQEBAQDAwMCjAEOAg4BDgEOAQ4CDQINAg0BDgENAg0BDQEMAgwBDAEMAQwBCwELAQoBCgEKAQkBCQEIAQgBBwEHAQYBBgYBBQUEAQMDAQICAgEBAgICAQMDAQQFBQEGBgEGAQcBBwEIAQgBCQEJAQoBCgEKAQsBCwEMAQwBDAEMAgwBDQENAg0BDgENAg0CDQIOAQ4BDgEOAg4BDgEOAQ4CDQINAg0BDgENAg0BDQEMAgwBDAEMAQwBCwELAQoBCgEKAQkBCQEIAQgBBwEHAQYBBgYBBQUEAQMDAQICAgEBAgICAQMDAQQFBQEGBgEGAQcBBwEIAQgBCQEJAQoBCgEKAQsBCwEMAQwBDAEMAgwBDQENAg0BDgENAg0CDQIOAQ4BNwwNDQwNDA0MDQwMCwwLDAsKCwoJCgkJCAgIBwcGBgYFBQQDBAIDAQEBAQEBAwIEAwQFBQYGBgcHCAgICQkKCQoLCgsMCwwLDAwNDA0MDQwNDQwNDA0MDQwMCwwLDAsKCwoJCgkJCAgIBwcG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BAMDAwECAQEBAQICAgMEAwQFBQUGBgcGCAcICQgKAwMCAgEBAQEBAgMDBAMEBQQEBQQEBAQKAQoKAQkJAQgBBwEHAQcHBgEFAQUFBAEEAwMDAgEBAQECAgMDAQQEAQQBBQEFAQYHAQYBBwEIAQgJAQgBCQEKAQkBCgELAQoBCwELAQwBCwILAgwBDAENAQwCDAIMAg0BDQEOAQ0CDQEOAQ0BDQIMAgwCDAENAQwBDAILAgsBDAELAQsBCgELAQoBCQEKAQkBCAEJCAEIAQcBBgEHBgEFAQUBBAEEBAEDAwICAQEBAQIDAwMEAQQFBQEFAQYHBwEHAQcBCAEJCQEKAesFBAF3BAUEBAQDAwICAgEBAgICAwMEBAQFBP6JBAUEBAQDAwICAgEBAgICAwMEBAEICQEIAwICAQECAgMDBAQEBAUEBAUEAwQDCAgJCAkJCgkKCgoLCgsLCwsLDAsMCwwLDAwLDAsMCwwLCwoLCgoKCQkJCAgICAcHBgYGBQUFBAQDAwICAgEBAQECAgIDAwQEBQUFBgYGBwcICAgICQkJCgoKCwoLCwwLDAsMCwwMCwwLDAsMCwsLCwsKCwoKCgkKCQkICQgIAwQDBAUEBAUEBAQEAwMCAgEBAgIDCAEJAQkBCgEKAQoBCgELAQsBCwILAQwBDAEMAQwBDAIMAQ0BDQEMAgwCDQENAQ0BDQENAgwCDQENAQ0BDQENAQwCDAEMAQwBCwELAQsBCwEKAQkBCgEJAQgBCAEIAQgHAQcBBgYBBQEFAQQBBAQDAQMCAgEBAQEBAQICAwEDBAQBBAEFAQUBBgYBBwEHCAEIAQgBCAEJAQoBCQEKAQsBCwELAQsBDAEMAQwCDAENAQ0BDQENAQ0CDAINAQ0BDQENAQ0CDAIMAQ0BDQEMAgwBDAEMAQwBDAELAgsBCwELAQoBCgEKAQoBCQAAAAAAAAoAfgABAAAAAAABAA0AAAABAAAAAAACAAcADQABAAAAAAADABYAFAABAAAAAAAEABUAKgABAAAAAAAGABQAPwADAAEECQABABoAUwADAAEECQACAA4AbQADAAEECQADACwAewADAAEECQAEACoApwADAAEECQAGACgA0U1lc2hDb3JlIE1lbnVSZWd1bGFyTWVzaENvcmVNZW51LVJlZ3VsYXItMU1lc2hDb3JlIE1lbnUgUmVndWxhck1lc2hDb3JlTWVudS1SZWd1bGFyAE0AZQBzAGgAQwBvAHIAZQAgAE0AZQBuAHUAUgBlAGcAdQBsAGEAcgBNAGUAcwBoAEMAbwByAGUATQBlAG4AdQAtAFIAZQBnAHUAbABhAHIALQAxAE0AZQBzAGgAQwBvAHIAZQAgAE0AZQBuAHUAIABSAGUAZwB1AGwAYQByAE0AZQBzAGgAQwBvAHIAZQBNAGUAbgB1AC0AUgBlAGcAdQBsAGEAcgAAAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAANAAABAgEDAQQBBQEGAQcBCAEJAQoBCwEMAQ0IbWVzc2FnZXMIY29udGFjdHMEbWVzaANncHMIc2V0dGluZ3MKc3RhdGlzdGljcwhhY3Rpdml0eQdjb21wYXNzC2RldmljZV9pbmZvCWJsdWV0b290aAdiYXR0ZXJ5CHNodXRkb3duAA==",
-      "bpp": 4,
-      "threshold": 128,
-      "height": 169,
-      "ascent": 187,
-      "descent": -18,
-      "glyphs": [],
-      "lvglRanges": "0xE000-0xE00B",
-      "lvglSymbols": "",
-      "lvglAdditionalSources": [],
-      "lvglGlyphs": {
-        "encodings": [
-          {
-            "from": 57344,
-            "to": 57355
-          }
-        ],
-        "symbols": ""
-      }
-    },
-    {
-      "objID": "8d480ea2-ab59-422c-b428-be0dd98ee272",
-      "name": "menu_64",
-      "renderingEngine": "LVGL",
-      "source": {
-        "objID": "ae664e3d-2867-4f7c-adb1-4005d50b5fda",
-        "filePath": "meshcore_menu.ttf",
-        "size": 64
-      },
-      "bpp": 4,
-      "threshold": 128,
-      "height": 55,
-      "ascent": 60,
-      "descent": -5,
-      "glyphs": [],
-      "lvglRanges": "0xE000-0xE00B",
-      "lvglSymbols": "",
-      "lvglAdditionalSources": [],
-      "lvglGlyphs": {
-        "encodings": [
-          {
-            "from": 57344,
-            "to": 57355
-          }
-        ],
-        "symbols": ""
-      },
-      "embeddedFontFileIndex": 4
-    },
-    {
       "objID": "5c647480-f005-423b-c9c0-2f6e46858820",
       "name": "menu_110",
       "renderingEngine": "LVGL",
@@ -4672,6 +4614,7 @@
         "filePath": "meshcore_menu.ttf",
         "size": 110
       },
+      "embeddedFontFile": "AAEAAAAKAIAAAwAgT1MvMiTfNx8AAAEoAAAAYGNtYXAADOBeAAABpAAAADRnbHlmkLQiWgAAAfQAAEciaGVhZDGwitYAAACsAAAANmhoZWEH9gQgAAAA5AAAACRobXR4BoQDrQAAAYgAAAAcbG9jYXyPiuIAAAHYAAAAHG1heHAAFQWTAAABCAAAACBuYW1l0lrpZQAASRgAAAF3cG9zdCbQ7Z4AAEqQAAAAowABAAAAAQAAzmFcZV8PPPUAAwPoAAAAAOdGovwAAAAA50ai/ABbAFsDsgOjAAAAAwACAAAAAAAAAAEAAAPoAAAAAAPoAFsANgOyAAEAAAAAAAAAAAAAAAAAAAABAAEAAAANBZEABwAAAAAAAgAAAAAAAAAAAAAAAAAAAAAAAwPoAZAABQAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAPz8/PwAA4ADgCwPoAAAAAAPoAAAAAAAAAAAAAAAAAAAAAAAgAAAD6AAAAFsAWwB2AKYAbgDMAJQAbgBuAPEAWwCBAAAAAgAAAAMAAAAUAAMAAQAAABQABAAgAAAABAAEAAEAAOAL//8AAOAA//8gAQABAAAAAAAAAAADBAfODC8P5BMZE9QZ/BxTHtkfeCFuI5EAAwBbAFsDjQNnAQ0BoQK7AAA3NS8INS8ENSc1JzUnNS8CNS8CNSc1JzUnNSc9Aic9Dzc1NTc1NzU3NzU3NT8CNT8CNT8UMz8IMzczNzM3OwQhOwQXMxczFzMfCDMfFBUfAhUfAhUXFRcXFRcVFxUVFx0CERUVBxUVBxUHFQcHFQcVDwIVDwIVDxQjDwgjByMHIwcrBCEPBCMjLwkBISMjByMHIwcjDxAVBxUHHQQHHQUXFRUXFRcVFxUfAxUfBzMfCBUVPwQzITMzNzM3MzczPxA1NzU3PQIRPQInNSc1LxAjJyMnIycjFy8INTU/CTMzHxUVHwQVFxUXFRcVHwIVHwIVFxUXFRcVFx0CFx0LERUVBxUVBxUHFQcHFQcVDwIVDwIVDxQjDwgjByMHIwcrBRUVDwkjLwQjIy8JNTU/CTsCHwM1NT8JOwM3MzczNzM/EDU3NTc9AhE1Nz0FJzU1JzUnNSc1LwM1LweBAgECAQIBAgECAgEBAQICAgIBAQEBAQEBAQEBAQEBAQEBAgEBAgIBAgIBAgEDAQIBAwECAQMBAwIDAQMBAwIDAgMBBAEEAQQCAwIEAQQCBAEEAQHCAQQBBAIEAQQCAwIEAQQBBAEDAgMCAwEDAQMCAwEDAQIBAwECAQMBAgECAgECAgEBAgEBAQEBAQEBAQECAQECAgECAgECAQMBAgEDAQIBAwEDAgMBAwEDAgMCAwEEAQQBBAIDAgQBBAIEAQQB/uCyBAQEBQQEBQQEBAMDAwIBAQIJ/j4CAgICAgICAgICAQICAQIBAgEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAgEBAQECAgMEAgMCAQGFBAQEBAUBLAICAgICAgICAgIBAgIBAgECAQEBAQEBAQEBAQEBAQEBAQEBAQECAQIBAgIBAgICAgICAgICrAICAwQCAwIBAQEBAgMDAwQEBAQFBAUEBAIBAwECAQIBAgECAQIBAgECAQICAQEBAgICAgEBAQEBAQEBAQEBAQEBAQECAQECAgECAgECAQMBAgEDAQIBAwEDAgMBAwEDAgMCAwEEAQQBBAIDAgQBBAIEAQQBBAEBAgMDAwQEBAQFBAUEBLNoBAQEBAQDAwMCAQEBAQIDAwMEBAQEBHEFBAQEiQEBAgMDAwQEBAQEJgICAgICAgICAgIBAgIBAgECAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQECAQEB7s8CAQIBAgECAQIBAgECAQIBAwECAQMBAgEDAQMBAgEDAQMBAwEDAQMBAwEDAQMBAwEDAQMBAd8BBAIEAQQCBAEEAQQCAwIDAgMBBAEDAgMBAwEDAQMBAwECAgIBAgECAQIBAgIBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAgIBAgECAQIBAgICAQMBAwEDAQMBAwIDAQQBAwIDAgMCBAEEAQQCBAEEAgQB/tQEAgQBBAIEAQQBBAIDAgMCAwEEAQMCAwEDAQMBAwEDAQICAgECAQIBAgECAgEBAQEBAQEBAQEBjwICAgEBAQIDAgQDBAUEAjsBAQEBAQEBAQIBAQIBAgECAgIBAgICAgICAgPgBAICAgECAQIBAgECAQECAQIBAQIBAQEBAgEBAQEBAQEDAwMEBAQEBZpqAgMBAQEBAQEBAQEBAgEBAgECAQICAgECAgICAgICAwErAwICAgICAgIBAgICAQIBAgEBAgEBAQEBAQEBlAEBAwMDBAQEBAUEBQQEAwQCAwIBAQEBAgIBAQEBAQIBAQECAQIBAgECAQIBAgECAQIBAwECAQMBAgEDAQMBAgEDAQMBAwEDAQMBAwEDAQMBAwEDAQMBAf7VBAIEAQQCBAEEAQQCAwIDAgMBBAEDAgMBAwEDAQMBAwECAgIBAgECAQIBAgIBAQEBAQEBAQEBAU8EBQQEBAMDAgICAQEBAQJsAQECAwMDBAQEBAUEBAQEBAMDAwIBAQEBA1E1BAQEBAQDAwMCAQEBAQEBAQEBAQIBAQIBAgECAgIBAgICAgICAgMBKwQCAgIBAgECAQIBAgEBAgECAQECAQEBAQIBAQEBAQAFAFsAgQONA1QBPwHfAs4DxQRWAAABHQYHFRUHBxUHFQcVDwQVDwoVBxUHFQ8GIwcjByMPCiMPBCMHIwcjBwcjIwcrCCcjIycnIycjJyMvBCMvCiMnIycjLwY1JzUnNS8KNS8ENSc1JzUnJzU1Jz0INzU1Nzc1NzU3NT8ENT8KNTc1NzU/BjM3MzczPwozPwQzNzM3Mzc3MzM3OwgXMzMXFzMXMxczHwQzHwozFzMXMx8GFRcVFxUfChUfBBUXFRcVFxcVFRcVBz0DJzUvHyMnKwMHIw8fFQcdAxcVHx8zFzsDNzM/HzU3Lwo1Jzc1PwgzMx8GMxczHxAVHwQVHwYVHwIVFxUXFR8CFRcVFxUXFRcdCAcVBxUHFQcVDwIVBxUHFQ8CFQ8GFQ8EFQ8MIw8IIw8CIyMvCDUnNzU/IjU1NzU1JzU1LxYBDwIVFQcVDwgjIy8INSc1NTc9Ajc1NzU3NTc1PwQ1NzU/GjM3Mz8CMzczNzM3Mzc7BRczFzMXMxczHwIzFzMfGhUXFR8EFRcVFxUXFRcdAhcVFQcVDwgjIy8INSc1NS8dKwIPGSUvDjU/CjMXFzMXMxczFzMXMxczHwgzHwoVHxAVFxUXFRcVFxUXHQIHFQ8IIyMvCDUnPQIvFwIoAQEBAQIBAQEBAgIBAgECAQIBAwEDBAQEAQMBBAEEAQQBBAEEAQUBBAEFAQUBBQEFAQUBBQEFAgUBBQEFAgUBBQIFAQUCBQEFAgUBBQEFAgUBBQEFAQUBBQEFAQUBBAEFAQQBBAEEAQQBBAEDAQQEBAMBAwECAQIBAgECAgEBAQECAQEBAQEBAQECAQEBAQICAQIBAgECAQMBAwQEBAEDAQQBBAEEAQQBBAEFAQQBBQEFAQUBBQEFAQUBBQIFAQUBBQIFAQUCBQEFAgUBBQIFAQUBBQIFAQUBBQEFAQUBBQEFAQQBBQEEAQQBBAEEAQQBAwEEBAQDAQMBAgECAQIBAgIBAQEBAgEBAQFDAQEBAQEBAQICAQICAwICAwMCAwMDAwQDAwQDBAMEBAMEBAQEAwQEBAQEAwQEAwQDBAMDBAMDAwMCAwMCAgMCAgECAgEBAQEBAQEBAQEBAQEBAgIBAgIDAgIDAwIDAwMDBAMDBAMEAwQEAwQEBAQEAwQEBAQDBAQDBAMEAwMEAwMDAwIDAwICAwICAQICAQEBAQEBpwMEAwQEBAMDAgICAQECAgIDBAMEBAUEBQQEBQEEAgQBBAIEAQQBBAEEAQMBBAEDAQMBBAMBAwEDAwECAQIBAgIBAgICAQEBAQEBAQEBAQEBAQECAgIBAgIBAgECAQMDAQMBAwQBAwEDAQQBAwEEAQQBBAEEAgQBBAIEAQUEBAUEBQQEAwQDAgICAQECAgIDAwQEBAMEAwMDAwMCAwMCAwICAgICAgECAQEBAQEBAQEBAQEBAQEBAQIBAgICAgICAwIDAwIDAwP+FAEBAQECAgIDAwQEBAUEBAUEBAQDAwICAgEBAgICAwMBAwEEBQUBBQEFAQUBBgEGAgYBBwEHAgcBCAEIAggBCQEJAQkCCAIJAgkCCQIJAgqWAQoCCQIJAgkCCQIIAgkBCQEJAQgCCAEIAQcCBwEHAQYCBgEGAQUBBQEFAQUFBAEDAQMDAgICAQECAgIDAwQEBAUEBAUEBAQDAwICAgEBAQECAgIDAwMEBAQFBQUFBgYGBgYHBwcHBwcICAgIlQgICAgHBwcHBwcGBgYGBgUFBQUEBAQDAwMCAgJLBgcGBwcFBAQDAwMCAQEBAQECAgMDBAQEBAUEBAkBCAIIAQgBCAEHAgcBBwEHAQcBBwEGAQYBBQEGAQUBBQUBBAEEAQMBAwEDAQIBAgECAgIBAQEBAgICAwMEBAQFBAQFBAQEAwMCAgIBAQEBAQICAgMDAwMEAwQFBAUEBQYFBgUGArcCBQEFAgUBBQIFAQUBBQIFAQUBBQEFAQUBBQEFAQQBBQEEAQQBBAEEAQQBAwEEBAQDAQMBAgECAQIBAgIBAQEBAgEBAQEBAQEBAgEBAQECAgECAQIBAgEDAQMEBAQBAwEEAQQBBAEEAQQBBQEEAQUBBQEFAQUBBQEFAQUCBQEFAQUCBQEFAgUBBQIFAQUCBQEFAQUCBQEFAQUBBQEFAQUBBQEEAQUBBAEEAQQBBAEEAQMBBAQEAwEDAQIBAgECAQICAQEBAQIBAQEBAQEBAQIBAQEBAgIBAgECAQIBAwEDBAQEAQMBBAEEAQQBBAEEAQUBBAEFAQUBBQEFAQUBBQEFAgUBBQEFAgUBFAQEAwQEBAQDBAQDBAMEAwMEAwMDAwIDAwICAwICAQICAQEBAQEBAQEBAQEBAQECAgECAgMCAgMDAgMDAwMEAwMEAwQDBAQDBAQEBAMEBAQEBAMEBAMEAwQDAwQDAwMDAgMDAgIDAgIBAgIBAQEBAQEBAQEBAQEBAQICAQICAwICAwMCAwMDAwQDAwQDBAMEBAMEBF4BAgIBAgMDAwQEBAQFBAQFBAMEAgMCAQEBAQIBAgECAwMBAgEDAQMBAwEDAQMBAwEEAQQBAwEEAQQBBQEEAQQBBQEEAgQBBQEFAQUBBQEFAQUBBQEFAgUBBQEFAgUBBQEFAQUBBQEFAQQCBAEFAQQBBQEEAQQBBAEEAQQBBAEDAQQBAwEDAQMBAwEDAwECAQIBAgECAgIBAQECAwMDBAQEBAUEBAQEBAMDAwICAQICAgICAgIDAgMCAwMDAwMDAwQDAwQDBAMEBAMEBAMEBAMEBAMEAwMEAwMDAwMDAwMDAgMCAgMCAv4yCAcICHEEBAQEBAMDAwIBAQEBAgMDAwQEBAQEcQEKAQoBCgEKAQkCCQIIAggCCAIIAQgBCAEIAQcBBwEHAQYBBgEGAQUBBQEEAQQBBAQDAQIDAgEBAQECAwIBAwQEAQQBBAEFAQUBBgEGAQYBBwEHAQcBCAEIAQgBCAIIAggCCAIJAgkBCgEKAQoBCgFxBAQEBAQDAwMCAQEBAQIDAwMEBAQEBHEICAcIBwgHBwcGBwYGBgUGBQUEBQQDBAMCAwICAQEBAQEBAgIDAgMEAwQFBAUFBgUGBgYHBgcHBwhEAwIDAQIBAgIDAwQEBAQFBAQFBAQDAwMCAQEBAQIDAwMEBAQBBAEEAQUBBQYBBQEGAQYBBgEGAgYBBwEHAQgBBwEIAQgBCAEIAggBCAIIAQkBCAIITAQEBAQEAwMDAgEBAQECAwMDBAQEBARLCAcHBwYHBgYHBgYGBQYFBQUFBQQFBAMEAwQABwB2AFsDcgNCAUUBtwG6AkkC2ANnA/YAAAEdBgcdAgcVFQcVBxUHFQcHFQ8CFQ8SIw8DFxUfBBUfAhUVDwgjBycjLwcjDwcjBycjLwg1NT8CNT8ENTcvAyMvEjUvAjUnJzUnNSc1JzU1Jz0CJz0INz0CNzU1NzU3NTc1Nzc1PwI1PxIzPwgzPwMzNzczNzM3MzczNzsCNzsMFzsCFzMXMxczFzMXFzMfAzMfCDMfEhUfAhUXFxUXFRcVFxUVFx0CFxUHPQcjNTUnNSc1Jyc1Iyc1IycjNSMnIycrAicrBwcrAgcjByMVIwcjFQcjFQcHFQcVBxUVIx0MMxUVFxU/BTMzNzMzFzMzHwU1NzU1Mz0DEycHAT8LMx8JHQIPEx8THQIPCSMvDDUvCDUnNSc1JzUnNSc1Jz0ENzU3NTc1NzU3NTc1Pwg1Fzc1PwozMx8KFQ8QFQcVFRcVHxAVDwojIy8KNS8ENSc1JzUnNSc1JzUvAjU1Jz0GNzU1PwI1NzU3NTc1NzU3NT8CBS8JNT8KMzMfChUfBBUXFRcVFxUXFRcVHwIVFRcdBgcVFQ8CFQcVBxUHFQcVBxUPBBUPCiMjLwo1PxA1NzU1JzUvBTcvCj0CPwkzHwwVHwgVFxUXFRcVFxUXFRcdBAcVBxUHFQcVBxUHFQ8IFQ8MIy8JPQI/Ey8HAk4BAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQECAQEBAgECAQIBVAMDAgEBSQEBAQECAwMDBAQEBAQFBAQEBAMDAwJFrkUCAwMDBAQEBAUEBAQEBAMDAwIBAQEBSQEBAgMDVAECAQIBAgEBAQIBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQECAQEBAgECAQIBAQIBAgECAgECAQIBAgEDAQIBAgICAQICAgECAgIBAgICAQICAgECAgIBAgICAQIBAwECAQIBAgECAgECAQIBAQIBAgECAQEBAgEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAUQBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQICAgICAgMCAgICAwICAgICAgEBASU7O/77AQkBCQELAwMEBAQFBAUEBAQDBAIDAQIBAgIDCggJBwcGBgUFBAMDAgEBAQEBAQIDAwQFBQYGBwcJCAoDAgIBAgEDAgQDBAQEBQQFBAQEAwMLAQkBCQEJCAEHAQYBBQEFBQQDAwIBAQIDAwQFBQEFAQYBBwEIhQQEAQQBBQIEAwQEBQQEBQQEBAMDAwIBAQEBAQIDBAMDAwMDAgICAQIBAQEBAQECAQICAgMDAwMDBAMCAQEBAQECAwMDBAQEBQQEBQQEAwQCBQEEAQQEAQMBAwMDAwICAQEBAQEBAQECAgMDAwMBAwFTAwMDAwMEAwIBAQEBAQIDAwMEBAQFBAQFBAQDBAIFAQQBBAQBAwEDAwMDAgIBAQEBAQEBAQICAwMDAwEDAQQEAQQBBQIEAwQEBQQEBQQEBAMDAwIBAQEBAQIDBAMDAwMDAgICAQIBAQEBAQECAQICkgYGBwcJCAoDAgIBAgEDAgQDBAQEBQQFBAQEAwMLAQkBCQEJCAEHAQYBBQEFBQQDAwIBAQIDAwQFBQEFAQYBBwEICQEJAQkBCwMDBAQEBQQFBAQEAwQCAwECAQICAwoICQcHBgYFBQQDAwIBAQEBAQECAwMEBQJpAgIBAgICAQICAgECAgIBAgICAQIBAgICAQIBAgECAQIBAgECAQEBAgECAQEBAgIBAQHKAQMEBAQEBa4EBQQEBQQEAwQDAgICAQECAgIDAwQEp6cEBAMDAgICAQECAgIDBAMEBAUEBAUErgUEBAQEAwHKAQEBAgIBAQECAQIBAQECAQIBAgECAQIBAgECAgIBAgECAgIBAgICAQICAgECAgIBAgICAQICAgECAgIBAgICAQIBAgICAQIBAgECAQIBAgECAQEBAgECAQEBAgIBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQICAQEBAgECAQEBAgECAQIBAgECAQIBAgICAQIBAgICAQICAgECAgIBCAEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQH++I2NAbICDQEMAgwDAwICAQEBAQICAgMEBAQEBAUEBAUDBAwLCwwMDQwNDQ0ODQ0ODQ4ODQ4NDQ4NDQ0MDQwMCwsMBAMFBAQFBAQEBAQDAgICAQEBAQICAwMMAgwBDQINAQ4BDgEOAg4BDwEPAQ8BDwIPAQ8CDwEPAg8BDwIPAQ8CDwEPAQ8BDwEOAg4BDgEOAVkGAgYBBwEGBAMCAgIBAQECAgMDBAQEBAQFBAQEBAYFBgUGBQYGBgYGBgYGBgYGBgYGBgYGBgYGBQYFBgUGBAQEBAUEBAQEBAMDAgIBAQECAgIDBAYBBwEGAgYCBgIHAQcBBwIHAQcCBwEHAgcBCAEIAQcCBwEIAQgBBwIHAQcCBwEHAgcBBwEHAgYpBQYFBgUGBAQEBAUEBAQEBAMDAgIBAQECAgIDBAYBBwEGAgYCBgIHAQcBBwIHAQcCBwEHAgcBCAEIAQcCBwEIAQgBBwIHAQcCBwEHAgcBBwEHAgYCBgIGAQcBBgQDAgICAQEBAgIDAwQEBAQEBQQEBAQGBQYFBgUGBgYGBgYGBgYGBgYGBgYGBgYGQgwNDAwLCwwEAwUEBAUEBAQEBAMCAgIBAQEBAgIDAwwCDAENAg0BDgEOAQ4CDgEPAQ8BDwEPAg8BDwIPAQ8CDwEPAg8BDwIPAQ8BDwEPAQ4CDgEOAQ4BDQINAQwCDAMDAgIBAQEBAgICAwQEBAQEBQQEBQMEDAsLDAwNDA0NDQ4NDQ4NDg4NDg0NDg0NAAQApgBbA0IDjQE/Ad8C0wNJAAABHQMHHQIHFQcVBxUPAhUHFQcVBxUPAhUPBhUPCiMPBiMPAiMHIwcjByMPAiMHIwcjBysCBysEJysCJyMnIycjLwIjJyMnIycjLwIjLwYjLwo1LwY1LwI1JzUnNSc1LwI1JzUnNSc9Aic9BDc9Ajc1NzU3NT8CNTc1NzU3NT8CNT8GNT8KMz8GMz8CMzczNzM3Mz8CMzczNzM3OwI3OwQXOwIXMxczFzMfAjMXMxczFzMfAjMfBjMfChUfBhUfAhUXFRcVFxUfAhUXFRcVFx0CFwc9Ayc1JzUvGSMnIycrBQcjByMPGRUHFQcdBRcVFxUfGTMXMxc7BTczNzM/GTU3NTc1JRUHFQcVDwQVDwQVDwIVBxUHIw8CFQ8DIwcVByMHByMHIw8DFQ8HIwcnIy8HNS8DIycjJycjJzUnIy8DNS8CIyc1JzUvAjUvBDUvBDUnNSc1NzU3NTc1NzU3NT8qMzczNzM3MzczNzMXMxczFzMXMxczHyoVFxUXFRcVFxUXARc/GjUvHSMjDx0VHxgCfwEBAQEBAQECAgICAQICAQIBAgEDAwEDAQIBAwEDAQQBAwEDAQQBBAEDAgMCAwIDAgMCBAEEAQQCBAEEAQQCBAEEAgQBBAIEAQQBBAIEAQQBBAIDAgMCAwIDAgMBBAEEAQMBAwEEAQMBAwECAQMBAwMBAgECAQICAQICAgIBAQEBAQEBAQEBAQEBAQICAgIBAgIBAgECAQMDAQMBAgEDAQMBBAEDAQMBBAEEAQMCAwIDAgMCAwIEAQQBBAIEAQQBBAIEAQQCBAEEAgQBBAEEAgQBBAEEAgMCAwIDAgMCAwEEAQQBAwEDAQQBAwEDAQIBAwEDAwECAQIBAgIBAgICAgEBAQEBAQFEAQEBAQEBAgEBAgECAgICAgICAgIDAgMCAwIDAwIDAwMCAwMDAwIDAwMCAwMCAwIDAgMCAgICAgICAgIBAgEBAgEBAQEBAQEBAQEBAQIBAQIBAgICAgICAgICAwIDAgMCAwMCAwMDAgMDAwMCAwMDAgMDAgMCAwIDAgICAgICAgICAQIBAQIBAQEBAQEBBwEDBAEFAQcIAQkBCgsBDA0NAQ0BDg4PDg4BDg0BDQwBCwELCgoIBwYEAwEDBAQFBAQFBAQDAQMEBgcICgoLAQsBDA0BDQ4BDg4PDg4BDQENDQwBCwoBCQEIBwEFAQQDAQEBAgMEBAEEAQUBBgEGAQcBCAEIAQkBCQIJAgoBCwEMAQwBDAIMAg0BDQINAg4CDgEPAg4CDwIPAg8CDwIPAg8CDgIPAQ4CDgINAg0BDQIMAgwBDAEMAQsBCgIJAgkBCQEIAQgBBwEGAQYBBQEEAQQEAwIBAf6sBgYJCgoMDAwNDg0ODQ4NDQwMCwoKCAgGBQMCAQECAgMEBAUFBgYHCAgICQkKCgoLCwwLDA0MDQ0ODQ4ODQ4NDQwNDAsMCwsKCgoJCQgICAcGBgUFBAQDAgIBAQIDBQYICAoKCwwMDQ0ODQ4NDg0MDAwKCgJEBAIEAQQCBAEEAQQCBAEEAQQCAwIDAgMCAwIDAQQBBAEDAQMBBAEDAQMBAgEDAQMDAQIBAgECAgECAgICAQEBAQEBAQEBAQEBAQECAgICAQICAQIBAgEDAwEDAQIBAwEDAQQBAwEDAQQBBAEDAgMCAwIDAgMCBAEEAQQCBAEEAQQCBAEEAgQBBAIEAQQBBAIEAQQBBAIDAgMCAwIDAgMBBAEEAQMBAwEEAQMBAwECAQMBAwMBAgECAQICAQICAgIBAQEBAQEBAQEBAQEBAQICAgIBAgIBAgECAQMDAQMBAgEDAQMBBAEDAQMBBAEEAQMCAwIDAgMCAwIEAQQBBAIEAQQBBAIECQMDAwIDAwMCAwMCAwIDAgMCAgICAgICAgIBAgEBAgEBAQEBAQEBAQEBAQIBAQIBAgICAgICAgICAwIDAgMCAwMCAwMDAgMDAwMCAwMDAgMDAgMCAwIDAgICAgICAgICAQIBAQIBAQEBAQEBAQEBAQECAQECAQICAgICAgICAgMCAwIDAgMDAgMDAwIGARUDFQMUAxUBFQIUAhQCEwITARQBEgETEgERAREREA8OAQ0NDAsKCQgGAQUFAwIBAgICAQECAgIBAgMFBQEGCAkKCwwNDQEODxAREQERARITARIBFAETAhMCFAIUAhUBFQMUAxUDFQIPAg8CDwIOAg8BDgIOAg0CDQENAgwCDAEMAQwBCwEKAgkCCQEJAQgBCAEHAQYBBgEFAQQBBAQDAgEBAQECAwQEAQQBBQEGAQYBBwEIAQgBCQEJAgkCCgELAQwBDAEMAgwCDQENAg0CDgIOAQ8CDgIPAg8CD/5tBQUICAoKCwwNDg4PEBAQEhESEhMSExMTEhMTEg4NDg0NDA0MCwwLCwoKCgkJCAgIBwYGBQUEBAMCAgEBAgIDBAQFBQYGBwgICAkJCgoKCwsMCwwNDA0NDg0OEhMTEhMTExITEhIREhAQEA8ODg0MCwoKCAAABABuAIEDegNnAJcA/wI/At8AAAE7Ah8KPwMzMx8KFRUPBRUfBRUVDwojIy8DDworAi8KDwMjIy8KNTU/BTUvBTU1PwozMx8DPwkXIw8KIyMvAwcfBR0CDwUXPwMzMx8KMz8KMzMfAzcvBT0CPwUnDwMjIy8JFx0DBx0CBxUHFQ8CFQcVBxUHFQ8CFQcVBxUPFiMHIwcjDwIjByMHIwcjDwIjByMHKwIHKwQnKwInIycjLwIjJyMnIycjLwIjJyMnIy8WNSc1JzUvAjUnNSc1JzUvAjUnNSc9Aic9BDc9Ajc1NzU/AjU3NTc1NzU/AjU3NTc1PxYzNzM3Mz8CMzczNzM3Mz8CMzczNzsCNzsEFzsCFzMXMx8CMxczFzMXMx8CMxczFzMfFhUXFRcVHwIVFxUXFRcVHwIVFxUXHQIXBz0DJzUvHSMnKwUHIw8dFQcdBRcVHx0zFzsFNzM/HTU3NQGlBJYEBQQEBAMDAgICGS1WBAQEBQQFBAQEAwMCSwICAQECAQMDSEgDAwECAQECAksCAwMEBAQFBAUEBARWLRkCAgIDAwQEBAUElgQFBAQEAwMCAgIZLVYEBAQFBAUEBAQDAwJLAgIBAQIBAwNISAMDAQIBAQICSwIDAwQEBAUEBQQEBFYtGQICAgMDBAQEhWIXAgICAwMDBEsEBQUEBQQESC1AAwICAgEBAgICA0AtSAQEBQQFBQRLBAMDAwICAhdiFwICAgMDAwRLBAUFBAUEBEgtQAMCAgIBAQICAgNALUgEBAUEBQUESwQDAwMCAgJSAQEBAQEBAgICAgECAwMDAQIBAwEDAQMBAwEDAQQBAwEEAQQBBAEEAQUBBAEFAQQBBQEFAQQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEAgQCBAEFAQUBBAEFAQQBBQEEAQQBBAEEAQMBBAEDAQMBAwEDAQMBAgEDAwMCAQICAgIBAQEBAQEBAQEBAQECAgICAQIDAwMBAgEDAQMBAwEDAQMBBAEDAQQBBAEEAQQBBQEEAQUBBAEFAQUBBAIEAgQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEAQUBBQEEAQUBBAEFAQQBBAEEAQQBAwEEAQMBAwEDAQMBAwECAQMDAwIBAgICAgEBAQEBAUQBAQEBAQECAQIBAgICAgMCAgMDAgMDAwMDAwMDBAMDBAMDBAMDBAMDBAMDBAMDAwMDAwMDAgMDAgIDAgICAgECAQIBAQEBAQEBAQEBAQECAQIBAgICAgMCAgMDAgMDAwMDAwMDBAMDBAMDBAMDBAMDBAMDBAMDAwMDAwMDAgMDAgIDAgICAgECAQIBAQEBAQEDZwEBAgMDAwQEBGEUMwICAQEBAgMDAwR/BAQFBAUEBAQEA0k2SQMEBAQEBQQFBAR/BAMDAwIBAQECAjMUYQQEBAMDAwIBAQEBAgMDAwQEBGEUMwICAQEBAgMDAwR/BAQFBAUEBAQEA0k2SQMEBAQEBQQFBAR/BAMDAwIBAQECAjMUYQQEBAMDAwIBQlgEBAMDAwMCIgEBAQECK0xAAwQEBAQFUgUEBAQEA0BMKwIBAQEBIgIDAwMDBARYWAQEAwMDAwIiAQEBAQIrTEADBAQEBAVSBQQEBAQDQEwrAgEBAQEiAgMDAwMEBNMEAgQCBAIEAgQCBAIEAgQBBQEFAQQBBQEEAQUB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AwIBAQIBAgIDAgMCAwMDAwQDBAMEAwQEAwQEBAQEBAUEBQUFBQUEBQQDBAMDAgMCAgICAQIBAQEBAQECAgIDAwEBAQICAgEEAgUCBAIFAgUCBQIFAgUCBQEGAQUCBQIFAQYBBQEGAQUBBQEFAQUBBQEFAQUBBAEFBQEEAQQBBAUEAQMBAwEDAQMBAwMBAwMCAQIDAgICAQIBAQEBAQEBAgICAgMCAQIBAwMBAwEDAQQBAwEEAQQBBAIEAQQCBAIEAgUCBAIFAgQCBQIFAgUCBQIFAgUBBgEFAgUCBQEGAQUBBgEFAQUBBQEFAQUBBQEFAQQBBQUBBAEEAQQFBAEDAQMBAwEDAQMDAQMDNwICAgIDAgMDAwMDAwQDBAMEBAQDBAQEBAQEBAQDBAQDBAMDBAMDAwIDAwMCAwMCAwICAwICAwICAgICAQIBAQIBAQEBAQEBAQIBAgICAgMCAwMDAwMDBAMEAwQEBAMEBAQEBAQEBAMEBAMEAwMEAwMDAgMDAwIDAwIDAgIDAgIDAgICAgIBAgEBAgEBAQEBAQEBAgG1AwIBAgMDAQMDAQMBAwEDAQMBBAUEAQQBBAEFBQEEAQUBBQEFAQUBBQEFAQUBBgEFAQYBBQIFAgUBBgEFAgUCBQIFAgUCBQIEAgUCBAIFAgQCBAIEAQQCBAEEAQQBAwEEAQMBAwEDAwECAQIDAgICAgEBAQEBAQECAQICAgMCAQIDAwEDAwEDAQMBAwEDAQQFBAEEAQQBBQUBBAEFAQUBBQEFAQUBBQEFAQYBBQEGAQUCBQIFAQYBBQIFAgUCBQIFAgUCBAIFAgQCBQIEAgQCBAEEAgQBBAEEAQMBBAEDAQMBAwMBAgECAwICAgIBAQEBAQEBAgECAkkCAgICAQIBAQEBAQEBAQIBAQIBAgICAgIDAgIDAgIDAgMDAgMDAwIDAwMEAwMEAwQEAwQEBAQEBAQEAwQEBAMEAwQDAwMDAwMCAwICAgIBAgEBAQEBAQEBAgEBAgECAgICAgMCAgMCAgMCAwMCAwMDAgMDAwQDAwQDBAQDBAQEBAQEBAQDBAQEAwQDBAMDAwMDAwIDDQcICAQEBAQDAwMCAQEBAQIDAwMEBAQEBQQJAQkBCQEIAgcCBwIHAQcCBwEGAgYBBgEGAQUCBQEEAgQBBAEDAQMBAwECAQIBAQEBAQEBAQEBAQIBAgECAQMBAwIDAgMCBAIEAgQCBQEFAgUCBgIFAgYBBgIGAgYCBgEHAQcBBwEHAgYCBwEHAQcBBwEHAQcCBwMEAwMCAgEBAQECAgIDBAQEBAQFBAQFBgYGBgUGBQYFBQUEBQQEBAQEAwMDAwIDAgICAgIBAgEBAQEBAQEBAgICAgMCBAMEBAQFBQYFBgYHLAcBBwEHAQcBBwEHAQcBBwEHAQcBBwEHAQcBBwEHAQcBBgEHAQYBBwEGAQYBBgEGAQYBBQEFAgQCBAIEAQUBBAEEAQQBAwEDAQEBAwIDAwQECQEJAQgBCQEIAQgCBwIHAgcCBwIHAgcBBwIGAgcBBwEGAgYCBQIFAgUCBAIFAQQCBAEEAQMBAwEDAQIBAgECAQEBAQEBAgIBAgEDAQMBAwIEAQQBBQEFAgUCBQIGAQcBBwEIAQgBCAEIAggBCQEKAQoBCgEKBAUEBAQEAwMDAgEBAQECAgIDAwQEBAQKCQkICAcHBwcGBQUFBAQEAwMDAgICAQIBAQEBAQECAgICAgIDAwIDBAMDBAQEBQQFBQYFBgcGBwcHBwgIBAQFBAQFAwMCAgEBAQEBAQEBAQEBAQECAwMDAQMBAwEDAQQEAQQBBQUBBQEFBgYBBQEGAQYBBgcBBgEGAQcBBgEHAQcHAQcBBwEHAQcBBwEHAQcBBwEHAQcBBwEHAQcBBwEHAQYBBwEGAQcBBgEGAQYBBgEGAQUBBQIEAgQCBAEFAQQBBAEEAQMBAwEDAQIBAgECAQICAQEBAQEBAQEBAQEBAQIDAwMBAwEDAQMBBAQBBAEFBQEFAQUGBgEFAQYBBgEGBwEGAQYBBwEGAQcBMAYGBgcGBQYGBgUFBgUEBQUEBAQEAwMDAwMCAgICAQEBAQEBAQEBAgECAgICAgMDAwMEBAQEBAUEBQUGBQYFBgYGBgYGBwYGBgcGBgYGBwYFBgYGBQUGBQQFBQQEBAQDAwMDAwICAgIBAQEBAQEBAQECAQICAgICAwMDAwQEBAQEBQQFBQYFBgUGBgYGBgYHBgYGB/7tAQcBBwcBBwEGAQcBBgEGAQcGAQYBBgEFAQYGBQEFAQUFAQQBBAQBAwEDAQMBAwMDAgEBAQEBAQEBAQEBAQECAgECAQIBAgEDAQMBAwEEAQQBBAEFAQQCBAIEAgUBBQEGAQYBBgEGAQYBBwEGAQcBBgEHAQcBBwEHAQcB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BwEHAQgBCAEJAQkBCgEKAQoBCwELAQwBDAEMAQwCDAENAQ0CDQEOAQ0CDQINAg4BDgEOAQ4CDgEOAQ4BDgINAg0CDQEOAQ0CDQENAQwCDAEMAQwBDAELAQsBCgEKAQoBCQEJAQgBCAEHAQcBBgEGBgEFBQQBAwMBAgICAQECAgIBAwMBBAUFAQYGAQYBBwEHAQgBCAEJAQkBCgEKAQoBCwELAQwBDAEMAQwCDAENAQ0CDQEOAQ0CDQINAg4BDgEOAQ4CDgEOAQ4BDgINAg0CDQEOAQ0CDQENAQwCDAEMAQwBDAELAQsBCgEKAQoBCQEJAQgBCAEHAQcBBgEGBgEFBQQBAwMBAgICRAEBAQEDAgQDBAUFBgYGBwcICAgJCQoJCgsKCwwLDAsMDA0MDQwNDA0NDA0MDQwNDAwLDAsMCwoLCgkKCQkICAgHBwYGBgUFBAMEAgMBAQEBAQEDAgQDBAUFBgYGBwcICAgJCQoJCgsKCwwLDAsMDA0MDQwNDA0NDA0MDQwNDAwLDAsMCwoLCgkKCQkICAgHBwYGBgUFBAMEAgMB/qECAQECAgIDAwQEBAUEBAUEBAQDAwICAgEBAgICAwMEBAQFBAQFBAQEAwMCAo8BAQECAwMDBAQEBAUEBAQEBAMDAwIBAQEBAgMDAwQEBAQEBQQEBAQDAwMCjAEOAg4BDgEOAQ4CDQINAg0BDgENAg0BDQEMAgwBDAEMAQwBCwELAQoBCgEKAQkBCQEIAQgBBwEHAQYBBgYBBQUEAQMDAQICAgEBAgICAQMDAQQFBQEGBgEGAQcBBwEIAQgBCQEJAQoBCgEKAQsBCwEMAQwBDAEMAgwBDQENAg0BDgENAg0CDQIOAQ4BDgEOAg4BDgEOAQ4CDQINAg0BDgENAg0BDQEMAgwBDAEMAQwBCwELAQoBCgEKAQkBCQEIAQgBBwEHAQYBBgYBBQUEAQMDAQICAgEBAgICAQMDAQQFBQEGBgEGAQcBBwEIAQgBCQEJAQoBCgEKAQsBCwEMAQwBDAEMAgwBDQENAg0BDgENAg0CDQIOAQ4BNwwNDQwNDA0MDQwMCwwLDAsKCwoJCgkJCAgIBwcGBgYFBQQDBAIDAQEBAQEBAwIEAwQFBQYGBgcHCAgICQkKCQoLCgsMCwwLDAwNDA0MDQwNDQwNDA0MDQwMCwwLDAsKCwoJCgkJCAgIBwcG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BAMDAwECAQEBAQICAgMEAwQFBQUGBgcGCAcICQgKAwMCAgEBAQEBAgMDBAMEBQQEBQQEBAQKAQoKAQkJAQgBBwEHAQcHBgEFAQUFBAEEAwMDAgEBAQECAgMDAQQEAQQBBQEFAQYHAQYBBwEIAQgJAQgBCQEKAQkBCgELAQoBCwELAQwBCwILAgwBDAENAQwCDAIMAg0BDQEOAQ0CDQEOAQ0BDQIMAgwCDAENAQwBDAILAgsBDAELAQsBCgELAQoBCQEKAQkBCAEJCAEIAQcBBgEHBgEFAQUBBAEEBAEDAwICAQEBAQIDAwMEAQQFBQEFAQYHBwEHAQcBCAEJCQEKAesFBAF3BAUEBAQDAwICAgEBAgICAwMEBAQFBP6JBAUEBAQDAwICAgEBAgICAwMEBAEICQEIAwICAQECAgMDBAQEBAUEBAUEAwQDCAgJCAkJCgkKCgoLCgsLCwsLDAsMCwwLDAwLDAsMCwwLCwoLCgoKCQkJCAgICAcHBgYGBQUFBAQDAwICAgEBAQECAgIDAwQEBQUFBgYGBwcICAgICQkJCgoKCwoLCwwLDAsMCwwMCwwLDAsMCwsLCwsKCwoKCgkKCQkICQgIAwQDBAUEBAUEBAQEAwMCAgEBAgIDCAEJAQkBCgEKAQoBCgELAQsBCwILAQwBDAEMAQwBDAIMAQ0BDQEMAgwCDQENAQ0BDQENAgwCDQENAQ0BDQENAQwCDAEMAQwBCwELAQsBCwEKAQkBCgEJAQgBCAEIAQgHAQcBBgYBBQEFAQQBBAQDAQMCAgEBAQEBAQICAwEDBAQBBAEFAQUBBgYBBwEHCAEIAQgBCAEJAQoBCQEKAQsBCwELAQsBDAEMAQwCDAENAQ0BDQENAQ0CDAINAQ0BDQENAQ0CDAIMAQ0BDQEMAgwBDAEMAQwBDAELAgsBCwELAQoBCgEKAQoBCQAAAAAAAAoAfgABAAAAAAABAA0AAAABAAAAAAACAAcADQABAAAAAAADABYAFAABAAAAAAAEABUAKgABAAAAAAAGABQAPwADAAEECQABABoAUwADAAEECQACAA4AbQADAAEECQADACwAewADAAEECQAEACoApwADAAEECQAGACgA0U1lc2hDb3JlIE1lbnVSZWd1bGFyTWVzaENvcmVNZW51LVJlZ3VsYXItMU1lc2hDb3JlIE1lbnUgUmVndWxhck1lc2hDb3JlTWVudS1SZWd1bGFyAE0AZQBzAGgAQwBvAHIAZQAgAE0AZQBuAHUAUgBlAGcAdQBsAGEAcgBNAGUAcwBoAEMAbwByAGUATQBlAG4AdQAtAFIAZQBnAHUAbABhAHIALQAxAE0AZQBzAGgAQwBvAHIAZQAgAE0AZQBuAHUAIABSAGUAZwB1AGwAYQByAE0AZQBzAGgAQwBvAHIAZQBNAGUAbgB1AC0AUgBlAGcAdQBsAGEAcgAAAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAANAAABAgEDAQQBBQEGAQcBCAEJAQoBCwEMAQ0IbWVzc2FnZXMIY29udGFjdHMEbWVzaANncHMIc2V0dGluZ3MKc3RhdGlzdGljcwhhY3Rpdml0eQdjb21wYXNzC2RldmljZV9pbmZvCWJsdWV0b290aAdiYXR0ZXJ5CHNodXRkb3duAA==",
       "bpp": 4,
       "threshold": 128,
       "height": 93,
@@ -4689,8 +4632,7 @@
           }
         ],
         "symbols": ""
-      },
-      "embeddedFontFileIndex": 4
+      }
     }
   ],
   "bitmaps": [],
