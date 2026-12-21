@@ -8,12 +8,6 @@ namespace watch_ui::application {
         void refresh(){
             const auto gps = services::gps_service::get_status();
 
-            if(gps.continuous_requested){
-                lv_obj_add_state(objects.gps_switch, LV_STATE_CHECKED);
-            }else{
-                lv_obj_remove_state(objects.gps_switch, LV_STATE_CHECKED);
-            }
-
             ui_helpers::set_text(objects.gps_visible_value, gps.satellites_visible);
             ui_helpers::set_text(objects.gps_received_value, gps.satellites_received);
             ui_helpers::set_text(objects.gps_tracked_value, gps.satellites_tracked);
@@ -51,8 +45,6 @@ namespace watch_ui::application {
     void GPSScreen::init() {
         subscribe(EventType::GpsStatusChanged);
         subscribe(EventType::Overflow);
-
-        lv_obj_add_event_cb(objects.gps_switch, gps_switch_cb, LV_EVENT_VALUE_CHANGED, this);
     }
 
     void GPSScreen::on_enter(){
@@ -82,16 +74,6 @@ namespace watch_ui::application {
 
             default:
                 return false;
-        }
-    }
-
-    void GPSScreen::gps_switch_cb(lv_event_t *event){
-        auto *obj = lv_event_get_target_obj(event);
-
-        if(lv_obj_has_state(obj, LV_STATE_CHECKED)){
-            services::gps_service::start_continuous();
-        }else{
-            services::gps_service::stop_continuous();
         }
     }
 }

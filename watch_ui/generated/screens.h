@@ -64,7 +64,6 @@ typedef struct _objects_t {
     lv_obj_t *gps_tracked_value;
     lv_obj_t *gps_used_label;
     lv_obj_t *gps_used_value;
-    lv_obj_t *gps_switch;
     lv_obj_t *gps_elapsed_label;
     lv_obj_t *gps_elapsed_value;
     lv_obj_t *gps_mode_label;

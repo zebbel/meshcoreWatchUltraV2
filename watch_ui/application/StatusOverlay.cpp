@@ -66,15 +66,30 @@ namespace watch_ui::application::status_overlay{
         void set_gps_icon(lv_obj_t *obj) {
             if (!obj) return;
 
-            const auto gps = services::gps_service::get_status();
-            const bool enabled = gps.effective_mode != services::gps_service::Mode::disabled || gps.powered;
-            const bool fix = gps.position.state == services::gps_service::PositionState::live;
+            using namespace services::gps_service;
+            const auto gps = get_status();
+            const bool enabled = gps.effective_mode != Mode::disabled || gps.powered;
+            const bool fix = gps.position.state == PositionState::live;
+            // In On-demand mode the receiver keeps running without UART output
+            // while no view or acquisition needs data. This is not a search.
+            const bool standby = gps.effective_mode == Mode::on_demand && gps.phase == Phase::waiting &&
+                gps.powered && !gps.receiver_streaming && !gps.live_view_requested && !gps.position_requested &&
+                (gps.receiver_state == ReceiverState::standby || gps.receiver_state == ReceiverState::starting);
 
-            const auto color = lv_color_hex(!enabled ? COLOR_DISABLED : fix ? COLOR_FIXED : COLOR_SEARCHING);
-            const char *symbol = !enabled ? ICON_GPS_OFF : fix ? ICON_GPS_FIX : ICON_GPS_SEARCHING;
+            uint32_t color = COLOR_SEARCHING;
+            const char *symbol = ICON_GPS_SEARCHING;
+            if(!enabled){
+                color = COLOR_DISABLED;
+                symbol = ICON_GPS_OFF;
+            }else if(fix){
+                color = COLOR_FIXED;
+                symbol = ICON_GPS_FIX;
+            }else if(standby){
+                color = 0xFFFFFF;
+                symbol = ICON_GPS;
+            }
 
-            ui_helpers::set_text_color(obj, color);
-
+            ui_helpers::set_text_color(obj, lv_color_hex(color));
             ui_helpers::set_text(obj, symbol);
         }
     }

@@ -24,6 +24,11 @@ namespace watch_ui::application {
         void refresh_steps(){
             ui_helpers::set_text(objects.info_steps, daily_steps::get_steps());
         }
+
+        void refresh(){
+            refresh_clock();
+            refresh_steps();
+        }
     }
 
     void InfoScreen::init() {
@@ -35,18 +40,18 @@ namespace watch_ui::application {
     }
 
     void InfoScreen::on_enter(){
-        refresh_clock();
-        refresh_steps();
+        refresh();
     }
 
     void InfoScreen::on_wake(){
-        refresh_clock();
-        refresh_steps();
+        refresh();
     }
 
     bool InfoScreen::on_event(const UIEvent &event) {
         switch (event.type()) {
             case EventType::Overflow:
+                refresh();
+                return true;
             case EventType::MeshCoreStateChanged:
                 refresh_clock();
                 return true;
@@ -58,6 +63,6 @@ namespace watch_ui::application {
     }
 
     void InfoScreen::on_timer(TimerId id){
-        if (id == clock_timer) refresh_clock();
+        if (id == clock_timer) refresh();
     }
 }

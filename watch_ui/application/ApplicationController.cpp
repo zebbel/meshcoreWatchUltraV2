@@ -98,9 +98,11 @@ namespace watch_ui {
                 power_known = true;
             }
 
-            const auto bluetooth_status = hardware::bluetooth::get_status();
-            const bool connected = bluetooth_status.state == hardware::bluetooth::State::connected || bluetooth_status.state == hardware::bluetooth::State::authenticated;
-            if(read_link) pairing = connected && !bluetooth_status.authenticated && bluetooth_status.active_pairing_pin != 0;
+            if(read_link){
+                const auto bluetooth_status = hardware::bluetooth::get_status();
+                const bool connected = bluetooth_status.state == hardware::bluetooth::State::connected || bluetooth_status.state == hardware::bluetooth::State::authenticated;
+                pairing = connected && !bluetooth_status.authenticated && bluetooth_status.active_pairing_pin != 0;
+            }
 
             // Pairing has the highest ordinary-navigation priority.
             if(pairing){

@@ -442,14 +442,6 @@ void create_screen_gps() {
             lv_label_set_text_static(obj, "0");
         }
         {
-            // gps_switch
-            lv_obj_t *obj = lv_switch_create(parent_obj);
-            objects.gps_switch = obj;
-            lv_obj_set_pos(obj, 0, 125);
-            lv_obj_set_size(obj, 80, 40);
-            lv_obj_set_style_align(obj, LV_ALIGN_CENTER, LV_PART_MAIN | LV_STATE_DEFAULT);
-        }
-        {
             // gps_elapsed_label
             lv_obj_t *obj = lv_label_create(parent_obj);
             objects.gps_elapsed_label = obj;

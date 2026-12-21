@@ -1,5 +1,6 @@
 #include "Application.h"
 #include "DailySteps.h"
+#include "Display.h"
 #include "SettingsStore.h"
 #include "StatusOverlay.h"
 #include "Navigation.h"
@@ -50,7 +51,11 @@ namespace watch_ui::application {
     }
 
     bool on_event(const UIEvent &event){
-        if(event.type() == EventType::MotionStatusChanged || event.type() == EventType::Overflow)
+        // Keep the global motion subscription to wake the existing owner pass.
+        // Normally its activity handler reconciles steps; in headless fault
+        // mode the framework dispatches events but skips that handler.
+        if((event.type() == EventType::MotionStatusChanged || event.type() == EventType::Overflow) &&
+           display::get_status().state == display::State::fault)
             daily_steps::update();
         status_overlay::on_event(event);
         // return true prevents the screen on_event() call
