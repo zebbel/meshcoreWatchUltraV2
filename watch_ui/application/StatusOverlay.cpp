@@ -12,7 +12,6 @@
 
 namespace watch_ui::application::status_overlay{
     namespace{
-        constexpr char tag[] = "StatusOverlay";
         bool ready = false;
         lv_obj_t *status_overlay = nullptr;
 

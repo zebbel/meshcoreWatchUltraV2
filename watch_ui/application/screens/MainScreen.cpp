@@ -22,16 +22,15 @@ namespace watch_ui::application {
         struct Item {
             lv_obj_t *slot;
             lv_obj_t *button;
-            const char *name;
         };
 
         // The generated object pointers remain stable when children are reordered.
         void menu_items(Item (&items)[item_count]){
-            items[0] = {objects.messages_slot, objects.messages_button, "Messages"};
-            items[1] = {objects.contacts_slot, objects.contacts_button, "Contacts"};
-            items[2] = {objects.activity_slot, objects.activity_button, "Activity"};
-            items[3] = {objects.gps_slot, objects.gps_button, "GPS"};
-            items[4] = {objects.sleep_slot, objects.sleep_button, "Sleep"};
+            items[0] = {objects.messages_slot, objects.messages_button};
+            items[1] = {objects.contacts_slot, objects.contacts_button};
+            items[2] = {objects.activity_slot, objects.activity_button};
+            items[3] = {objects.gps_slot, objects.gps_button};
+            items[4] = {objects.sleep_slot, objects.sleep_button};
         }
 
         int32_t center_x(const lv_obj_t *obj){

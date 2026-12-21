@@ -4501,7 +4501,7 @@
       "ascent": 78,
       "descent": 24,
       "glyphs": [],
-      "lvglRanges": "0x2D,0x30-0x3A",
+      "lvglRanges": "0x25,0x2D,0x30-0x3A",
       "lvglSymbols": "",
       "lvglAdditionalSources": [],
       "lvglGlyphs": {

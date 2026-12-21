@@ -4,7 +4,6 @@
 #include "UiHelpers.h"
 #include "screens.h"
 #include <cstdio>
-#include <cstring>
 #include <ctime>
 
 namespace watch_ui::application {

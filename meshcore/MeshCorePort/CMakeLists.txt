@@ -24,7 +24,6 @@ idf_component_register(
         "${MESHCORE_ROOT}/src/Mesh.cpp"
         "${MESHCORE_ROOT}/src/Utils.cpp"
         "${MESHCORE_ROOT}/src/Identity.cpp"
-        "${MESHCORE_ROOT}/src/helpers/StaticPoolPacketManager.cpp"
         ${CHAT_SOURCES}
         "${MESHCORE_ROOT}/lib/ed25519/fe.c"
         "${MESHCORE_ROOT}/lib/ed25519/ge.c"

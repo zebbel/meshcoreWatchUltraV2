@@ -3,7 +3,6 @@
 #include "lvgl.h"
 #include <cstdio>
 #include <cstring>
-#include <cstdint>
 #include <stdint.h>
 
 namespace watch_ui::application::ui_helpers {
