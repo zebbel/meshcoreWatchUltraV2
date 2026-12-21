@@ -13,11 +13,11 @@ namespace watch_ui::application {
             ui_helpers::set_text(objects.sleep_percentage_value, sleep_percentage, "%");
             ui_helpers::set_bar(objects.sleep_percentage_bar, sleep_percentage);
 
-            ui_helpers::set_minuts_seconds(objects.sleep_measured_time_value, sleep_status.measured_us / 1000000);
-            ui_helpers::set_minuts_seconds(objects.sleep_sleep_time_value, sleep_status.known_sleep_us / 1000000);
+            ui_helpers::set_minutes_seconds(objects.sleep_measured_time_value, sleep_status.measured_us / 1000000);
+            ui_helpers::set_minutes_seconds(objects.sleep_sleep_time_value, sleep_status.known_sleep_us / 1000000);
 
             const uint64_t outside_sleep_us = sleep_status.measured_us >= sleep_status.known_sleep_us ? sleep_status.measured_us - sleep_status.known_sleep_us : 0;
-            ui_helpers::set_minuts_seconds(objects.sleep_outside_sleep_value, outside_sleep_us / 1000000);
+            ui_helpers::set_minutes_seconds(objects.sleep_outside_sleep_value, outside_sleep_us / 1000000);
 
             ui_helpers::set_text(objects.sleep_window_value, sleep_status.windows);
         }

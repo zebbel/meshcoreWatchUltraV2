@@ -26,7 +26,7 @@ namespace watch_ui::application::ui_helpers {
         return set_text(obj, text);
     }
 
-    inline bool set_minuts_seconds(lv_obj_t *obj, uint32_t value){
+    inline bool set_minutes_seconds(lv_obj_t *obj, uint32_t value){
         char text[24];
         std::snprintf(text, sizeof(text), "%02llu:%02llu", static_cast<unsigned long long>(value / 60), static_cast<unsigned long long>(value % 60));
         return set_text(obj, text);

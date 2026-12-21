@@ -22,15 +22,16 @@ namespace watch_ui::application {
         struct Item {
             lv_obj_t *slot;
             lv_obj_t *button;
+            navigation::ScreenId destination;
         };
 
         // The generated object pointers remain stable when children are reordered.
         void menu_items(Item (&items)[item_count]){
-            items[0] = {objects.messages_slot, objects.messages_button};
-            items[1] = {objects.contacts_slot, objects.contacts_button};
-            items[2] = {objects.activity_slot, objects.activity_button};
-            items[3] = {objects.gps_slot, objects.gps_button};
-            items[4] = {objects.sleep_slot, objects.sleep_button};
+            items[0] = {objects.messages_slot, objects.messages_button, navigation::none};
+            items[1] = {objects.contacts_slot, objects.contacts_button, navigation::none};
+            items[2] = {objects.activity_slot, objects.activity_button, navigation::none};
+            items[3] = {objects.gps_slot, objects.gps_button, SCREEN_ID_GPS};
+            items[4] = {objects.sleep_slot, objects.sleep_button, SCREEN_ID_SLEEP};
         }
 
         int32_t center_x(const lv_obj_t *obj){
@@ -353,20 +354,8 @@ namespace watch_ui::application {
 
         for(const auto &item : items){
             if(item.button == button){
-                if(button == objects.gps_button){
-                    navigation::show(SCREEN_ID_GPS);
-                }
-                else if(button == objects.sleep_button){
-                    navigation::show(SCREEN_ID_SLEEP);
-                }
-                else if(button == objects.messages_button){
-                    // Open Messages screen
-                }
-                else if(button == objects.contacts_button){
-                    // Open Contacts screen
-                }
-                else if(button == objects.activity_button){
-                    // Open Activity screen
+                if(item.destination != navigation::none){
+                    navigation::show(item.destination);
                 }
 
                 return;
