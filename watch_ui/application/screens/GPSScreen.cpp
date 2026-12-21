@@ -5,17 +5,20 @@
 
 namespace watch_ui::application {
     namespace {
-        void refresh_satelites(){
+        void refresh(){
             const auto gps = services::gps_service::get_status();
+
+            if(gps.continuous_requested){
+                lv_obj_add_state(objects.gps_switch, LV_STATE_CHECKED);
+            }else{
+                lv_obj_remove_state(objects.gps_switch, LV_STATE_CHECKED);
+            }
 
             ui_helpers::set_text(objects.gps_visible_value, gps.satellites_visible);
             ui_helpers::set_text(objects.gps_received_value, gps.satellites_received);
             ui_helpers::set_text(objects.gps_tracked_value, gps.satellites_tracked);
             ui_helpers::set_text(objects.gps_used_value, gps.satellites_used);
-
-            char text[20];
-            std::snprintf(text, sizeof(text), "%02u:%02u", static_cast<unsigned>(gps.acquisition_elapsed_seconds / 60), static_cast<unsigned>(gps.acquisition_elapsed_seconds % 60));
-            ui_helpers::set_text(objects.gps_elapsed_value, text);
+            ui_helpers::set_minutes_seconds(objects.gps_elapsed_value, gps.acquisition_elapsed_seconds);
             ui_helpers::set_text(objects.gps_lead_value, gps.wake_lead_ms, " ms");
 
             switch(gps.effective_mode){
@@ -23,7 +26,7 @@ namespace watch_ui::application {
                     ui_helpers::set_text(objects.gps_mode_label, "Off");
                     break;
                 case services::gps_service::Mode::continuous:
-                    ui_helpers::set_text(objects.gps_mode_label, "Continuos");
+                    ui_helpers::set_text(objects.gps_mode_label, "Continuous");
                     break;
                 case services::gps_service::Mode::periodic:
                     ui_helpers::set_text(objects.gps_mode_label, "Periodic");
@@ -54,23 +57,19 @@ namespace watch_ui::application {
 
     void GPSScreen::on_enter(){
         services::gps_service::set_live_view(true);
-        const auto gps = services::gps_service::get_status();
-
-        if(gps.continuous_requested){
-            lv_obj_add_state(objects.gps_switch, LV_STATE_CHECKED);
-        }else{
-            lv_obj_remove_state(objects.gps_switch, LV_STATE_CHECKED);
-        }
-        
-        refresh_satelites();
+        refresh();
     }
 
     void GPSScreen::on_wake(){
         services::gps_service::set_live_view(true);
-        refresh_satelites();
+        refresh();
     }
 
-    void GPSScreen::on_sleep() {
+    void GPSScreen::on_sleep(){
+        services::gps_service::set_live_view(false);
+    }
+
+    void GPSScreen::on_exit(){
         services::gps_service::set_live_view(false);
     }
 
@@ -78,7 +77,7 @@ namespace watch_ui::application {
         switch(event.type()){
             case EventType::GpsStatusChanged:
             case EventType::Overflow:
-                refresh_satelites();
+                refresh();
                 return true;
 
             default:
