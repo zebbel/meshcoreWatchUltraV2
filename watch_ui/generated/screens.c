@@ -32,9 +32,9 @@ void create_screen_main() {
     {
         lv_obj_t *parent_obj = obj;
         {
-            // menu_carousel
+            // main_menu_carousel
             lv_obj_t *obj = lv_obj_create(parent_obj);
-            objects.menu_carousel = obj;
+            objects.main_menu_carousel = obj;
             lv_obj_set_pos(obj, 0, 0);
             lv_obj_set_size(obj, 410, 270);
             lv_obj_set_style_pad_left(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
@@ -59,9 +59,9 @@ void create_screen_main() {
             {
                 lv_obj_t *parent_obj = obj;
                 {
-                    // settings_slot
+                    // main_settings_slot
                     lv_obj_t *obj = lv_obj_create(parent_obj);
-                    objects.settings_slot = obj;
+                    objects.main_settings_slot = obj;
                     lv_obj_set_pos(obj, 0, 0);
                     lv_obj_set_size(obj, 150, 240);
                     lv_obj_set_style_pad_left(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
@@ -75,9 +75,9 @@ void create_screen_main() {
                     {
                         lv_obj_t *parent_obj = obj;
                         {
-                            // settings_button
+                            // main_settings_button
                             lv_obj_t *obj = lv_button_create(parent_obj);
-                            objects.settings_button = obj;
+                            objects.main_settings_button = obj;
                             lv_obj_set_pos(obj, 0, 0);
                             lv_obj_set_size(obj, 140, 210);
                             lv_obj_remove_flag(obj, LV_OBJ_FLAG_SNAPPABLE);
@@ -88,9 +88,9 @@ void create_screen_main() {
                             {
                                 lv_obj_t *parent_obj = obj;
                                 {
-                                    // settings_label
+                                    // main_settings_label
                                     lv_obj_t *obj = lv_label_create(parent_obj);
-                                    objects.settings_label = obj;
+                                    objects.main_settings_label = obj;
                                     lv_obj_set_pos(obj, 0, -12);
                                     lv_obj_set_size(obj, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
                                     lv_obj_set_style_text_font(obj, &lv_font_montserrat_20, LV_PART_MAIN | LV_STATE_DEFAULT);
@@ -99,9 +99,9 @@ void create_screen_main() {
                                     lv_label_set_text_static(obj, "Settings");
                                 }
                                 {
-                                    // settings_icon
+                                    // main_settings_icon
                                     lv_obj_t *obj = lv_label_create(parent_obj);
-                                    objects.settings_icon = obj;
+                                    objects.main_settings_icon = obj;
                                     lv_obj_set_pos(obj, 0, 12);
                                     lv_obj_set_size(obj, 130, 130);
                                     lv_obj_remove_flag(obj, LV_OBJ_FLAG_SCROLLABLE);
@@ -116,9 +116,9 @@ void create_screen_main() {
                     }
                 }
                 {
-                    // gps_slot
+                    // main_gps_slot
                     lv_obj_t *obj = lv_obj_create(parent_obj);
-                    objects.gps_slot = obj;
+                    objects.main_gps_slot = obj;
                     lv_obj_set_pos(obj, 0, 0);
                     lv_obj_set_size(obj, 150, 240);
                     lv_obj_set_style_pad_left(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
@@ -132,9 +132,9 @@ void create_screen_main() {
                     {
                         lv_obj_t *parent_obj = obj;
                         {
-                            // gps_button
+                            // main_gps_button
                             lv_obj_t *obj = lv_button_create(parent_obj);
-                            objects.gps_button = obj;
+                            objects.main_gps_button = obj;
                             lv_obj_set_pos(obj, 0, 0);
                             lv_obj_set_size(obj, 140, 210);
                             lv_obj_remove_flag(obj, LV_OBJ_FLAG_SNAPPABLE);
@@ -145,9 +145,9 @@ void create_screen_main() {
                             {
                                 lv_obj_t *parent_obj = obj;
                                 {
-                                    // gps_label
+                                    // main_gps_label
                                     lv_obj_t *obj = lv_label_create(parent_obj);
-                                    objects.gps_label = obj;
+                                    objects.main_gps_label = obj;
                                     lv_obj_set_pos(obj, 0, -12);
                                     lv_obj_set_size(obj, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
                                     lv_obj_set_style_text_font(obj, &lv_font_montserrat_20, LV_PART_MAIN | LV_STATE_DEFAULT);
@@ -156,9 +156,9 @@ void create_screen_main() {
                                     lv_label_set_text_static(obj, "GPS");
                                 }
                                 {
-                                    // gps_icon
+                                    // main_gps_icon
                                     lv_obj_t *obj = lv_label_create(parent_obj);
-                                    objects.gps_icon = obj;
+                                    objects.main_gps_icon = obj;
                                     lv_obj_set_pos(obj, 0, 12);
                                     lv_obj_set_size(obj, 130, 130);
                                     lv_obj_remove_flag(obj, LV_OBJ_FLAG_SCROLLABLE);
@@ -173,9 +173,9 @@ void create_screen_main() {
                     }
                 }
                 {
-                    // sleep_slot
+                    // main_sleep_slot
                     lv_obj_t *obj = lv_obj_create(parent_obj);
-                    objects.sleep_slot = obj;
+                    objects.main_sleep_slot = obj;
                     lv_obj_set_pos(obj, 0, 0);
                     lv_obj_set_size(obj, 150, 240);
                     lv_obj_set_style_pad_left(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
@@ -189,9 +189,9 @@ void create_screen_main() {
                     {
                         lv_obj_t *parent_obj = obj;
                         {
-                            // sleep_button
+                            // main_sleep_button
                             lv_obj_t *obj = lv_button_create(parent_obj);
-                            objects.sleep_button = obj;
+                            objects.main_sleep_button = obj;
                             lv_obj_set_pos(obj, 0, 0);
                             lv_obj_set_size(obj, 140, 210);
                             lv_obj_remove_flag(obj, LV_OBJ_FLAG_SNAPPABLE);
@@ -202,9 +202,9 @@ void create_screen_main() {
                             {
                                 lv_obj_t *parent_obj = obj;
                                 {
-                                    // sleep_label
+                                    // main_sleep_label
                                     lv_obj_t *obj = lv_label_create(parent_obj);
-                                    objects.sleep_label = obj;
+                                    objects.main_sleep_label = obj;
                                     lv_obj_set_pos(obj, 0, -12);
                                     lv_obj_set_size(obj, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
                                     lv_obj_set_style_text_font(obj, &lv_font_montserrat_20, LV_PART_MAIN | LV_STATE_DEFAULT);
@@ -213,9 +213,9 @@ void create_screen_main() {
                                     lv_label_set_text_static(obj, "Sleep");
                                 }
                                 {
-                                    // sleep_icon
+                                    // main_sleep_icon
                                     lv_obj_t *obj = lv_label_create(parent_obj);
-                                    objects.sleep_icon = obj;
+                                    objects.main_sleep_icon = obj;
                                     lv_obj_set_pos(obj, 0, 12);
                                     lv_obj_set_size(obj, 130, 130);
                                     lv_obj_remove_flag(obj, LV_OBJ_FLAG_SCROLLABLE);
@@ -223,16 +223,16 @@ void create_screen_main() {
                                     lv_obj_set_style_text_align(obj, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN | LV_STATE_DEFAULT);
                                     lv_obj_set_style_text_font(obj, &ui_font_menu_110, LV_PART_MAIN | LV_STATE_DEFAULT);
                                     lv_obj_set_style_text_color(obj, lv_color_hex(0x3d3215), LV_PART_MAIN | LV_STATE_DEFAULT);
-                                    lv_label_set_text_static(obj, "");
+                                    lv_label_set_text_static(obj, "");
                                 }
                             }
                         }
                     }
                 }
                 {
-                    // messages_slot
+                    // main_activity_slot
                     lv_obj_t *obj = lv_obj_create(parent_obj);
-                    objects.messages_slot = obj;
+                    objects.main_activity_slot = obj;
                     lv_obj_set_pos(obj, 0, 0);
                     lv_obj_set_size(obj, 150, 240);
                     lv_obj_set_style_pad_left(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
@@ -246,9 +246,66 @@ void create_screen_main() {
                     {
                         lv_obj_t *parent_obj = obj;
                         {
-                            // messages_button
+                            // main_activity_button
                             lv_obj_t *obj = lv_button_create(parent_obj);
-                            objects.messages_button = obj;
+                            objects.main_activity_button = obj;
+                            lv_obj_set_pos(obj, 0, 0);
+                            lv_obj_set_size(obj, 140, 210);
+                            lv_obj_remove_flag(obj, LV_OBJ_FLAG_SNAPPABLE);
+                            lv_obj_set_style_align(obj, LV_ALIGN_CENTER, LV_PART_MAIN | LV_STATE_DEFAULT);
+                            lv_obj_set_style_bg_color(obj, lv_color_hex(0xfb923c), LV_PART_MAIN | LV_STATE_DEFAULT);
+                            lv_obj_set_style_bg_opa(obj, 255, LV_PART_MAIN | LV_STATE_DEFAULT);
+                            lv_obj_set_style_radius(obj, 28, LV_PART_MAIN | LV_STATE_DEFAULT);
+                            {
+                                lv_obj_t *parent_obj = obj;
+                                {
+                                    // main_activity_label
+                                    lv_obj_t *obj = lv_label_create(parent_obj);
+                                    objects.main_activity_label = obj;
+                                    lv_obj_set_pos(obj, 0, -12);
+                                    lv_obj_set_size(obj, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+                                    lv_obj_set_style_text_font(obj, &lv_font_montserrat_20, LV_PART_MAIN | LV_STATE_DEFAULT);
+                                    lv_obj_set_style_align(obj, LV_ALIGN_BOTTOM_MID, LV_PART_MAIN | LV_STATE_DEFAULT);
+                                    lv_obj_set_style_text_align(obj, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN | LV_STATE_DEFAULT);
+                                    lv_label_set_text_static(obj, "Activity");
+                                }
+                                {
+                                    // main_activity_icon
+                                    lv_obj_t *obj = lv_label_create(parent_obj);
+                                    objects.main_activity_icon = obj;
+                                    lv_obj_set_pos(obj, 0, 12);
+                                    lv_obj_set_size(obj, 130, 130);
+                                    lv_obj_remove_flag(obj, LV_OBJ_FLAG_SCROLLABLE);
+                                    lv_obj_set_style_align(obj, LV_ALIGN_TOP_MID, LV_PART_MAIN | LV_STATE_DEFAULT);
+                                    lv_obj_set_style_text_align(obj, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN | LV_STATE_DEFAULT);
+                                    lv_obj_set_style_text_font(obj, &ui_font_menu_110, LV_PART_MAIN | LV_STATE_DEFAULT);
+                                    lv_obj_set_style_text_color(obj, lv_color_hex(0x3d2815), LV_PART_MAIN | LV_STATE_DEFAULT);
+                                    lv_label_set_text_static(obj, "");
+                                }
+                            }
+                        }
+                    }
+                }
+                {
+                    // main_messages_slot
+                    lv_obj_t *obj = lv_obj_create(parent_obj);
+                    objects.main_messages_slot = obj;
+                    lv_obj_set_pos(obj, 0, 0);
+                    lv_obj_set_size(obj, 150, 240);
+                    lv_obj_set_style_pad_left(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
+                    lv_obj_set_style_pad_top(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
+                    lv_obj_set_style_pad_right(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
+                    lv_obj_set_style_pad_bottom(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
+                    lv_obj_set_style_bg_opa(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
+                    lv_obj_set_style_border_width(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
+                    lv_obj_set_style_radius(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
+                    lv_obj_remove_flag(obj, LV_OBJ_FLAG_CLICKABLE|LV_OBJ_FLAG_SCROLLABLE);
+                    {
+                        lv_obj_t *parent_obj = obj;
+                        {
+                            // main_messages_button
+                            lv_obj_t *obj = lv_button_create(parent_obj);
+                            objects.main_messages_button = obj;
                             lv_obj_set_pos(obj, 0, 0);
                             lv_obj_set_size(obj, 140, 210);
                             lv_obj_remove_flag(obj, LV_OBJ_FLAG_SNAPPABLE);
@@ -259,9 +316,9 @@ void create_screen_main() {
                             {
                                 lv_obj_t *parent_obj = obj;
                                 {
-                                    // messages_label
+                                    // main_messages_label
                                     lv_obj_t *obj = lv_label_create(parent_obj);
-                                    objects.messages_label = obj;
+                                    objects.main_messages_label = obj;
                                     lv_obj_set_pos(obj, 0, -12);
                                     lv_obj_set_size(obj, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
                                     lv_obj_set_style_text_font(obj, &lv_font_montserrat_20, LV_PART_MAIN | LV_STATE_DEFAULT);
@@ -270,9 +327,9 @@ void create_screen_main() {
                                     lv_label_set_text_static(obj, "Messages");
                                 }
                                 {
-                                    // messages_icon
+                                    // main_messages_icon
                                     lv_obj_t *obj = lv_label_create(parent_obj);
-                                    objects.messages_icon = obj;
+                                    objects.main_messages_icon = obj;
                                     lv_obj_set_pos(obj, 0, 12);
                                     lv_obj_set_size(obj, 130, 130);
                                     lv_obj_remove_flag(obj, LV_OBJ_FLAG_SCROLLABLE);
@@ -287,9 +344,9 @@ void create_screen_main() {
                     }
                 }
                 {
-                    // contacts_slot
+                    // main_contacts_slot
                     lv_obj_t *obj = lv_obj_create(parent_obj);
-                    objects.contacts_slot = obj;
+                    objects.main_contacts_slot = obj;
                     lv_obj_set_pos(obj, 0, 0);
                     lv_obj_set_size(obj, 150, 240);
                     lv_obj_set_style_pad_left(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
@@ -303,9 +360,9 @@ void create_screen_main() {
                     {
                         lv_obj_t *parent_obj = obj;
                         {
-                            // contacts_button
+                            // main_contacts_button
                             lv_obj_t *obj = lv_button_create(parent_obj);
-                            objects.contacts_button = obj;
+                            objects.main_contacts_button = obj;
                             lv_obj_set_pos(obj, 0, 0);
                             lv_obj_set_size(obj, 140, 210);
                             lv_obj_remove_flag(obj, LV_OBJ_FLAG_SNAPPABLE);
@@ -316,9 +373,9 @@ void create_screen_main() {
                             {
                                 lv_obj_t *parent_obj = obj;
                                 {
-                                    // contacts_label
+                                    // main_contacts_label
                                     lv_obj_t *obj = lv_label_create(parent_obj);
-                                    objects.contacts_label = obj;
+                                    objects.main_contacts_label = obj;
                                     lv_obj_set_pos(obj, 0, -12);
                                     lv_obj_set_size(obj, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
                                     lv_obj_set_style_text_font(obj, &lv_font_montserrat_20, LV_PART_MAIN | LV_STATE_DEFAULT);
@@ -327,9 +384,9 @@ void create_screen_main() {
                                     lv_label_set_text_static(obj, "Contacts");
                                 }
                                 {
-                                    // contacts_icon
+                                    // main_contacts_icon
                                     lv_obj_t *obj = lv_label_create(parent_obj);
-                                    objects.contacts_icon = obj;
+                                    objects.main_contacts_icon = obj;
                                     lv_obj_set_pos(obj, 0, 12);
                                     lv_obj_set_size(obj, 130, 130);
                                     lv_obj_remove_flag(obj, LV_OBJ_FLAG_SCROLLABLE);
@@ -338,63 +395,6 @@ void create_screen_main() {
                                     lv_obj_set_style_text_font(obj, &ui_font_menu_110, LV_PART_MAIN | LV_STATE_DEFAULT);
                                     lv_obj_set_style_text_color(obj, lv_color_hex(0x153525), LV_PART_MAIN | LV_STATE_DEFAULT);
                                     lv_label_set_text_static(obj, "");
-                                }
-                            }
-                        }
-                    }
-                }
-                {
-                    // activity_slot
-                    lv_obj_t *obj = lv_obj_create(parent_obj);
-                    objects.activity_slot = obj;
-                    lv_obj_set_pos(obj, 0, 0);
-                    lv_obj_set_size(obj, 150, 240);
-                    lv_obj_set_style_pad_left(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
-                    lv_obj_set_style_pad_top(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
-                    lv_obj_set_style_pad_right(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
-                    lv_obj_set_style_pad_bottom(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
-                    lv_obj_set_style_bg_opa(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
-                    lv_obj_set_style_border_width(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
-                    lv_obj_set_style_radius(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
-                    lv_obj_remove_flag(obj, LV_OBJ_FLAG_CLICKABLE|LV_OBJ_FLAG_SCROLLABLE);
-                    {
-                        lv_obj_t *parent_obj = obj;
-                        {
-                            // activity_button
-                            lv_obj_t *obj = lv_button_create(parent_obj);
-                            objects.activity_button = obj;
-                            lv_obj_set_pos(obj, 0, 0);
-                            lv_obj_set_size(obj, 140, 210);
-                            lv_obj_remove_flag(obj, LV_OBJ_FLAG_SNAPPABLE);
-                            lv_obj_set_style_align(obj, LV_ALIGN_CENTER, LV_PART_MAIN | LV_STATE_DEFAULT);
-                            lv_obj_set_style_bg_color(obj, lv_color_hex(0xfb923c), LV_PART_MAIN | LV_STATE_DEFAULT);
-                            lv_obj_set_style_bg_opa(obj, 255, LV_PART_MAIN | LV_STATE_DEFAULT);
-                            lv_obj_set_style_radius(obj, 28, LV_PART_MAIN | LV_STATE_DEFAULT);
-                            {
-                                lv_obj_t *parent_obj = obj;
-                                {
-                                    // activity_label
-                                    lv_obj_t *obj = lv_label_create(parent_obj);
-                                    objects.activity_label = obj;
-                                    lv_obj_set_pos(obj, 0, -12);
-                                    lv_obj_set_size(obj, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
-                                    lv_obj_set_style_text_font(obj, &lv_font_montserrat_20, LV_PART_MAIN | LV_STATE_DEFAULT);
-                                    lv_obj_set_style_align(obj, LV_ALIGN_BOTTOM_MID, LV_PART_MAIN | LV_STATE_DEFAULT);
-                                    lv_obj_set_style_text_align(obj, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN | LV_STATE_DEFAULT);
-                                    lv_label_set_text_static(obj, "Activity");
-                                }
-                                {
-                                    // activity_icon
-                                    lv_obj_t *obj = lv_label_create(parent_obj);
-                                    objects.activity_icon = obj;
-                                    lv_obj_set_pos(obj, 0, 12);
-                                    lv_obj_set_size(obj, 130, 130);
-                                    lv_obj_remove_flag(obj, LV_OBJ_FLAG_SCROLLABLE);
-                                    lv_obj_set_style_align(obj, LV_ALIGN_TOP_MID, LV_PART_MAIN | LV_STATE_DEFAULT);
-                                    lv_obj_set_style_text_align(obj, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN | LV_STATE_DEFAULT);
-                                    lv_obj_set_style_text_font(obj, &ui_font_menu_110, LV_PART_MAIN | LV_STATE_DEFAULT);
-                                    lv_obj_set_style_text_color(obj, lv_color_hex(0x3d2815), LV_PART_MAIN | LV_STATE_DEFAULT);
-                                    lv_label_set_text_static(obj, "");
                                 }
                             }
                         }
@@ -824,7 +824,7 @@ void create_screen_settings() {
             // settings_main_header
             lv_obj_t *obj = lv_label_create(parent_obj);
             objects.settings_main_header = obj;
-            lv_obj_set_pos(obj, -85, -223);
+            lv_obj_set_pos(obj, -71, -223);
             lv_obj_set_size(obj, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
             lv_obj_set_style_text_font(obj, &lv_font_montserrat_28, LV_PART_MAIN | LV_STATE_DEFAULT);
             lv_obj_set_style_text_color(obj, lv_color_hex(0xffffff), LV_PART_MAIN | LV_STATE_DEFAULT);

@@ -4,6 +4,7 @@
 #include "screens.h"
 #include "esp_log.h"
 #include <algorithm>
+#include <array>
 #include <cstdlib>
 
 namespace watch_ui::application {
@@ -13,10 +14,8 @@ namespace watch_ui::application {
         constexpr int32_t full_scale = 256;
         constexpr int32_t neighbor_scale = 141;
         constexpr int32_t min_scale = 102;
-        constexpr uint32_t item_count = 6;
-        constexpr int32_t middle_index = item_count / 2;
         constexpr int32_t drag_slop_px = 8;
-        constexpr int32_t snap_threshold_divisor = 4;
+        constexpr int32_t snap_threshold_px = 30;
         constexpr uint32_t snap_duration_ms = 130;
 
         struct Item {
@@ -25,15 +24,22 @@ namespace watch_ui::application {
             navigation::ScreenId destination;
         };
 
-        // The generated object pointers remain stable when children are reordered.
-        void menu_items(Item (&items)[item_count]){
-            items[0] = {objects.settings_slot, objects.settings_button, SCREEN_ID_SETTINGS};
-            items[1] = {objects.gps_slot, objects.gps_button, SCREEN_ID_GPS};
-            items[2] = {objects.sleep_slot, objects.sleep_button, SCREEN_ID_SLEEP};
-            items[3] = {objects.activity_slot, objects.activity_button, navigation::none};
-            items[4] = {objects.messages_slot, objects.messages_button, navigation::none};
-            items[5] = {objects.contacts_slot, objects.contacts_button, navigation::none};
+        // Map stable EEZ objects to destinations. The EEZ child order, not
+        // this table, defines the cyclic menu order.
+        auto menu_items(){
+            return std::array{
+                Item{objects.main_settings_slot, objects.main_settings_button, SCREEN_ID_SETTINGS},
+                Item{objects.main_gps_slot, objects.main_gps_button, SCREEN_ID_GPS},
+                Item{objects.main_sleep_slot, objects.main_sleep_button, SCREEN_ID_SLEEP},
+                Item{objects.main_messages_slot, objects.main_messages_button, navigation::none},
+                Item{objects.main_contacts_slot, objects.main_contacts_button, navigation::none},
+                Item{objects.main_activity_slot, objects.main_activity_button, navigation::none},
+            };
         }
+
+        constexpr uint32_t item_count = std::tuple_size_v<decltype(menu_items())>;
+        constexpr int32_t middle_index = item_count / 2;
+        static_assert(item_count >= 5, "Carousel needs at least two neighbors on either side");
 
         int32_t center_x(const lv_obj_t *obj){
             lv_area_t area;
@@ -42,7 +48,7 @@ namespace watch_ui::application {
         }
 
         lv_obj_t *nearest_slot(){
-            auto *carousel = objects.menu_carousel;
+            auto *carousel = objects.main_menu_carousel;
             auto *nearest = lv_obj_get_child(carousel, 0);
             const int32_t center = center_x(carousel);
             auto distance = std::abs(center_x(nearest) - center);
@@ -64,17 +70,16 @@ namespace watch_ui::application {
 
         bool within_carousel(int32_t x, int32_t y){
             lv_area_t view;
-            lv_obj_get_coords(objects.menu_carousel, &view);
+            lv_obj_get_coords(objects.main_menu_carousel, &view);
             return x >= view.x1 && x <= view.x2 && y >= view.y1 && y <= view.y2;
         }
     }
 
     void MainScreen::init(){
-        auto *carousel = objects.menu_carousel;
-        Item items[item_count];
-        menu_items(items);
+        auto *carousel = objects.main_menu_carousel;
+        const auto items = menu_items();
         if(!carousel || lv_obj_get_child_count(carousel) != item_count){
-            ESP_LOGE(tag, "Expected five EEZ carousel slots");
+            ESP_LOGE(tag, "Expected %u EEZ carousel slots", static_cast<unsigned>(item_count));
             return;
         }
         for(const auto &item : items){
@@ -88,9 +93,9 @@ namespace watch_ui::application {
         lv_obj_update_layout(carousel);
         const int32_t width = lv_obj_get_width(carousel);
         const int32_t slot_width = lv_obj_get_width(items[0].slot);
-        // Five equal slots, with the selected card at index 2, cover the
-        // viewport throughout a one-slot drag in either direction. The slot
-        // moved during normalization must be offscreen.
+        // At least two equal-width slots on each side cover the viewport
+        // throughout a one-slot drag. The slot moved during normalization
+        // must be offscreen. Both odd and even item counts are supported.
         if(slot_width <= 0 || width < slot_width || (width - slot_width) % 2 != 0 || width > 3 * slot_width + 2 * gap){
             ESP_LOGE(tag, "Unsupported carousel dimensions");
             return;
@@ -139,25 +144,24 @@ namespace watch_ui::application {
             lv_obj_add_event_cb(item.button, click_cb, LV_EVENT_CLICKED, this);
         }
 
-        // Preserve the existing cyclic order (GPS first in the original code)
-        // and rotate it so Messages starts in the middle, with two neighbors
-        // on either side. The EEZ objects and all their callbacks stay intact.
-        lv_obj_move_to_index(objects.gps_slot, 0);
+        // Center the first EEZ child on startup by rotating the existing
+        // slots. This preserves their complete cyclic order.
+        auto *initial_slot = lv_obj_get_child(carousel, 0);
         ready_ = true;
-        normalize(objects.messages_slot);
+        normalize(initial_slot);
     }
 
     void MainScreen::update_scale(){
-        auto *carousel = objects.menu_carousel;
-        const int32_t center = center_x(carousel);
-
-        Item items[item_count];
-        menu_items(items);
-
         if(pitch_ <= 0) return;
 
-        for(const auto &item : items){
-            const int32_t distance = std::abs(center_x(item.slot) - center);
+        // normalize() measures the centered scroll anchor after layout.
+        // Equal-width slots have a fixed pitch, so use their current indices
+        // and the actual scroll offset instead of querying widget bounds
+        // on every touch report and animation frame.
+        const int32_t offset = center_scroll_ - lv_obj_get_scroll_x(objects.main_menu_carousel);
+        for(const auto &item : menu_items()){
+            const int32_t index = static_cast<int32_t>(lv_obj_get_index(item.slot));
+            const int32_t distance = std::abs((index - middle_index) * pitch_ + offset);
             const int32_t scale = std::max(min_scale, full_scale - (full_scale - neighbor_scale) * distance / pitch_);
             if(lv_obj_get_style_transform_scale_x(item.button, LV_PART_MAIN) != scale) lv_obj_set_style_transform_scale_x(item.button, scale, LV_PART_MAIN);
             if(lv_obj_get_style_transform_scale_y(item.button, LV_PART_MAIN) != scale) lv_obj_set_style_transform_scale_y(item.button, scale, LV_PART_MAIN);
@@ -165,11 +169,11 @@ namespace watch_ui::application {
     }
 
     void MainScreen::scroll_to(int32_t x){
-        auto *carousel = objects.menu_carousel;
+        auto *carousel = objects.main_menu_carousel;
         const int32_t diff = lv_obj_get_scroll_x(carousel) - x;
         if(!diff) return;
 
-        // Snap/drag targets are bounded by our verified five-slot geometry.
+        // Snap/drag targets are bounded by the validated slot geometry.
         // scroll_by(OFF) moves the children directly without a layout/bounds
         // pass for every pointer report or animation frame.
         lv_obj_scroll_by(carousel, diff, 0, LV_ANIM_OFF);
@@ -177,7 +181,7 @@ namespace watch_ui::application {
     }
 
     void MainScreen::normalize(lv_obj_t *slot, bool preserve_position){
-        auto *carousel = objects.menu_carousel;
+        auto *carousel = objects.main_menu_carousel;
         lv_obj_update_layout(carousel);
         const int32_t offset = preserve_position ? center_x(slot) - center_x(carousel) : 0;
         const int32_t index = lv_obj_get_index(slot);
@@ -209,8 +213,8 @@ namespace watch_ui::application {
 
     void MainScreen::snap_to(lv_obj_t *slot){
         cancel_snap();
-        const int32_t from = lv_obj_get_scroll_x(objects.menu_carousel);
-        const int32_t to = from + center_x(slot) - center_x(objects.menu_carousel);
+        const int32_t from = lv_obj_get_scroll_x(objects.main_menu_carousel);
+        const int32_t to = from + center_x(slot) - center_x(objects.main_menu_carousel);
         if(from == to){
             normalize(slot);
             return;
@@ -285,7 +289,7 @@ namespace watch_ui::application {
         axis_ = DragAxis::undecided;
         press_x_ = x;
         press_y_ = y;
-        press_scroll_ = lv_obj_get_scroll_x(objects.menu_carousel);
+        press_scroll_ = lv_obj_get_scroll_x(objects.main_menu_carousel);
         return captured_;
     }
 
@@ -293,9 +297,17 @@ namespace watch_ui::application {
         if(!tracking_) return false;
         const int32_t dx = press_x_ - x;
         const int32_t dy = press_y_ - y;
-        if(axis_ == DragAxis::undecided &&
-           std::max(std::abs(dx), std::abs(dy)) >= drag_slop_px){
-            axis_ = std::abs(dx) >= std::abs(dy) ? DragAxis::horizontal : DragAxis::vertical;
+        const int32_t horizontal = std::abs(dx);
+        const int32_t vertical = std::abs(dy);
+        if(axis_ != DragAxis::horizontal &&
+           std::max(horizontal, vertical) >= drag_slop_px){
+            // A small vertical movement at the beginning of a swipe must
+            // not permanently lock out a later intentional horizontal drag.
+            // Allow a slight diagonal once the swipe distance is sufficient.
+            const bool horizontal_drag = horizontal >= drag_slop_px &&
+                (horizontal >= vertical ||
+                 (horizontal >= snap_threshold_px && vertical - horizontal <= drag_slop_px));
+            axis_ = horizontal_drag ? DragAxis::horizontal : DragAxis::vertical;
             // Capturing a raw touch event cancels the native LVGL pointer
             // without a synthetic click. Ordinary taps remain native clicks.
             captured_ = true;
@@ -314,14 +326,13 @@ namespace watch_ui::application {
         const int32_t dx = press_x_ - x;
         int32_t index = middle_index;
         if(axis_ == DragAxis::horizontal){
-            const int32_t threshold = std::max(drag_slop_px, pitch_ / snap_threshold_divisor);
-            if(dx >= threshold) ++index;
-            else if(dx <= -threshold) --index;
+            if(dx >= snap_threshold_px) ++index;
+            else if(dx <= -snap_threshold_px) --index;
         }
 
         tracking_ = captured_ = false;
         axis_ = DragAxis::undecided;
-        if(consumed) snap_to(lv_obj_get_child(objects.menu_carousel, index));
+        if(consumed) snap_to(lv_obj_get_child(objects.main_menu_carousel, index));
         return consumed;
     }
 
@@ -350,10 +361,7 @@ namespace watch_ui::application {
     void MainScreen::on_click(lv_obj_t *button){
         if(!ready_ || !active_ || tracking_ || snap_target_ || !accepts_input()) return;
 
-        Item items[item_count];
-        menu_items(items);
-
-        for(const auto &item : items){
+        for(const auto &item : menu_items()){
             if(item.button == button){
                 if(item.destination != navigation::none){
                     navigation::show(item.destination);

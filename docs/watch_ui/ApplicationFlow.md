@@ -9,7 +9,7 @@
 | Page | Purpose |
 | --- | --- |
 | Info | German local clock (CET/CEST), daily steps and shared indicators. |
-| Main | Circular menu: Messages, Contacts, Activity (placeholders), GPS and Sleep (active destinations). |
+| Main | Circular menu in EEZ order: Settings, GPS, Sleep, Messages, Contacts, Activity. Messages, Contacts and Activity are placeholders. |
 | GPS | Read-only acquisition mode/phase, satellites, elapsed time and UART wake lead. |
 | Sleep | Enable/reset sleep measurements and view totals. |
 | Sleep Guards | GPS UART and SD lock hold fractions/time. Swipe horizontally between Sleep and Sleep Guards. |
@@ -17,14 +17,14 @@
 | Pairing | Active pairing PIN; stays awake until pairing completes/cancels. |
 | Shutdown | Explicit confirmation and battery-only eligibility; Cancel returns to previous page. |
 
-Settings and the overlay host are generated EEZ pages, not registered application destinations.
+Settings opens the generated EEZ page from Main but has no registered application settings controller yet. The generated overlay host supplies shared indicators and is not an application destination.
 
 ## Startup, wake and ordinary navigation
 
 - Boot on battery selects Info without requesting display wake. Actual charging or active pairing requests wake.
 - Touch or wrist while asleep (if enabled) wakes Info. The wake contact is consumed.
 - BOOT from asleep or any requested page other than Main selects Main and wakes. BOOT again on awake Main sleeps on battery or returns to Charging while actually charging.
-- Double tap on visible Info selects Main. Tap on visible Charging selects Info. Main menu selection uses the carousel's active button clicks.
+- Double tap on visible Info selects Main. Tap on visible Charging selects Info. Main menu selection uses the carousel's active button clicks. The carousel starts at the first EEZ slot after initialization (Settings) and preserves its selection on ordinary return or wake during the same boot.
 - A held touch cancels inactivity; release or ordinary touch activity starts a full interval. Wrist activity alone does not reset an awake timeout.
 - Info defaults to 5 s; ordinary other pages (including GPS, Sleep and Shutdown) default to 10 s. Actual charging and active pairing hold their own pages awake. Timeout of an interactive page sleeps on battery or returns to Charging if actually charging.
 - The long POWER confirmation hint selects Shutdown when service state permits. Ordinary short POWER is disabled by the application. No shutdown occurs from navigation alone.
