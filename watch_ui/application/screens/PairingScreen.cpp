@@ -8,7 +8,7 @@
 namespace watch_ui::application {
     namespace{
         void clear_pairing_screen(){
-            ui_helpers::set_text(objects.obj0, "------"); 
+            ui_helpers::set_text(objects.pairing_pin_label, "------"); 
         }
 
         void refresh_pairing_screen(){
@@ -20,7 +20,7 @@ namespace watch_ui::application {
             }
             char text[8]{};
             std::snprintf(text, sizeof(text), "%06u", static_cast<unsigned>(status.active_pairing_pin));
-            ui_helpers::set_text(objects.obj0, text);
+            ui_helpers::set_text(objects.pairing_pin_label, text);
         }
     }
 
