@@ -43,7 +43,7 @@ namespace watch_ui::application {
         }
     }
 
-    void GPSScreen::init() {
+    void GPSScreen::init(){
         subscribe(EventType::GpsStatusChanged);
         subscribe(EventType::Overflow);
     }

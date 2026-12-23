@@ -20,6 +20,8 @@ namespace watch_ui::application {
             ui_helpers::set_minutes_seconds(objects.sleep_outside_sleep_value, outside_sleep_us / 1000000);
 
             ui_helpers::set_text(objects.sleep_window_value, sleep_status.windows);
+
+            ui_helpers::set_switch(objects.sleep_enable_switch, sleep_status.enabled);
         }
     }
 
@@ -31,14 +33,6 @@ namespace watch_ui::application {
     }
 
     void SleepScreen::on_enter(){
-        const auto status = services::sleep_diagnostics_service::get_status();
-
-        if (status.enabled) {
-            lv_obj_add_state(objects.sleep_enable_switch, LV_STATE_CHECKED);
-        } else {
-            lv_obj_remove_state(objects.sleep_enable_switch, LV_STATE_CHECKED);
-        }
-
         refresh();
     }
 

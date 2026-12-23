@@ -38,6 +38,14 @@ namespace watch_ui::application::ui_helpers {
         return true;
     }
 
+    inline void set_switch(lv_obj_t *obj, bool value){
+        if(value){
+            lv_obj_add_state(obj, LV_STATE_CHECKED);
+        } else {
+            lv_obj_remove_state(obj, LV_STATE_CHECKED);
+        }
+    }
+
     inline bool set_arc_value(lv_obj_t *arc, int32_t value) {
         if (!arc || lv_arc_get_value(arc) == value) return false;
         lv_arc_set_value(arc, value);

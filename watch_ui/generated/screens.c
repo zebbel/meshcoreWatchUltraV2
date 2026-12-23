@@ -1995,7 +1995,7 @@ void create_screen_settings_gps() {
                             // settings_gps_interval_value
                             lv_obj_t *obj = lv_label_create(parent_obj);
                             objects.settings_gps_interval_value = obj;
-                            lv_obj_set_pos(obj, 101, -1);
+                            lv_obj_set_pos(obj, 85, -1);
                             lv_obj_set_size(obj, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
                             lv_obj_set_style_text_color(obj, lv_color_hex(0xffffff), LV_PART_MAIN | LV_STATE_DEFAULT);
                             lv_obj_set_style_text_font(obj, &lv_font_montserrat_20, LV_PART_MAIN | LV_STATE_DEFAULT);
@@ -2027,7 +2027,7 @@ void create_screen_settings_gps() {
                             // settings_gps_interval_minus
                             lv_obj_t *obj = lv_button_create(parent_obj);
                             objects.settings_gps_interval_minus = obj;
-                            lv_obj_set_pos(obj, 206, 0);
+                            lv_obj_set_pos(obj, 167, 0);
                             lv_obj_set_size(obj, 44, 44);
                             lv_obj_set_style_bg_color(obj, lv_color_hex(0x383838), LV_PART_MAIN | LV_STATE_DEFAULT);
                             {
@@ -2073,7 +2073,7 @@ void create_screen_settings_gps() {
                             // settings_gps_timeout_value
                             lv_obj_t *obj = lv_label_create(parent_obj);
                             objects.settings_gps_timeout_value = obj;
-                            lv_obj_set_pos(obj, 101, -1);
+                            lv_obj_set_pos(obj, 85, -1);
                             lv_obj_set_size(obj, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
                             lv_obj_set_style_text_color(obj, lv_color_hex(0xffffff), LV_PART_MAIN | LV_STATE_DEFAULT);
                             lv_obj_set_style_text_font(obj, &lv_font_montserrat_20, LV_PART_MAIN | LV_STATE_DEFAULT);
@@ -2105,7 +2105,7 @@ void create_screen_settings_gps() {
                             // settings_gps_timeout_minus
                             lv_obj_t *obj = lv_button_create(parent_obj);
                             objects.settings_gps_timeout_minus = obj;
-                            lv_obj_set_pos(obj, 206, 0);
+                            lv_obj_set_pos(obj, 167, 0);
                             lv_obj_set_size(obj, 44, 44);
                             lv_obj_set_style_bg_color(obj, lv_color_hex(0x383838), LV_PART_MAIN | LV_STATE_DEFAULT);
                             {
