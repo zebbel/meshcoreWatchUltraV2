@@ -44,6 +44,10 @@ typedef struct _objects_t {
     lv_obj_t *pairing;
     lv_obj_t *shutdown;
     lv_obj_t *main_menu_carousel;
+    lv_obj_t *main_activity_slot;
+    lv_obj_t *main_activity_button;
+    lv_obj_t *main_activity_label;
+    lv_obj_t *main_activity_icon;
     lv_obj_t *main_settings_slot;
     lv_obj_t *main_settings_button;
     lv_obj_t *main_settings_label;
@@ -56,10 +60,6 @@ typedef struct _objects_t {
     lv_obj_t *main_sleep_button;
     lv_obj_t *main_sleep_label;
     lv_obj_t *main_sleep_icon;
-    lv_obj_t *main_activity_slot;
-    lv_obj_t *main_activity_button;
-    lv_obj_t *main_activity_label;
-    lv_obj_t *main_activity_icon;
     lv_obj_t *main_messages_slot;
     lv_obj_t *main_messages_button;
     lv_obj_t *main_messages_label;

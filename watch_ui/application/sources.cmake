@@ -6,6 +6,7 @@ set(WATCH_UI_APPLICATION_SOURCES
     "${CMAKE_CURRENT_LIST_DIR}/StatusOverlay.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/screens/InfoScreen.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/screens/MainScreen.cpp"
+    "${CMAKE_CURRENT_LIST_DIR}/screens/ActivityScreen.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/screens/settings/SettingsScreen.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/screens/settings/SettingsDisplayScreen.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/screens/settings/SettingsInputScreen.cpp"

@@ -11,7 +11,7 @@
 3. Register the instance from `application::init()` after generated objects have been created. Use the exact enum and object pointer from generated `screens.h`.
 4. Override only the callbacks you need. Use component getters, screen-owned timers and subscriptions rather than adding another task.
 
-The supplied Info, Main, Settings, GPS, Sleep, SleepGuards, Charging, Pairing and Shutdown classes implement the application. Keep generated widgets and bindings unchanged; add behavior in the user-owned classes. The following snippet illustrates replacing the current MainScreen class (not an additional class of the same name):
+The supplied Info, Main, Activity, Settings and its subpages, GPS, Sleep, SleepGuards, Charging, Pairing and Shutdown classes implement the application. Keep generated widgets and bindings unchanged; add behavior in the user-owned classes. The following snippet illustrates replacing the current MainScreen class (not an additional class of the same name):
 
 ```cpp
 #include "Screen.h"
@@ -125,7 +125,7 @@ Selecting while asleep calls exit/enter without waking the panel or running LVGL
 
 Override `on_activity(const input::Activity &activity)` when a screen needs loss-resistant reconciliation or accepted pointer/BOOT observations even when its visible event routing is unavailable. The default method is empty. The snapshot is the same one supplied to the optional global activity observer; it does not consume, synthesize or capture raw pointer events. Do not treat it as a physical edge counter or periodic tick. Keep the callback bounded and owner-only. Use `navigation::visible()` and `display::get_status()` before allowing visible-page input. Do not issue safety-sensitive actions merely because an activity callback ran.
 
-`ShutdownScreen` uses this hook to reconcile the current power transaction after a failed shutdown, cancel with BOOT, and pause/restart its screen-owned confirmation timer around held touch. Other existing screens do not override the hook. See [Input](Input.md).
+`ShutdownScreen` uses this hook to reconcile the current power transaction after a failed shutdown, cancel with BOOT, and pause/restart its screen-owned confirmation timer around held touch. MainScreen uses the hook for loss-resistant carousel input reconciliation. ActivityScreen refreshes step history while visible, without a separate timer. See [Input](Input.md).
 
 ## Screen-owned timers and events
 

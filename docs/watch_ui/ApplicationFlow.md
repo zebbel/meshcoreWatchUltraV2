@@ -9,8 +9,9 @@
 | Page | Purpose |
 | --- | --- |
 | Info | German local clock (CET/CEST), daily steps and shared indicators. |
-| Main | Circular menu in EEZ order: Settings, GPS, Sleep, Messages, Contacts, Activity. Messages, Contacts and Activity are placeholders. |
-| Settings | Scrollable settings overview; registered controller handles Back. |
+| Main | Circular menu in EEZ order: Settings, GPS, Sleep, Messages, Contacts, Activity. Messages and Contacts are placeholders. |
+| Activity | Today’s steps and rolling seven-day bar chart; RAM only. |
+| Settings | Scrollable settings overview and Display, Inputs and GPS subpages. |
 | GPS | Read-only acquisition mode/phase, satellites, elapsed time and UART wake lead. |
 | Sleep | Enable/reset sleep measurements and view totals. |
 | Sleep Guards | GPS UART and SD lock hold fractions/time. Swipe horizontally between Sleep and Sleep Guards. |
@@ -18,7 +19,7 @@
 | Pairing | Active pairing PIN; stays awake until pairing completes/cancels. |
 | Shutdown | Explicit confirmation and battery-only eligibility; Cancel returns to previous page. |
 
-Settings opens the EEZ page from Main; settings-specific controls can be bound in its controller as they are implemented. The generated overlay host supplies shared indicators and Back, and is not an application destination.
+Settings opens the EEZ page from Main; Activity opens its registered step-history controller. The generated overlay host supplies shared indicators and Back, and is not an application destination.
 
 ## Startup, wake and ordinary navigation
 
@@ -38,7 +39,9 @@ One global Back button is available on the status overlay. Each controller owns 
 | --- | --- |
 | Info | No action (root) |
 | Main | Info |
+| Activity | Main |
 | Settings | Main |
+| Display / Inputs / GPS settings | Settings |
 | GPS | Main |
 | Sleep | Main |
 | Sleep Guards | Sleep |
@@ -46,7 +49,7 @@ One global Back button is available on the status overlay. Each controller owns 
 | Pairing | No action (pairing has priority) |
 | Shutdown | Existing guarded Cancel behavior |
 
-Future settings subpages should implement their own handler returning to Settings. See [Screens](Screens.md).
+Settings subpages implement their own handler returning to Settings. See [Screens](Screens.md).
 
 ## Charging and pairing
 
@@ -54,14 +57,14 @@ Pairing has the highest ordinary-navigation priority. Completion/cancellation re
 
 ## GNSS and diagnostics
 
-Opening GPS on awake On-demand mode requests the UART stream. Leaving the page or sleeping releases the view; receiver power remains on unless configuration/fault changes. A quiet receiver is normal standby, not a search. Select saved GPS modes from the [companion CLI](../services/GPSService.md). Sleep diagnostics are opt-in, disabled on boot; the [diagnostics guide](../services/SleepDiagnosticsService.md) explains how to measure and interpret results.
+Opening GPS on awake On-demand mode requests the UART stream. Leaving the page or sleeping releases the view; receiver power remains on unless configuration/fault changes. A quiet receiver is normal standby, not a search. Select GPS modes in GPS settings or from the [companion CLI](../services/GPSService.md). Sleep diagnostics are opt-in, disabled on boot; the [diagnostics guide](../services/SleepDiagnosticsService.md) explains how to measure and interpret results.
 
 ## Code map
 
-- `Application.cpp` owns the nine static screen instances, global event/timer hooks, daily steps reconciliation and overlay setup.
+- `Application.cpp` owns the static screen instances, global event/timer hooks, daily steps reconciliation and overlay setup.
 - `ApplicationController.cpp` implements cached charging/link reconciliation, explicit wake policy, long-POWER hints, ordinary input, global timer ID 0 and keep-awake page tracking.
-- `screens/*Screen.cpp` owns per-page lifecycle, subscriptions and widget bindings. Info has a one-second visible clock/steps timer.
+- `screens/*Screen.cpp` owns per-page lifecycle, subscriptions and widget bindings. Info has a one-second visible clock/steps timer; Activity refreshes through the existing owner activity pass.
 - `StatusOverlay.cpp` maintains shared battery, BLE and GPS widgets and the single Back callback; Charging hides the indicators on enter and restores them on exit.
-- `DailySteps.cpp`, `LocalTime.h`, `UiHelpers.h` implement local presentation data and change-detecting widget helpers.
+- `DailySteps.cpp`, `LocalTime.h`, `UiHelpers.h` implement [daily steps and seven-day history](DailySteps.md), local time and change-detecting widget helpers.
 - `WatchSettings.cpp` and `WatchSettingsFields.inc` define persistent application preferences. See [settings](ApplicationSettings.md).
 - [Shutdown workflow](ShutdownWorkflow.md) explains the independent confirmed power-off transaction.

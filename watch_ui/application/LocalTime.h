@@ -14,13 +14,16 @@ namespace watch_ui::application::local_time {
         return utc.tm_mon == 2 ? at_or_after : !at_or_after;
     }
 
-    inline bool read(std::tm &local){
+    inline bool read(std::tm &local, uint32_t *day = nullptr){
         uint32_t seconds = 0;
         if(services::time_service::read_utc(seconds) != ESP_OK) return false;
         std::time_t time = static_cast<std::time_t>(seconds);
         std::tm utc{};
         if(!gmtime_r(&time, &utc)) return false;
-        time += is_cest(utc) ? 7200 : 3600;
-        return gmtime_r(&time, &local) != nullptr;
+        const uint64_t local_seconds = static_cast<uint64_t>(seconds) + (is_cest(utc) ? 7200 : 3600);
+        time = static_cast<std::time_t>(local_seconds);
+        if(!gmtime_r(&time, &local)) return false;
+        if(day) *day = static_cast<uint32_t>(local_seconds / 86400);
+        return true;
     }
 }
