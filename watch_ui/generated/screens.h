@@ -15,16 +15,17 @@ enum ScreensEnum {
     SCREEN_ID_GPS = 2,
     SCREEN_ID_SLEEP = 3,
     SCREEN_ID_SLEEP_GUARDS = 4,
-    SCREEN_ID_SETTINGS = 5,
-    SCREEN_ID_SETTINGS_DISPLAY = 6,
-    SCREEN_ID_SETTINGS_INPUT = 7,
-    SCREEN_ID_SETTINGS_GPS = 8,
-    SCREEN_ID_STATUS_OVERLAY = 9,
-    SCREEN_ID_INFO = 10,
-    SCREEN_ID_CHARGING = 11,
-    SCREEN_ID_PAIRING = 12,
-    SCREEN_ID_SHUTDOWN = 13,
-    _SCREEN_ID_LAST = 13
+    SCREEN_ID_ACTIVITY = 5,
+    SCREEN_ID_SETTINGS = 6,
+    SCREEN_ID_SETTINGS_DISPLAY = 7,
+    SCREEN_ID_SETTINGS_INPUT = 8,
+    SCREEN_ID_SETTINGS_GPS = 9,
+    SCREEN_ID_STATUS_OVERLAY = 10,
+    SCREEN_ID_INFO = 11,
+    SCREEN_ID_CHARGING = 12,
+    SCREEN_ID_PAIRING = 13,
+    SCREEN_ID_SHUTDOWN = 14,
+    _SCREEN_ID_LAST = 14
 };
 
 typedef struct _objects_t {
@@ -32,6 +33,7 @@ typedef struct _objects_t {
     lv_obj_t *gps;
     lv_obj_t *sleep;
     lv_obj_t *sleep_guards;
+    lv_obj_t *activity;
     lv_obj_t *settings;
     lv_obj_t *settings_display;
     lv_obj_t *settings_input;
@@ -100,6 +102,10 @@ typedef struct _objects_t {
     lv_obj_t *sleep_guard_sd_value;
     lv_obj_t *sleep_guard_gps_percentage;
     lv_obj_t *sleep_guard_sd_percentage;
+    lv_obj_t *activity_header;
+    lv_obj_t *activity_steps_value;
+    lv_obj_t *activity_steps_value_1;
+    lv_obj_t *activity_steps_chart;
     lv_obj_t *settings_main_header;
     lv_obj_t *settings_main_list;
     lv_obj_t *settings_main_display_button;
@@ -221,6 +227,9 @@ void tick_screen_sleep();
 
 void create_screen_sleep_guards();
 void tick_screen_sleep_guards();
+
+void create_screen_activity();
+void tick_screen_activity();
 
 void create_screen_settings();
 void tick_screen_settings();

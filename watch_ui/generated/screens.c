@@ -812,6 +812,65 @@ void create_screen_sleep_guards() {
 void tick_screen_sleep_guards() {
 }
 
+void create_screen_activity() {
+    lv_obj_t *obj = lv_obj_create(0);
+    objects.activity = obj;
+    lv_obj_set_pos(obj, 0, 0);
+    lv_obj_set_size(obj, 410, 502);
+    lv_obj_set_style_bg_color(obj, lv_color_hex(0x000000), LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_align(obj, LV_ALIGN_BOTTOM_MID, LV_PART_MAIN | LV_STATE_DEFAULT);
+    {
+        lv_obj_t *parent_obj = obj;
+        {
+            // activity_header
+            lv_obj_t *obj = lv_label_create(parent_obj);
+            objects.activity_header = obj;
+            lv_obj_set_pos(obj, -67, -218);
+            lv_obj_set_size(obj, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+            lv_obj_set_style_text_font(obj, &lv_font_montserrat_28, LV_PART_MAIN | LV_STATE_DEFAULT);
+            lv_obj_set_style_text_color(obj, lv_color_hex(0xffffff), LV_PART_MAIN | LV_STATE_DEFAULT);
+            lv_obj_set_style_align(obj, LV_ALIGN_CENTER, LV_PART_MAIN | LV_STATE_DEFAULT);
+            lv_label_set_text_static(obj, "Activity");
+        }
+        {
+            // activity_steps_value
+            lv_obj_t *obj = lv_label_create(parent_obj);
+            objects.activity_steps_value = obj;
+            lv_obj_set_pos(obj, 0, -164);
+            lv_obj_set_size(obj, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+            lv_obj_set_style_align(obj, LV_ALIGN_CENTER, LV_PART_MAIN | LV_STATE_DEFAULT);
+            lv_obj_set_style_text_color(obj, lv_color_hex(0xfefefe), LV_PART_MAIN | LV_STATE_DEFAULT);
+            lv_obj_set_style_text_font(obj, &lv_font_montserrat_30, LV_PART_MAIN | LV_STATE_DEFAULT);
+            lv_label_set_text_static(obj, "4.286");
+        }
+        {
+            // activity_steps_value_1
+            lv_obj_t *obj = lv_label_create(parent_obj);
+            objects.activity_steps_value_1 = obj;
+            lv_obj_set_pos(obj, 1, -125);
+            lv_obj_set_size(obj, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+            lv_obj_set_style_align(obj, LV_ALIGN_CENTER, LV_PART_MAIN | LV_STATE_DEFAULT);
+            lv_obj_set_style_text_color(obj, lv_color_hex(0xfefefe), LV_PART_MAIN | LV_STATE_DEFAULT);
+            lv_obj_set_style_text_font(obj, &lv_font_montserrat_16, LV_PART_MAIN | LV_STATE_DEFAULT);
+            lv_label_set_text_static(obj, "steps today");
+        }
+        {
+            // activity_steps_chart
+            lv_obj_t *obj = lv_chart_create(parent_obj);
+            objects.activity_steps_chart = obj;
+            lv_obj_set_pos(obj, 0, 35);
+            lv_obj_set_size(obj, 380, 230);
+            lv_obj_remove_flag(obj, LV_OBJ_FLAG_CLICKABLE|LV_OBJ_FLAG_SCROLLABLE);
+            lv_obj_set_style_align(obj, LV_ALIGN_CENTER, LV_PART_MAIN | LV_STATE_DEFAULT);
+        }
+    }
+    
+    tick_screen_activity();
+}
+
+void tick_screen_activity() {
+}
+
 void create_screen_settings() {
     lv_obj_t *obj = lv_obj_create(0);
     objects.settings = obj;
@@ -2403,6 +2462,7 @@ tick_screen_func_t tick_screen_funcs[] = {
     tick_screen_gps,
     tick_screen_sleep,
     tick_screen_sleep_guards,
+    tick_screen_activity,
     tick_screen_settings,
     tick_screen_settings_display,
     tick_screen_settings_input,
@@ -2414,7 +2474,7 @@ tick_screen_func_t tick_screen_funcs[] = {
     tick_screen_shutdown,
 };
 void tick_screen(int screen_index) {
-    if (screen_index >= 0 && screen_index < 13) {
+    if (screen_index >= 0 && screen_index < 14) {
         tick_screen_funcs[screen_index]();
     }
 }
@@ -2521,6 +2581,7 @@ void create_screens() {
     create_screen_gps();
     create_screen_sleep();
     create_screen_sleep_guards();
+    create_screen_activity();
     create_screen_settings();
     create_screen_settings_display();
     create_screen_settings_input();

@@ -28,12 +28,12 @@ namespace watch_ui::application {
         // this table, defines the cyclic menu order.
         auto menu_items(){
             return std::array{
+                Item{objects.main_activity_slot, objects.main_activity_button, SCREEN_ID_ACTIVITY},
                 Item{objects.main_settings_slot, objects.main_settings_button, SCREEN_ID_SETTINGS},
                 Item{objects.main_gps_slot, objects.main_gps_button, SCREEN_ID_GPS},
                 Item{objects.main_sleep_slot, objects.main_sleep_button, SCREEN_ID_SLEEP},
                 Item{objects.main_messages_slot, objects.main_messages_button, navigation::none},
                 Item{objects.main_contacts_slot, objects.main_contacts_button, navigation::none},
-                Item{objects.main_activity_slot, objects.main_activity_button, navigation::none},
             };
         }
 
