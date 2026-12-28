@@ -2,6 +2,7 @@
 #include "ScreenManager.h"
 #include "EventQueue.h"
 #include "EventBus.h"
+#include "USBStorageService.h"
 #include "WatchApplication.h"
 #include "watch_ui.h"
 #include "freertos/FreeRTOS.h"
@@ -68,7 +69,8 @@ void sample(const hardware::axp2101::BatteryState &battery,
     static hardware::axp2101::BatteryState last_battery{};
     static bool orientation_valid = false;
     static hardware::bhi260ap::Orientation orientation{};
-    static uint32_t stationary = 0, significant = 0, confirmation = 0, power_revision = 0;
+    static uint32_t stationary = 0, significant = 0, confirmation = 0, power_revision = 0, usb_revision = 0;
+    const auto usb = services::usb_storage_service::get_status();
     if (seeded) {
         if (battery_changed(battery, last_battery)) post(event::BatteryStatusChanged{});
         if (motion.orientation_valid != orientation_valid ||
@@ -78,6 +80,7 @@ void sample(const hardware::axp2101::BatteryState &battery,
         if (motion.significant_sequence != significant) post(event::MotionSignificant{motion.significant_sequence});
         if (power.confirmation_sequence != confirmation) post(event::ShutdownConfirmation{power.confirmation_sequence});
         if (power.revision != power_revision) post(event::PowerStatusChanged{power.revision});
+        if (usb.revision != usb_revision) post(event::UsbStorageStatusChanged{usb.revision});
     }
     seeded = true;
     last_battery = battery;
@@ -87,6 +90,7 @@ void sample(const hardware::axp2101::BatteryState &battery,
     significant = motion.significant_sequence;
     confirmation = power.confirmation_sequence;
     power_revision = power.revision;
+    usb_revision = usb.revision;
     const auto rejected = ::events::stats().rejected_full;
     portENTER_CRITICAL(&lock);
     const bool had_work = queue.has_work();

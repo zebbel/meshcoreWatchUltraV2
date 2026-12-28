@@ -16,7 +16,7 @@ The service exposes the SD card to a PC as a writable USB mass-storage device wh
 | `set_auto_enabled(bool)` | Task-safe, defaults to false. An automatic policy may be applied after watch preferences are loaded. Setting it false does not interrupt an active storage session. |
 | `get_status()` | Task-safe, cached copy; `revision` changes on status changes. |
 
-The start and stop return values indicate request acceptance, not operation completion. The service has no temporary button/input mapping. Its persistent setting and final settings screen are not wired; until application integration calls the API, normal firmware remains in Serial/JTAG mode.
+The start and stop return values indicate request acceptance, not operation completion. The WatchUI event `EventType::UsbStorageStatusChanged` carries a revision hint in a coalesced latest-value slot; subscribe on the screen and read `get_status()` in the owner callback. Refresh also on screen entry, wake and overflow. No screen polling timer is needed. The service has no temporary button/input mapping. Its persistent setting and final settings screen are not wired; until application integration calls the API, normal firmware remains in Serial/JTAG mode.
 
 ## Lifecycle and status
 

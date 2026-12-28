@@ -16,6 +16,7 @@ namespace watch_ui {
         struct MotionSignificant { uint32_t sequence; };
         struct ShutdownConfirmation { uint32_t sequence; };
         struct PowerStatusChanged { uint32_t revision; };
+        struct UsbStorageStatusChanged { uint32_t revision; };
         struct DisplayTransition { display::Status status; };
         struct DisplayStatusChanged { uint32_t revision; };
         enum class SwipeDirection : uint8_t { Left, Right, Up, Down };
@@ -40,7 +41,7 @@ namespace watch_ui {
         event::MotionSignificant, event::ShutdownConfirmation, event::PowerStatusChanged,
         event::DisplayTransition, event::DisplayStatusChanged, event::Overflow,
         ::events::ButtonShortPressed, event::TouchCancelled, event::Tap, event::DoubleTap,
-        event::LongPress, event::Swipe>;
+        event::LongPress, event::Swipe, event::UsbStorageStatusChanged>;
 
     template<class T> constexpr uint8_t event_index() {
         return static_cast<uint8_t>(EventPayload{T{}}.index());
@@ -83,6 +84,7 @@ namespace watch_ui {
         DoubleTap = event_index<event::DoubleTap>(),
         LongPress = event_index<event::LongPress>(),
         Swipe = event_index<event::Swipe>(),
+        UsbStorageStatusChanged = event_index<event::UsbStorageStatusChanged>(),
         Count = std::variant_size_v<EventPayload>
     };
     struct UIEvent {
@@ -101,7 +103,7 @@ namespace watch_ui {
     namespace events {
         constexpr size_t queue_capacity = 64;
         constexpr size_t dispatch_budget = 16;
-        constexpr size_t status_capacity = 9;
+        constexpr size_t status_capacity = 10;
         struct Stats {
             uint64_t accepted = 0, delivered = 0, coalesced = 0;
             uint64_t dropped_full = 0, discarded_unsubscribed = 0, discarded_shutdown = 0;

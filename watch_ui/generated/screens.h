@@ -20,12 +20,13 @@ enum ScreensEnum {
     SCREEN_ID_SETTINGS_DISPLAY = 7,
     SCREEN_ID_SETTINGS_INPUT = 8,
     SCREEN_ID_SETTINGS_GPS = 9,
-    SCREEN_ID_STATUS_OVERLAY = 10,
-    SCREEN_ID_INFO = 11,
-    SCREEN_ID_CHARGING = 12,
-    SCREEN_ID_PAIRING = 13,
-    SCREEN_ID_SHUTDOWN = 14,
-    _SCREEN_ID_LAST = 14
+    SCREEN_ID_SETTINGS_USB = 10,
+    SCREEN_ID_STATUS_OVERLAY = 11,
+    SCREEN_ID_INFO = 12,
+    SCREEN_ID_CHARGING = 13,
+    SCREEN_ID_PAIRING = 14,
+    SCREEN_ID_SHUTDOWN = 15,
+    _SCREEN_ID_LAST = 15
 };
 
 typedef struct _objects_t {
@@ -38,6 +39,7 @@ typedef struct _objects_t {
     lv_obj_t *settings_display;
     lv_obj_t *settings_input;
     lv_obj_t *settings_gps;
+    lv_obj_t *settings_usb;
     lv_obj_t *status_overlay;
     lv_obj_t *info;
     lv_obj_t *charging;
@@ -123,16 +125,16 @@ typedef struct _objects_t {
     lv_obj_t *settings_main_gps_icon;
     lv_obj_t *settings_main_gps_label;
     lv_obj_t *settings_main_gps_arrow;
+    lv_obj_t *settings_main_usb_button;
+    lv_obj_t *settings_main_usb_icon_bg;
+    lv_obj_t *settings_main_usb_icon;
+    lv_obj_t *settings_main_usb_label;
+    lv_obj_t *settings_main_usb_arrow;
     lv_obj_t *settings_main_meshcore_button;
     lv_obj_t *settings_main_meshcore_icon_bg;
     lv_obj_t *settings_main_meshcore_icon;
     lv_obj_t *settings_main_meshcore_label;
     lv_obj_t *settings_main_meshcore_arrow;
-    lv_obj_t *settings_main_meshcore_button_1;
-    lv_obj_t *settings_main_meshcore_icon_bg_1;
-    lv_obj_t *settings_main_meshcore_icon_1;
-    lv_obj_t *settings_main_meshcore_label_1;
-    lv_obj_t *settings_main_meshcore_arrow_1;
     lv_obj_t *settings_display_header;
     lv_obj_t *settings_display_list;
     lv_obj_t *settings_display_brightness_panel;
@@ -198,6 +200,18 @@ typedef struct _objects_t {
     lv_obj_t *obj12;
     lv_obj_t *settings_gps_timeout_minus;
     lv_obj_t *obj13;
+    lv_obj_t *settings_usb_header;
+    lv_obj_t *settings_gps_list_1;
+    lv_obj_t *settings_usb_auto_panel;
+    lv_obj_t *settings_usb_auto_label;
+    lv_obj_t *settings_usb_auto_switch;
+    lv_obj_t *settings_usb_status_panel;
+    lv_obj_t *settings_usb_status_label;
+    lv_obj_t *settings_usb_detail_label;
+    lv_obj_t *settings_gps_action_panel;
+    lv_obj_t *settings_usb_action_button;
+    lv_obj_t *settings_usb_action_label;
+    lv_obj_t *settings_usb_hint;
     lv_obj_t *status_battery_icon;
     lv_obj_t *status_battery_text;
     lv_obj_t *status_bluetooth_icon;
@@ -242,6 +256,9 @@ void tick_screen_settings_input();
 
 void create_screen_settings_gps();
 void tick_screen_settings_gps();
+
+void create_screen_settings_usb();
+void tick_screen_settings_usb();
 
 void create_screen_status_overlay();
 void tick_screen_status_overlay();

@@ -4697,6 +4697,299 @@
                   "groupIndex": 0
                 },
                 {
+                  "objID": "04c1e78b-9ab4-49f2-d904-9f6bf19b01ff",
+                  "type": "LVGLButtonWidget",
+                  "left": 0,
+                  "top": 184,
+                  "width": 380,
+                  "height": 80,
+                  "customInputs": [],
+                  "customOutputs": [],
+                  "style": {
+                    "objID": "b46ac1fb-946a-4ab6-e7be-3374bfed0af0",
+                    "useStyle": "default",
+                    "conditionalStyles": [],
+                    "childStyles": []
+                  },
+                  "timeline": [],
+                  "eventHandlers": [],
+                  "identifier": "settings_main_usb_button",
+                  "leftUnit": "px",
+                  "topUnit": "px",
+                  "widthUnit": "px",
+                  "heightUnit": "px",
+                  "children": [
+                    {
+                      "objID": "15079416-ba00-46f4-de6e-c2c9e0fc230e",
+                      "type": "LVGLPanelWidget",
+                      "left": 14,
+                      "top": 16,
+                      "width": 48,
+                      "height": 48,
+                      "customInputs": [],
+                      "customOutputs": [],
+                      "style": {
+                        "objID": "39eb9028-0f7d-4ba4-d760-dbf419f10e3c",
+                        "useStyle": "default",
+                        "conditionalStyles": [],
+                        "childStyles": []
+                      },
+                      "timeline": [],
+                      "eventHandlers": [],
+                      "identifier": "settings_main_usb_icon_bg",
+                      "leftUnit": "px",
+                      "topUnit": "px",
+                      "widthUnit": "px",
+                      "heightUnit": "px",
+                      "children": [
+                        {
+                          "objID": "73424f93-e9e3-49d5-b78a-805dda5e5431",
+                          "type": "LVGLLabelWidget",
+                          "left": 0,
+                          "top": 0,
+                          "width": 40,
+                          "height": 35,
+                          "customInputs": [],
+                          "customOutputs": [],
+                          "style": {
+                            "objID": "90921234-e6b3-4935-b9ca-4a2870442e34",
+                            "useStyle": "default",
+                            "conditionalStyles": [],
+                            "childStyles": []
+                          },
+                          "timeline": [],
+                          "eventHandlers": [],
+                          "identifier": "settings_main_usb_icon",
+                          "leftUnit": "px",
+                          "topUnit": "px",
+                          "widthUnit": "content",
+                          "heightUnit": "content",
+                          "children": [],
+                          "widgetFlags": "GESTURE_BUBBLE",
+                          "hiddenFlagType": "literal",
+                          "clickableFlag": false,
+                          "clickableFlagType": "literal",
+                          "flagScrollbarMode": "",
+                          "flagScrollDirection": "",
+                          "scrollSnapX": "",
+                          "scrollSnapY": "",
+                          "checkedStateType": "literal",
+                          "disabledStateType": "literal",
+                          "states": "",
+                          "localStyles": {
+                            "objID": "ea654cce-07b9-4e37-f597-3f2d76c9ec95",
+                            "definition": {
+                              "MAIN": {
+                                "DEFAULT": {
+                                  "text_font": "settings_40",
+                                  "text_color": "#3D3215",
+                                  "align": "CENTER",
+                                  "text_align": "CENTER",
+                                  "pad_left": 0,
+                                  "pad_right": 0,
+                                  "pad_top": 0,
+                                  "pad_bottom": 0
+                                }
+                              }
+                            }
+                          },
+                          "group": "",
+                          "groupIndex": 0,
+                          "text": "",
+                          "textType": "literal",
+                          "longMode": "WRAP",
+                          "recolor": false,
+                          "useStaticText": true
+                        }
+                      ],
+                      "widgetFlags": "GESTURE_BUBBLE",
+                      "hiddenFlagType": "literal",
+                      "clickableFlag": false,
+                      "clickableFlagType": "literal",
+                      "flagScrollbarMode": "",
+                      "flagScrollDirection": "",
+                      "scrollSnapX": "",
+                      "scrollSnapY": "",
+                      "checkedStateType": "literal",
+                      "disabledStateType": "literal",
+                      "states": "",
+                      "localStyles": {
+                        "objID": "004df706-ef62-4f6b-b774-b87381c15f50",
+                        "definition": {
+                          "MAIN": {
+                            "DEFAULT": {
+                              "bg_color": "#021277",
+                              "bg_opa": 255,
+                              "radius": 12,
+                              "border_width": 0,
+                              "shadow_width": 0,
+                              "pad_left": 0,
+                              "pad_right": 0,
+                              "pad_top": 0,
+                              "pad_bottom": 0
+                            }
+                          }
+                        }
+                      },
+                      "group": "",
+                      "groupIndex": 0
+                    },
+                    {
+                      "objID": "1256a7dd-7822-4411-f6cd-f63d7049dbf5",
+                      "type": "LVGLLabelWidget",
+                      "left": 80,
+                      "top": 0,
+                      "width": 60,
+                      "height": 30,
+                      "customInputs": [],
+                      "customOutputs": [],
+                      "style": {
+                        "objID": "f5924763-f6aa-4440-ac77-619958ce689c",
+                        "useStyle": "default",
+                        "conditionalStyles": [],
+                        "childStyles": []
+                      },
+                      "timeline": [],
+                      "eventHandlers": [],
+                      "identifier": "settings_main_usb_label",
+                      "leftUnit": "px",
+                      "topUnit": "px",
+                      "widthUnit": "content",
+                      "heightUnit": "content",
+                      "children": [],
+                      "widgetFlags": "GESTURE_BUBBLE",
+                      "hiddenFlagType": "literal",
+                      "clickableFlag": false,
+                      "clickableFlagType": "literal",
+                      "flagScrollbarMode": "",
+                      "flagScrollDirection": "",
+                      "scrollSnapX": "",
+                      "scrollSnapY": "",
+                      "checkedStateType": "literal",
+                      "disabledStateType": "literal",
+                      "states": "",
+                      "localStyles": {
+                        "objID": "834dea6f-8fef-49a6-dac6-5e3db18414cd",
+                        "definition": {
+                          "MAIN": {
+                            "DEFAULT": {
+                              "text_font": "MONTSERRAT_28",
+                              "text_color": "#FFFFFF",
+                              "align": "LEFT_MID",
+                              "text_align": "LEFT",
+                              "pad_left": 0,
+                              "pad_right": 0,
+                              "pad_top": 0,
+                              "pad_bottom": 0
+                            }
+                          }
+                        }
+                      },
+                      "group": "",
+                      "groupIndex": 0,
+                      "text": "USB",
+                      "textType": "literal",
+                      "longMode": "WRAP",
+                      "recolor": false,
+                      "useStaticText": true
+                    },
+                    {
+                      "objID": "954f8b93-3142-41d5-be8e-0f0593e1077a",
+                      "type": "LVGLLabelWidget",
+                      "left": -16,
+                      "top": 0,
+                      "width": 18,
+                      "height": 30,
+                      "customInputs": [],
+                      "customOutputs": [],
+                      "style": {
+                        "objID": "7729058e-3231-4bab-f5d1-2bdf2d6b72d9",
+                        "useStyle": "default",
+                        "conditionalStyles": [],
+                        "childStyles": []
+                      },
+                      "timeline": [],
+                      "eventHandlers": [],
+                      "identifier": "settings_main_usb_arrow",
+                      "leftUnit": "px",
+                      "topUnit": "px",
+                      "widthUnit": "content",
+                      "heightUnit": "content",
+                      "children": [],
+                      "widgetFlags": "GESTURE_BUBBLE",
+                      "hiddenFlagType": "literal",
+                      "clickableFlag": false,
+                      "clickableFlagType": "literal",
+                      "flagScrollbarMode": "",
+                      "flagScrollDirection": "",
+                      "scrollSnapX": "",
+                      "scrollSnapY": "",
+                      "checkedStateType": "literal",
+                      "disabledStateType": "literal",
+                      "states": "",
+                      "localStyles": {
+                        "objID": "524a3b23-d75e-45e0-a93d-d45bb6551c16",
+                        "definition": {
+                          "MAIN": {
+                            "DEFAULT": {
+                              "text_font": "MONTSERRAT_28",
+                              "text_color": "#999999",
+                              "align": "RIGHT_MID",
+                              "text_align": "CENTER",
+                              "pad_left": 0,
+                              "pad_right": 0,
+                              "pad_top": 0,
+                              "pad_bottom": 0
+                            }
+                          }
+                        }
+                      },
+                      "group": "",
+                      "groupIndex": 0,
+                      "text": "",
+                      "textType": "literal",
+                      "longMode": "WRAP",
+                      "recolor": false,
+                      "useStaticText": true
+                    }
+                  ],
+                  "widgetFlags": "CLICK_FOCUSABLE|GESTURE_BUBBLE|PRESS_LOCK|SCROLL_CHAIN_VER",
+                  "hiddenFlagType": "literal",
+                  "clickableFlag": true,
+                  "clickableFlagType": "literal",
+                  "flagScrollbarMode": "",
+                  "flagScrollDirection": "",
+                  "scrollSnapX": "",
+                  "scrollSnapY": "",
+                  "checkedStateType": "literal",
+                  "disabledStateType": "literal",
+                  "states": "",
+                  "localStyles": {
+                    "objID": "d41db3bd-e0f1-478d-e222-e45803685436",
+                    "definition": {
+                      "MAIN": {
+                        "DEFAULT": {
+                          "bg_color": "#202020",
+                          "bg_opa": 255,
+                          "radius": 16,
+                          "border_width": 0,
+                          "shadow_width": 0,
+                          "pad_left": 0,
+                          "pad_right": 0,
+                          "pad_top": 0,
+                          "pad_bottom": 0
+                        },
+                        "PRESSED": {
+                          "bg_color": "#333333",
+                          "bg_opa": 255
+                        }
+                      }
+                    }
+                  },
+                  "group": "",
+                  "groupIndex": 0
+                },
+                {
                   "objID": "cee5733e-40c0-4c4e-8232-f2e260237db6",
                   "type": "LVGLButtonWidget",
                   "left": 0,
@@ -4747,8 +5040,8 @@
                           "type": "LVGLLabelWidget",
                           "left": 0,
                           "top": 0,
-                          "width": 40,
-                          "height": 35,
+                          "width": 10,
+                          "height": 16,
                           "customInputs": [],
                           "customOutputs": [],
                           "style": {
@@ -4781,7 +5074,7 @@
                             "definition": {
                               "MAIN": {
                                 "DEFAULT": {
-                                  "text_font": "settings_40",
+                                  "text_font": "settings_40_old",
                                   "text_color": "#3D3215",
                                   "align": "CENTER",
                                   "text_align": "CENTER",
@@ -4966,299 +5259,6 @@
                   "states": "",
                   "localStyles": {
                     "objID": "908eeeba-ec05-44bd-ec0c-389e8e1af3f0",
-                    "definition": {
-                      "MAIN": {
-                        "DEFAULT": {
-                          "bg_color": "#202020",
-                          "bg_opa": 255,
-                          "radius": 16,
-                          "border_width": 0,
-                          "shadow_width": 0,
-                          "pad_left": 0,
-                          "pad_right": 0,
-                          "pad_top": 0,
-                          "pad_bottom": 0
-                        },
-                        "PRESSED": {
-                          "bg_color": "#333333",
-                          "bg_opa": 255
-                        }
-                      }
-                    }
-                  },
-                  "group": "",
-                  "groupIndex": 0
-                },
-                {
-                  "objID": "04c1e78b-9ab4-49f2-d904-9f6bf19b01ff",
-                  "type": "LVGLButtonWidget",
-                  "left": 0,
-                  "top": 184,
-                  "width": 380,
-                  "height": 80,
-                  "customInputs": [],
-                  "customOutputs": [],
-                  "style": {
-                    "objID": "b46ac1fb-946a-4ab6-e7be-3374bfed0af0",
-                    "useStyle": "default",
-                    "conditionalStyles": [],
-                    "childStyles": []
-                  },
-                  "timeline": [],
-                  "eventHandlers": [],
-                  "identifier": "settings_main_usb_button",
-                  "leftUnit": "px",
-                  "topUnit": "px",
-                  "widthUnit": "px",
-                  "heightUnit": "px",
-                  "children": [
-                    {
-                      "objID": "15079416-ba00-46f4-de6e-c2c9e0fc230e",
-                      "type": "LVGLPanelWidget",
-                      "left": 14,
-                      "top": 16,
-                      "width": 48,
-                      "height": 48,
-                      "customInputs": [],
-                      "customOutputs": [],
-                      "style": {
-                        "objID": "39eb9028-0f7d-4ba4-d760-dbf419f10e3c",
-                        "useStyle": "default",
-                        "conditionalStyles": [],
-                        "childStyles": []
-                      },
-                      "timeline": [],
-                      "eventHandlers": [],
-                      "identifier": "settings_main_usb_icon_bg",
-                      "leftUnit": "px",
-                      "topUnit": "px",
-                      "widthUnit": "px",
-                      "heightUnit": "px",
-                      "children": [
-                        {
-                          "objID": "73424f93-e9e3-49d5-b78a-805dda5e5431",
-                          "type": "LVGLLabelWidget",
-                          "left": 0,
-                          "top": 0,
-                          "width": 40,
-                          "height": 35,
-                          "customInputs": [],
-                          "customOutputs": [],
-                          "style": {
-                            "objID": "90921234-e6b3-4935-b9ca-4a2870442e34",
-                            "useStyle": "default",
-                            "conditionalStyles": [],
-                            "childStyles": []
-                          },
-                          "timeline": [],
-                          "eventHandlers": [],
-                          "identifier": "settings_main_usb_icon",
-                          "leftUnit": "px",
-                          "topUnit": "px",
-                          "widthUnit": "content",
-                          "heightUnit": "content",
-                          "children": [],
-                          "widgetFlags": "GESTURE_BUBBLE",
-                          "hiddenFlagType": "literal",
-                          "clickableFlag": false,
-                          "clickableFlagType": "literal",
-                          "flagScrollbarMode": "",
-                          "flagScrollDirection": "",
-                          "scrollSnapX": "",
-                          "scrollSnapY": "",
-                          "checkedStateType": "literal",
-                          "disabledStateType": "literal",
-                          "states": "",
-                          "localStyles": {
-                            "objID": "ea654cce-07b9-4e37-f597-3f2d76c9ec95",
-                            "definition": {
-                              "MAIN": {
-                                "DEFAULT": {
-                                  "text_font": "settings_40",
-                                  "text_color": "#3D3215",
-                                  "align": "CENTER",
-                                  "text_align": "CENTER",
-                                  "pad_left": 0,
-                                  "pad_right": 0,
-                                  "pad_top": 0,
-                                  "pad_bottom": 0
-                                }
-                              }
-                            }
-                          },
-                          "group": "",
-                          "groupIndex": 0,
-                          "text": "",
-                          "textType": "literal",
-                          "longMode": "WRAP",
-                          "recolor": false,
-                          "useStaticText": true
-                        }
-                      ],
-                      "widgetFlags": "GESTURE_BUBBLE",
-                      "hiddenFlagType": "literal",
-                      "clickableFlag": false,
-                      "clickableFlagType": "literal",
-                      "flagScrollbarMode": "",
-                      "flagScrollDirection": "",
-                      "scrollSnapX": "",
-                      "scrollSnapY": "",
-                      "checkedStateType": "literal",
-                      "disabledStateType": "literal",
-                      "states": "",
-                      "localStyles": {
-                        "objID": "004df706-ef62-4f6b-b774-b87381c15f50",
-                        "definition": {
-                          "MAIN": {
-                            "DEFAULT": {
-                              "bg_color": "#021277",
-                              "bg_opa": 255,
-                              "radius": 12,
-                              "border_width": 0,
-                              "shadow_width": 0,
-                              "pad_left": 0,
-                              "pad_right": 0,
-                              "pad_top": 0,
-                              "pad_bottom": 0
-                            }
-                          }
-                        }
-                      },
-                      "group": "",
-                      "groupIndex": 0
-                    },
-                    {
-                      "objID": "1256a7dd-7822-4411-f6cd-f63d7049dbf5",
-                      "type": "LVGLLabelWidget",
-                      "left": 80,
-                      "top": 0,
-                      "width": 58,
-                      "height": 30,
-                      "customInputs": [],
-                      "customOutputs": [],
-                      "style": {
-                        "objID": "f5924763-f6aa-4440-ac77-619958ce689c",
-                        "useStyle": "default",
-                        "conditionalStyles": [],
-                        "childStyles": []
-                      },
-                      "timeline": [],
-                      "eventHandlers": [],
-                      "identifier": "settings_main_usb_label",
-                      "leftUnit": "px",
-                      "topUnit": "px",
-                      "widthUnit": "content",
-                      "heightUnit": "content",
-                      "children": [],
-                      "widgetFlags": "GESTURE_BUBBLE",
-                      "hiddenFlagType": "literal",
-                      "clickableFlag": false,
-                      "clickableFlagType": "literal",
-                      "flagScrollbarMode": "",
-                      "flagScrollDirection": "",
-                      "scrollSnapX": "",
-                      "scrollSnapY": "",
-                      "checkedStateType": "literal",
-                      "disabledStateType": "literal",
-                      "states": "",
-                      "localStyles": {
-                        "objID": "834dea6f-8fef-49a6-dac6-5e3db18414cd",
-                        "definition": {
-                          "MAIN": {
-                            "DEFAULT": {
-                              "text_font": "MONTSERRAT_28",
-                              "text_color": "#FFFFFF",
-                              "align": "LEFT_MID",
-                              "text_align": "LEFT",
-                              "pad_left": 0,
-                              "pad_right": 0,
-                              "pad_top": 0,
-                              "pad_bottom": 0
-                            }
-                          }
-                        }
-                      },
-                      "group": "",
-                      "groupIndex": 0,
-                      "text": "Test",
-                      "textType": "literal",
-                      "longMode": "WRAP",
-                      "recolor": false,
-                      "useStaticText": true
-                    },
-                    {
-                      "objID": "954f8b93-3142-41d5-be8e-0f0593e1077a",
-                      "type": "LVGLLabelWidget",
-                      "left": -16,
-                      "top": 0,
-                      "width": 18,
-                      "height": 30,
-                      "customInputs": [],
-                      "customOutputs": [],
-                      "style": {
-                        "objID": "7729058e-3231-4bab-f5d1-2bdf2d6b72d9",
-                        "useStyle": "default",
-                        "conditionalStyles": [],
-                        "childStyles": []
-                      },
-                      "timeline": [],
-                      "eventHandlers": [],
-                      "identifier": "settings_main_usb_arrow",
-                      "leftUnit": "px",
-                      "topUnit": "px",
-                      "widthUnit": "content",
-                      "heightUnit": "content",
-                      "children": [],
-                      "widgetFlags": "GESTURE_BUBBLE",
-                      "hiddenFlagType": "literal",
-                      "clickableFlag": false,
-                      "clickableFlagType": "literal",
-                      "flagScrollbarMode": "",
-                      "flagScrollDirection": "",
-                      "scrollSnapX": "",
-                      "scrollSnapY": "",
-                      "checkedStateType": "literal",
-                      "disabledStateType": "literal",
-                      "states": "",
-                      "localStyles": {
-                        "objID": "524a3b23-d75e-45e0-a93d-d45bb6551c16",
-                        "definition": {
-                          "MAIN": {
-                            "DEFAULT": {
-                              "text_font": "MONTSERRAT_28",
-                              "text_color": "#999999",
-                              "align": "RIGHT_MID",
-                              "text_align": "CENTER",
-                              "pad_left": 0,
-                              "pad_right": 0,
-                              "pad_top": 0,
-                              "pad_bottom": 0
-                            }
-                          }
-                        }
-                      },
-                      "group": "",
-                      "groupIndex": 0,
-                      "text": "",
-                      "textType": "literal",
-                      "longMode": "WRAP",
-                      "recolor": false,
-                      "useStaticText": true
-                    }
-                  ],
-                  "widgetFlags": "CLICK_FOCUSABLE|GESTURE_BUBBLE|PRESS_LOCK|SCROLL_CHAIN_VER",
-                  "hiddenFlagType": "literal",
-                  "clickableFlag": true,
-                  "clickableFlagType": "literal",
-                  "flagScrollbarMode": "",
-                  "flagScrollDirection": "",
-                  "scrollSnapX": "",
-                  "scrollSnapY": "",
-                  "checkedStateType": "literal",
-                  "disabledStateType": "literal",
-                  "states": "",
-                  "localStyles": {
-                    "objID": "d41db3bd-e0f1-478d-e222-e45803685436",
                     "definition": {
                       "MAIN": {
                         "DEFAULT": {
@@ -8980,7 +8980,7 @@
                   },
                   "timeline": [],
                   "eventHandlers": [],
-                  "identifier": "settings_gps_mode_panel_1",
+                  "identifier": "settings_usb_auto_panel",
                   "leftUnit": "px",
                   "topUnit": "px",
                   "widthUnit": "px",
@@ -9003,7 +9003,7 @@
                       },
                       "timeline": [],
                       "eventHandlers": [],
-                      "identifier": "settings_usb_mode_label",
+                      "identifier": "settings_usb_auto_label",
                       "leftUnit": "px",
                       "topUnit": "px",
                       "widthUnit": "content",
@@ -9056,7 +9056,7 @@
                       },
                       "timeline": [],
                       "eventHandlers": [],
-                      "identifier": "settings_usb_mode_switch",
+                      "identifier": "settings_usb_auto_switch",
                       "leftUnit": "px",
                       "topUnit": "px",
                       "widthUnit": "px",
@@ -9115,6 +9115,163 @@
                   "groupIndex": 0
                 },
                 {
+                  "objID": "5895ce7f-8f43-4297-84f0-8c1bf5118484",
+                  "type": "LVGLPanelWidget",
+                  "left": 0,
+                  "top": -50,
+                  "width": 380,
+                  "height": 80,
+                  "customInputs": [],
+                  "customOutputs": [],
+                  "style": {
+                    "objID": "eaa8e107-44c7-40a0-de0e-da51fe899eeb",
+                    "useStyle": "default",
+                    "conditionalStyles": [],
+                    "childStyles": []
+                  },
+                  "timeline": [],
+                  "eventHandlers": [],
+                  "identifier": "settings_usb_status_panel",
+                  "leftUnit": "px",
+                  "topUnit": "px",
+                  "widthUnit": "px",
+                  "heightUnit": "px",
+                  "children": [
+                    {
+                      "objID": "fb5b9e9d-4e78-4695-e1e7-2a497ea0044e",
+                      "type": "LVGLLabelWidget",
+                      "left": 0,
+                      "top": -15,
+                      "width": 159,
+                      "height": 30,
+                      "customInputs": [],
+                      "customOutputs": [],
+                      "style": {
+                        "objID": "711a52e8-8523-49ab-fda0-49020ea95ae1",
+                        "useStyle": "default",
+                        "conditionalStyles": [],
+                        "childStyles": []
+                      },
+                      "timeline": [],
+                      "eventHandlers": [],
+                      "identifier": "settings_usb_status_label",
+                      "leftUnit": "px",
+                      "topUnit": "px",
+                      "widthUnit": "content",
+                      "heightUnit": "content",
+                      "children": [],
+                      "widgetFlags": "CLICK_FOCUSABLE|GESTURE_BUBBLE|PRESS_LOCK|SCROLLABLE|SCROLL_CHAIN_HOR|SCROLL_CHAIN_VER|SCROLL_ELASTIC|SCROLL_MOMENTUM|SCROLL_WITH_ARROW|SNAPPABLE",
+                      "hiddenFlagType": "literal",
+                      "clickableFlagType": "literal",
+                      "flagScrollbarMode": "",
+                      "flagScrollDirection": "",
+                      "scrollSnapX": "",
+                      "scrollSnapY": "",
+                      "checkedStateType": "literal",
+                      "disabledStateType": "literal",
+                      "states": "",
+                      "localStyles": {
+                        "objID": "c9370349-44f1-4fce-cbeb-38d40a6b2b14",
+                        "definition": {
+                          "MAIN": {
+                            "DEFAULT": {
+                              "text_font": "MONTSERRAT_28",
+                              "text_color": "#FFFFFF",
+                              "align": "LEFT_MID"
+                            }
+                          }
+                        }
+                      },
+                      "group": "",
+                      "groupIndex": 0,
+                      "text": "Serial/JTAG",
+                      "textType": "literal",
+                      "longMode": "WRAP",
+                      "recolor": false,
+                      "useStaticText": true
+                    },
+                    {
+                      "objID": "34a5914a-5663-4f2a-8be2-ea110d066370",
+                      "type": "LVGLLabelWidget",
+                      "left": 0,
+                      "top": 20,
+                      "width": 143,
+                      "height": 22,
+                      "customInputs": [],
+                      "customOutputs": [],
+                      "style": {
+                        "objID": "85b1ca30-d18a-4d18-a386-2f7f7bbe73dd",
+                        "useStyle": "default",
+                        "conditionalStyles": [],
+                        "childStyles": []
+                      },
+                      "timeline": [],
+                      "eventHandlers": [],
+                      "identifier": "settings_usb_detail_label",
+                      "leftUnit": "px",
+                      "topUnit": "px",
+                      "widthUnit": "content",
+                      "heightUnit": "content",
+                      "children": [],
+                      "widgetFlags": "CLICK_FOCUSABLE|GESTURE_BUBBLE|PRESS_LOCK|SCROLLABLE|SCROLL_CHAIN_HOR|SCROLL_CHAIN_VER|SCROLL_ELASTIC|SCROLL_MOMENTUM|SCROLL_WITH_ARROW|SNAPPABLE",
+                      "hiddenFlagType": "literal",
+                      "clickableFlagType": "literal",
+                      "flagScrollbarMode": "",
+                      "flagScrollDirection": "",
+                      "scrollSnapX": "",
+                      "scrollSnapY": "",
+                      "checkedStateType": "literal",
+                      "disabledStateType": "literal",
+                      "states": "",
+                      "localStyles": {
+                        "objID": "a57ae010-99bc-4a57-a72d-a116d18b793f",
+                        "definition": {
+                          "MAIN": {
+                            "DEFAULT": {
+                              "text_font": "MONTSERRAT_20",
+                              "text_color": "#FFFFFF",
+                              "align": "LEFT_MID"
+                            }
+                          }
+                        }
+                      },
+                      "group": "",
+                      "groupIndex": 0,
+                      "text": "PC connected",
+                      "textType": "literal",
+                      "longMode": "WRAP",
+                      "recolor": false,
+                      "useStaticText": true
+                    }
+                  ],
+                  "widgetFlags": "CLICK_FOCUSABLE|GESTURE_BUBBLE|PRESS_LOCK|SCROLL_CHAIN_HOR|SCROLL_CHAIN_VER|SCROLL_ELASTIC|SCROLL_MOMENTUM|SCROLL_WITH_ARROW|SNAPPABLE",
+                  "hiddenFlagType": "literal",
+                  "clickableFlag": true,
+                  "clickableFlagType": "literal",
+                  "flagScrollbarMode": "",
+                  "flagScrollDirection": "",
+                  "scrollSnapX": "",
+                  "scrollSnapY": "",
+                  "checkedStateType": "literal",
+                  "disabledStateType": "literal",
+                  "states": "",
+                  "localStyles": {
+                    "objID": "2e7e8c31-6d84-4d97-9bcd-287a73b98684",
+                    "definition": {
+                      "MAIN": {
+                        "DEFAULT": {
+                          "bg_color": "#202020",
+                          "border_width": 0,
+                          "align": "CENTER",
+                          "radius": 16
+                        }
+                      }
+                    }
+                  },
+                  "group": "",
+                  "groupIndex": 0
+                },
+                {
                   "objID": "c4474cc6-4a29-4b8e-ce3b-d6b7c1a61226",
                   "type": "LVGLPanelWidget",
                   "left": 0,
@@ -9131,7 +9288,7 @@
                   },
                   "timeline": [],
                   "eventHandlers": [],
-                  "identifier": "settings_gps_mode_panel_2",
+                  "identifier": "settings_gps_action_panel",
                   "leftUnit": "px",
                   "topUnit": "px",
                   "widthUnit": "px",
@@ -9140,10 +9297,10 @@
                     {
                       "objID": "065b3a8c-02fe-4aa1-ae92-8ab9468290e4",
                       "type": "LVGLButtonWidget",
-                      "left": 2,
+                      "left": 0,
                       "top": 0,
-                      "width": 308,
-                      "height": 44,
+                      "width": 348,
+                      "height": 64,
                       "customInputs": [],
                       "customOutputs": [],
                       "style": {
@@ -9154,7 +9311,7 @@
                       },
                       "timeline": [],
                       "eventHandlers": [],
-                      "identifier": "settings_gps_mode_demand_1",
+                      "identifier": "settings_usb_action_button",
                       "leftUnit": "px",
                       "topUnit": "px",
                       "widthUnit": "px",
@@ -9165,8 +9322,8 @@
                           "type": "LVGLLabelWidget",
                           "left": 0,
                           "top": 0,
-                          "width": 201,
-                          "height": 22,
+                          "width": 282,
+                          "height": 30,
                           "customInputs": [],
                           "customOutputs": [],
                           "style": {
@@ -9177,6 +9334,7 @@
                           },
                           "timeline": [],
                           "eventHandlers": [],
+                          "identifier": "settings_usb_action_label",
                           "leftUnit": "px",
                           "topUnit": "px",
                           "widthUnit": "content",
@@ -9198,7 +9356,7 @@
                               "MAIN": {
                                 "DEFAULT": {
                                   "align": "CENTER",
-                                  "text_font": "MONTSERRAT_20",
+                                  "text_font": "MONTSERRAT_28",
                                   "text_color": "#FFFFFF"
                                 }
                               }
@@ -9265,6 +9423,59 @@
                   },
                   "group": "",
                   "groupIndex": 0
+                },
+                {
+                  "objID": "07939779-6ace-4d6b-8e96-ecef27477c00",
+                  "type": "LVGLLabelWidget",
+                  "left": 0,
+                  "top": -15,
+                  "width": 267,
+                  "height": 22,
+                  "customInputs": [],
+                  "customOutputs": [],
+                  "style": {
+                    "objID": "4f5690be-16d7-4abb-bc6a-88cab5c7980a",
+                    "useStyle": "default",
+                    "conditionalStyles": [],
+                    "childStyles": []
+                  },
+                  "timeline": [],
+                  "eventHandlers": [],
+                  "identifier": "settings_usb_hint",
+                  "leftUnit": "px",
+                  "topUnit": "px",
+                  "widthUnit": "content",
+                  "heightUnit": "content",
+                  "children": [],
+                  "widgetFlags": "CLICK_FOCUSABLE|GESTURE_BUBBLE|PRESS_LOCK|SCROLLABLE|SCROLL_CHAIN_HOR|SCROLL_CHAIN_VER|SCROLL_ELASTIC|SCROLL_MOMENTUM|SCROLL_WITH_ARROW|SNAPPABLE",
+                  "hiddenFlagType": "literal",
+                  "clickableFlagType": "literal",
+                  "flagScrollbarMode": "",
+                  "flagScrollDirection": "",
+                  "scrollSnapX": "",
+                  "scrollSnapY": "",
+                  "checkedStateType": "literal",
+                  "disabledStateType": "literal",
+                  "states": "",
+                  "localStyles": {
+                    "objID": "4c674db0-ad70-4dff-fd8f-7ad630babaca",
+                    "definition": {
+                      "MAIN": {
+                        "DEFAULT": {
+                          "text_font": "MONTSERRAT_20",
+                          "text_color": "#FFFFFF",
+                          "align": "LEFT_MID"
+                        }
+                      }
+                    }
+                  },
+                  "group": "",
+                  "groupIndex": 0,
+                  "text": "MeshCore will be disabled",
+                  "textType": "literal",
+                  "longMode": "WRAP",
+                  "recolor": false,
+                  "useStaticText": true
                 }
               ],
               "widgetFlags": "CLICK_FOCUSABLE|GESTURE_BUBBLE|PRESS_LOCK|SCROLLABLE|SCROLL_CHAIN_HOR|SCROLL_CHAIN_VER|SCROLL_ELASTIC|SCROLL_MOMENTUM|SCROLL_WITH_ARROW|SNAPPABLE",
@@ -10664,33 +10875,29 @@
       }
     },
     {
-      "objID": "e51e70f3-0d2f-447d-cfd4-b782fb789d20",
+      "objID": "60f36680-7bda-4cb3-e730-062f1a60cebd",
       "name": "settings_40",
       "renderingEngine": "LVGL",
       "source": {
-        "objID": "e401108e-7b19-46f9-a614-b062423bfd71",
+        "objID": "131240fa-2e36-4f91-cf0e-4edc1ab74ea1",
         "filePath": "meshcore_menu.ttf",
         "size": 40
       },
-      "embeddedFontFile": "AAEAAAAKAIAAAwAgT1MvMiTfNyEAAAEoAAAAYGNtYXAADOBgAAABqAAAADRnbHlmIowqhAAAAfwAAFIIaGVhZDGvisYAAACsAAAANmhoZWEH9QQgAAAA5AAAACRobXR4Bt4EOAAAAYgAAAAgbG9jYaKws+YAAAHcAAAAIG1heHAAGgWTAAABCAAAACBuYW1l0lrpZQAAVAQAAAF3cG9zdNYaS54AAFV8AAAAtQABAAAAAQAA/yIcI18PPPUAAwPoAAAAAOdGovwAAAAA50ai/ABaAEsDsgOjAAAAAwACAAAAAAAAAAEAAAPoAAAAAAPoAFoANgOyAAEAAAAAAAAAAAAAAAAAAAABAAEAAAAPBZEACgAAAAAAAgAAAAAAAAAAAAAAAAAAAAAAAwPoAZAABQAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAPz8/PwAA4ADgDQPoAAAAAAPoAAAAAAAAAAAAAAAAAAAAAAAgAAAD6AAAAFsAWwB2AKYAbgDMAJQAbgBuAPEAWwCBAFoAiwAAAAIAAAADAAAAFAADAAEAAAAUAAQAIAAAAAQABAABAADgDf//AADgAP//IAEAAQAAAAAAAAAAAwQHzgwvD+QTGRPUGfwcUx7ZH3ghbiORJiEpBAADAFsAWwONA2cBDQGhArsAADc1Lwg1LwQ1JzUnNSc1LwI1LwI1JzUnNSc1Jz0CJz0PNzU1NzU3NTc3NTc1PwI1PwI1PxQzPwgzNzM3Mzc7BCE7BBczFzMXMx8IMx8UFR8CFR8CFRcVFxcVFxUXFRUXHQIRFRUHFRUHFQcVBwcVBxUPAhUPAhUPFCMPCCMHIwcjBysEIQ8EIyMvCQEhIyMHIwcjByMPEBUHFQcdBAcdBRcVFRcVFxUXFR8DFR8HMx8IFRU/BDMhMzM3MzczNzM/EDU3NTc9AhE9Aic1JzUvECMnIycjJyMXLwg1NT8JMzMfFRUfBBUXFRcVFxUfAhUfAhUXFRcVFxUXHQIXHQsRFRUHFRUHFQcVBwcVBxUPAhUPAhUPFCMPCCMHIwcjBysFFRUPCSMvBCMjLwk1NT8JOwIfAzU1Pwk7AzczNzM3Mz8QNTc1Nz0CETU3PQUnNTUnNSc1JzUvAzUvB4ECAQIBAgECAQICAQEBAgICAgEBAQEBAQEBAQEBAQEBAQECAQECAgECAgECAQMBAgEDAQIBAwEDAgMBAwEDAgMCAwEEAQQBBAIDAgQBBAIEAQQBAcIBBAEEAgQBBAIDAgQBBAEEAQMCAwIDAQMBAwIDAQMBAgEDAQIBAwECAQICAQICAQECAQEBAQEBAQEBAQIBAQICAQICAQIBAwECAQMBAgEDAQMCAwEDAQMCAwIDAQQBBAEEAgMCBAEEAgQBBAH+4LIEBAQFBAQFBAQEAwMDAgEBAgn+PgICAgICAgICAgIBAgIBAgECAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQECAQEBAQICAwQCAwIBAYUEBAQEBQEsAgICAgICAgICAgECAgECAQIBAQEBAQEBAQEBAQEBAQEBAQEBAQIBAgECAgECAgICAgICAgKsAgIDBAIDAgEBAQECAwMDBAQEBAUEBQQEAgEDAQIBAgECAQIBAgECAQIBAgIBAQECAgICAQEBAQEBAQEBAQEBAQEBAQIBAQICAQICAQIBAwECAQMBAgEDAQMCAwEDAQMCAwIDAQQBBAEEAgMCBAEEAgQBBAEEAQECAwMDBAQEBAUEBQQEs2gEBAQEBAMDAwIBAQEBAgMDAwQEBAQEcQUEBASJAQECAwMDBAQEBAQmAgICAgICAgICAgECAgECAQIBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQIBAQHuzwIBAgECAQIBAgECAQIBAgEDAQIBAwECAQMBAwECAQMBAwEDAQMBAwEDAQMBAwEDAQMBAwEB3wEEAgQBBAIEAQQBBAIDAgMCAwEEAQMCAwEDAQMBAwEDAQICAgECAQIBAgECAgEBAQEBAQEBAQEBAQEBAQEBAQEBAQECAgECAQIBAgECAgIBAwEDAQMBAwEDAgMBBAEDAgMCAwIEAQQBBAIEAQQCBAH+1AQCBAEEAgQBBAEEAgMCAwIDAQQBAwIDAQMBAwEDAQMBAgICAQIBAgECAQICAQEBAQEBAQEBAQGPAgICAQEBAgMCBAMEBQQCOwEBAQEBAQEBAgEBAgECAQICAgECAgICAgICA+AEAgICAQIBAgECAQIBAQIBAgEBAgEBAQECAQEBAQEBAQMDAwQEBAQFmmoCAwEBAQEBAQEBAQECAQECAQIBAgICAQICAgICAgIDASsDAgICAgICAgECAgIBAgECAQECAQEBAQEBAQGUAQEDAwMEBAQEBQQFBAQDBAIDAgEBAQECAgEBAQEBAgEBAQIBAgECAQIBAgECAQIBAgEDAQIBAwECAQMBAwECAQMBAwEDAQMBAwEDAQMBAwEDAQMBAwEB/tUEAgQBBAIEAQQBBAIDAgMCAwEEAQMCAwEDAQMBAwEDAQICAgECAQIBAgECAgEBAQEBAQEBAQEBTwQFBAQEAwMCAgIBAQEBAmwBAQIDAwMEBAQEBQQEBAQEAwMDAgEBAQEDUTUEBAQEBAMDAwIBAQEBAQEBAQEBAgEBAgECAQICAgECAgICAgICAwErBAICAgECAQIBAgECAQECAQIBAQIBAQEBAgEBAQEBAAUAWwCBA40DVAE/Ad8CzgPFBFYAAAEdBgcVFQcHFQcVBxUPBBUPChUHFQcVDwYjByMHIw8KIw8EIwcjByMHByMjBysIJyMjJycjJyMnIy8EIy8KIycjJyMvBjUnNSc1Lwo1LwQ1JzUnNScnNTUnPQg3NTU3NzU3NTc1PwQ1Pwo1NzU3NT8GMzczNzM/CjM/BDM3MzczNzczMzc7CBczMxcXMxczFzMfBDMfCjMXMxczHwYVFxUXFR8KFR8EFRcVFxUXFxUVFxUHPQMnNS8fIycrAwcjDx8VBx0DFxUfHzMXOwM3Mz8fNTcvCjUnNzU/CDMzHwYzFzMfEBUfBBUfBhUfAhUXFRcVHwIVFxUXFRcVFx0IBxUHFQcVBxUPAhUHFQcVDwIVDwYVDwQVDwwjDwgjDwIjIy8INSc3NT8iNTU3NTUnNTUvFgEPAhUVBxUPCCMjLwg1JzU1Nz0CNzU3NTc1NzU/BDU3NT8aMzczPwIzNzM3MzczNzsFFzMXMxczFzMfAjMXMx8aFRcVHwQVFxUXFRcVFx0CFxUVBxUPCCMjLwg1JzU1Lx0rAg8ZJS8ONT8KMxcXMxczFzMXMxczFzMfCDMfChUfEBUXFRcVFxUXFRcdAgcVDwgjIy8INSc9Ai8XAigBAQEBAgEBAQECAgECAQIBAgEDAQMEBAQBAwEEAQQBBAEEAQQBBQEEAQUBBQEFAQUBBQEFAQUCBQEFAQUCBQEFAgUBBQIFAQUCBQEFAQUCBQEFAQUBBQEFAQUBBQEEAQUBBAEEAQQBBAEEAQMBBAQEAwEDAQIBAgECAQICAQEBAQIBAQEBAQEBAQIBAQEBAgIBAgECAQIBAwEDBAQEAQMBBAEEAQQBBAEEAQUBBAEFAQUBBQEFAQUBBQEFAgUBBQEFAgUBBQIFAQUCBQEFAgUBBQEFAgUBBQEFAQUBBQEFAQUBBAEFAQQBBAEEAQQBBAEDAQQEBAMBAwECAQIBAgECAgEBAQECAQEBAUMBAQEBAQEBAgIBAgIDAgIDAwIDAwMDBAMDBAMEAwQEAwQEBAQDBAQEBAQDBAQDBAMEAwMEAwMDAwIDAwICAwICAQICAQEBAQEBAQEBAQEBAQECAgECAgMCAgMDAgMDAwMEAwMEAwQDBAQDBAQEBAQDBAQEBAMEBAMEAwQDAwQDAwMDAgMDAgIDAgIBAgIBAQEBAQGnAwQDBAQEAwMCAgIBAQICAgMEAwQEBQQFBAQFAQQCBAEEAgQBBAEEAQQBAwEEAQMBAwEEAwEDAQMDAQIBAgECAgECAgIBAQEBAQEBAQEBAQEBAQICAgECAgECAQIBAwMBAwEDBAEDAQMBBAEDAQQBBAEEAQQCBAEEAgQBBQQEBQQFBAQDBAMCAgIBAQICAgMDBAQEAwQDAwMDAwIDAwIDAgICAgICAQIBAQEBAQEBAQEBAQEBAQEBAgECAgICAgIDAgMDAgMDA/4UAQEBAQICAgMDBAQEBQQEBQQEBAMDAgICAQECAgIDAwEDAQQFBQEFAQUBBQEGAQYCBgEHAQcCBwEIAQgCCAEJAQkBCQIIAgkCCQIJAgkCCpYBCgIJAgkCCQIJAggCCQEJAQkBCAIIAQgBBwIHAQcBBgIGAQYBBQEFAQUBBQUEAQMBAwMCAgIBAQICAgMDBAQEBQQEBQQEBAMDAgICAQEBAQICAgMDAwQEBAUFBQUGBgYGBgcHBwcHBwgICAiVCAgICAcHBwcHBwYGBgYGBQUFBQQEBAMDAwICAksGBwYHBwUEBAMDAwIBAQEBAQICAwMEBAQEBQQECQEIAggBCAEIAQcCBwEHAQcBBwEHAQYBBgEFAQYBBQEFBQEEAQQBAwEDAQMBAgECAQICAgEBAQECAgIDAwQEBAUEBAUEBAQDAwICAgEBAQEBAgICAwMDAwQDBAUEBQQFBgUGBQYCtwIFAQUCBQEFAgUBBQEFAgUBBQEFAQUBBQEFAQUBBAEFAQQBBAEEAQQBBAEDAQQEBAMBAwECAQIBAgECAgEBAQECAQEBAQEBAQECAQEBAQICAQIBAgECAQMBAwQEBAEDAQQBBAEEAQQBBAEFAQQBBQEFAQUBBQEFAQUBBQIFAQUBBQIFAQUCBQEFAgUBBQIFAQUBBQIFAQUBBQEFAQUBBQEFAQQBBQEEAQQBBAEEAQQBAwEEBAQDAQMBAgECAQIBAgIBAQEBAgEBAQEBAQEBAgEBAQECAgECAQIBAgEDAQMEBAQBAwEEAQQBBAEEAQQBBQEEAQUBBQEFAQUBBQEFAQUCBQEFAQUCBQEUBAQDBAQEBAMEBAMEAwQDAwQDAwMDAgMDAgIDAgIBAgIBAQEBAQEBAQEBAQEBAQICAQICAwICAwMCAwMDAwQDAwQDBAMEBAMEBAQEAwQEBAQEAwQEAwQDBAMDBAMDAwMCAwMCAgMCAgECAgEBAQEBAQEBAQEBAQEBAgIBAgIDAgIDAwIDAwMDBAMDBAMEAwQEAwQEXgECAgECAwMDBAQEBAUEBAUEAwQCAwIBAQEBAgECAQIDAwECAQMBAwEDAQMBAwEDAQQBBAEDAQQBBAEFAQQBBAEFAQQCBAEFAQUBBQEFAQUBBQEFAQUCBQEFAQUCBQEFAQUBBQEFAQUBBAIEAQUBBAEFAQQBBAEEAQQBBAEEAQMBBAEDAQMBAwEDAQMDAQIBAgECAQICAgEBAQIDAwMEBAQEBQQEBAQEAwMDAgIBAgICAgICAgMCAwIDAwMDAwMDBAMDBAMEAwQEAwQEAwQEAwQEAwQDAwQDAwMDAwMDAwMCAwICAwIC/jIIBwgIcQQEBAQEAwMDAgEBAQECAwMDBAQEBARxAQoBCgEKAQoBCQIJAggCCAIIAggBCAEIAQgBBwEHAQcBBgEGAQYBBQEFAQQBBAEEBAMBAgMCAQEBAQIDAgEDBAQBBAEEAQUBBQEGAQYBBgEHAQcBBwEIAQgBCAEIAggCCAIIAgkCCQEKAQoBCgEKAXEEBAQEBAMDAwIBAQEBAgMDAwQEBAQEcQgIBwgHCAcHBwYHBgYGBQYFBQQFBAMEAwIDAgIBAQEBAQECAgMCAwQDBAUEBQUGBQYGBgcGBwcHCEQDAgMBAgECAgMDBAQEBAUEBAUEBAMDAwIBAQEBAgMDAwQEBAEEAQQBBQEFBgEFAQYBBgEGAQYCBgEHAQcBCAEHAQgBCAEIAQgCCAEIAggBCQEIAghMBAQEBAQDAwMCAQEBAQIDAwMEBAQEBEsIBwcHBgcGBgcGBgYFBgUFBQUFBAUEAwQDBAAHAHYAWwNyA0IBRQG3AboCSQLYA2cD9gAAAR0GBx0CBxUVBxUHFQcVBwcVDwIVDxIjDwMXFR8EFR8CFRUPCCMHJyMvByMPByMHJyMvCDU1PwI1PwQ1Ny8DIy8SNS8CNScnNSc1JzUnNTUnPQInPQg3PQI3NTU3NTc1NzU3NzU/AjU/EjM/CDM/AzM3NzM3MzczNzM3OwI3OwwXOwIXMxczFzMXMxcXMx8DMx8IMx8SFR8CFRcXFRcVFxUXFRUXHQIXFQc9ByM1NSc1JzUnJzUjJzUjJyM1IycjJysCJysHBysCByMHIxUjByMVByMVBwcVBxUHFRUjHQwzFRUXFT8FMzM3MzMXMzMfBTU3NTUzPQMTJwcBPwszHwkdAg8THxMdAg8JIy8MNS8INSc1JzUnNSc1JzUnPQQ3NTc1NzU3NTc1NzU/CDUXNzU/CjMzHwoVDxAVBxUVFxUfEBUPCiMjLwo1LwQ1JzUnNSc1JzUnNS8CNTUnPQY3NTU/AjU3NTc1NzU3NTc1PwIFLwk1PwozMx8KFR8EFRcVFxUXFRcVFxUfAhUVFx0GBxUVDwIVBxUHFQcVBxUHFQ8EFQ8KIyMvCjU/EDU3NTUnNS8FNy8KPQI/CTMfDBUfCBUXFRcVFxUXFRcVFx0EBxUHFQcVBxUHFQcVDwgVDwwjLwk9Aj8TLwcCTgEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQIBAQECAQIBAgFUAwMCAQFJAQEBAQIDAwMEBAQEBAUEBAQEAwMDAkWuRQIDAwMEBAQEBQQEBAQEAwMDAgEBAQFJAQECAwNUAQIBAgECAQEBAgEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQIBAQECAQIBAgEBAgECAQICAQIBAgECAQMBAgECAgIBAgICAQICAgECAgIBAgICAQICAgECAgIBAgEDAQIBAgECAQICAQIBAgEBAgECAQIBAQECAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBRAEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAgICAgICAwICAgIDAgICAgICAQEBJTs7/vsBCQEJAQsDAwQEBAUEBQQEBAMEAgMBAgECAgMKCAkHBwYGBQUEAwMCAQEBAQEBAgMDBAUFBgYHBwkICgMCAgECAQMCBAMEBAQFBAUEBAQDAwsBCQEJAQkIAQcBBgEFAQUFBAMDAgEBAgMDBAUFAQUBBgEHAQiFBAQBBAEFAgQDBAQFBAQFBAQEAwMDAgEBAQEBAgMEAwMDAwMCAgIBAgEBAQEBAQIBAgICAwMDAwMEAwIBAQEBAQIDAwMEBAQFBAQFBAQDBAIFAQQBBAQBAwEDAwMDAgIBAQEBAQEBAQICAwMDAwEDAVMDAwMDAwQDAgEBAQEBAgMDAwQEBAUEBAUEBAMEAgUBBAEEBAEDAQMDAwMCAgEBAQEBAQEBAgIDAwMDAQMBBAQBBAEFAgQDBAQFBAQFBAQEAwMDAgEBAQEBAgMEAwMDAwMCAgIBAgEBAQEBAQIBAgKSBgYHBwkICgMCAgECAQMCBAMEBAQFBAUEBAQDAwsBCQEJAQkIAQcBBgEFAQUFBAMDAgEBAgMDBAUFAQUBBgEHAQgJAQkBCQELAwMEBAQFBAUEBAQDBAIDAQIBAgIDCggJBwcGBgUFBAMDAgEBAQEBAQIDAwQFAmkCAgECAgIBAgICAQICAgECAgIBAgECAgIBAgECAQIBAgECAQIBAQECAQIBAQECAgEBAcoBAwQEBAQFrgQFBAQFBAQDBAMCAgIBAQICAgMDBASnpwQEAwMCAgIBAQICAgMEAwQEBQQEBQSuBQQEBAQDAcoBAQECAgEBAQIBAgEBAQIBAgECAQIBAgECAQICAgECAQICAgECAgIBAgICAQICAgECAgIBAgICAQICAgECAgIBAgECAgIBAgECAQIBAgECAQIBAQECAQIBAQECAgEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAgIBAQECAQIBAQECAQIBAgECAQIBAgECAgIBAgECAgIBAgICAQICAgEIAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAf74jY0BsgINAQwCDAMDAgIBAQEBAgICAwQEBAQEBQQEBQMEDAsLDAwNDA0NDQ4NDQ4NDg4NDg0NDg0NDQwNDAwLCwwEAwUEBAUEBAQEBAMCAgIBAQEBAgIDAwwCDAENAg0BDgEOAQ4CDgEPAQ8BDwEPAg8BDwIPAQ8CDwEPAg8BDwIPAQ8BDwEPAQ4CDgEOAQ4BWQYCBgEHAQYEAwICAgEBAQICAwMEBAQEBAUEBAQEBgUGBQYFBgYGBgYGBgYGBgYGBgYGBgYGBgYFBgUGBQYEBAQEBQQEBAQEAwMCAgEBAQICAgMEBgEHAQYCBgIGAgcBBwEHAgcBBwIHAQcCBwEIAQgBBwIHAQgBCAEHAgcBBwIHAQcCBwEHAQcCBikFBgUGBQYEBAQEBQQEBAQEAwMCAgEBAQICAgMEBgEHAQYCBgIGAgcBBwEHAgcBBwIHAQcCBwEIAQgBBwIHAQgBCAEHAgcBBwIHAQcCBwEHAQcCBgIGAgYBBwEGBAMCAgIBAQECAgMDBAQEBAQFBAQEBAYFBgUGBQYGBgYGBgYGBgYGBgYGBgYGBgZCDA0MDAsLDAQDBQQEBQQEBAQEAwICAgEBAQECAgMDDAIMAQ0CDQEOAQ4BDgIOAQ8BDwEPAQ8CDwEPAg8BDwIPAQ8CDwEPAg8BDwEPAQ8BDgIOAQ4BDgENAg0BDAIMAwMCAgEBAQECAgIDBAQEBAQFBAQFAwQMCwsMDA0MDQ0NDg0NDg0ODg0ODQ0ODQ0ABACmAFsDQgONAT8B3wLTA0kAAAEdAwcdAgcVBxUHFQ8CFQcVBxUHFQ8CFQ8GFQ8KIw8GIw8CIwcjByMHIw8CIwcjByMHKwIHKwQnKwInIycjJyMvAiMnIycjJyMvAiMvBiMvCjUvBjUvAjUnNSc1JzUvAjUnNSc1Jz0CJz0ENz0CNzU3NTc1PwI1NzU3NTc1PwI1PwY1PwozPwYzPwIzNzM3MzczPwIzNzM3Mzc7Ajc7BBc7AhczFzMXMx8CMxczFzMXMx8CMx8GMx8KFR8GFR8CFRcVFxUXFR8CFRcVFxUXHQIXBz0DJzUnNS8ZIycjJysFByMHIw8ZFQcVBx0FFxUXFR8ZMxczFzsFNzM3Mz8ZNTc1NzUlFQcVBxUPBBUPBBUPAhUHFQcjDwIVDwMjBxUHIwcHIwcjDwMVDwcjBycjLwc1LwMjJyMnJyMnNScjLwM1LwIjJzUnNS8CNS8ENS8ENSc1JzU3NTc1NzU3NTc1PyozNzM3MzczNzM3MxczFzMXMxczFzMfKhUXFRcVFxUXFRcBFz8aNS8dIyMPHRUfGAJ/AQEBAQEBAQICAgIBAgIBAgECAQMDAQMBAgEDAQMBBAEDAQMBBAEEAQMCAwIDAgMCAwIEAQQBBAIEAQQBBAIEAQQCBAEEAgQBBAEEAgQBBAEEAgMCAwIDAgMCAwEEAQQBAwEDAQQBAwEDAQIBAwEDAwECAQIBAgIBAgICAgEBAQEBAQEBAQEBAQEBAgICAgECAgECAQIBAwMBAwECAQMBAwEEAQMBAwEEAQQBAwIDAgMCAwIDAgQBBAEEAgQBBAEEAgQBBAIEAQQCBAEEAQQCBAEEAQQCAwIDAgMCAwIDAQQBBAEDAQMBBAEDAQMBAgEDAQMDAQIBAgECAgECAgICAQEBAQEBAUQBAQEBAQECAQECAQICAgICAgICAgMCAwIDAgMDAgMDAwIDAwMDAgMDAwIDAwIDAgMCAwICAgICAgICAgECAQECAQEBAQEBAQEBAQEBAgEBAgECAgICAgICAgIDAgMCAwIDAwIDAwMCAwMDAwIDAwMCAwMCAwIDAgMCAgICAgICAgIBAgEBAgEBAQEBAQEHAQMEAQUBBwgBCQEKCwEMDQ0BDQEODg8ODgEODQENDAELAQsKCggHBgQDAQMEBAUEBAUEBAMBAwQGBwgKCgsBCwEMDQENDgEODg8ODgENAQ0NDAELCgEJAQgHAQUBBAMBAQECAwQEAQQBBQEGAQYBBwEIAQgBCQEJAgkCCgELAQwBDAEMAgwCDQENAg0CDgIOAQ8CDgIPAg8CDwIPAg8CDwIOAg8BDgIOAg0CDQENAgwCDAEMAQwBCwEKAgkCCQEJAQgBCAEHAQYBBgEFAQQBBAQDAgEB/qwGBgkKCgwMDA0ODQ4NDg0NDAwLCgoICAYFAwIBAQICAwQEBQUGBgcICAgJCQoKCgsLDAsMDQwNDQ4NDg4NDg0NDA0MCwwLCwoKCgkJCAgIBwYGBQUEBAMCAgEBAgMFBggICgoLDAwNDQ4NDg0ODQwMDAoKAkQEAgQBBAIEAQQBBAIEAQQBBAIDAgMCAwIDAgMBBAEEAQMBAwEEAQMBAwECAQMBAwMBAgECAQICAQICAgIBAQEBAQEBAQEBAQEBAQICAgIBAgIBAgECAQMDAQMBAgEDAQMBBAEDAQMBBAEEAQMCAwIDAgMCAwIEAQQBBAIEAQQBBAIEAQQCBAEEAgQBBAEEAgQBBAEEAgMCAwIDAgMCAwEEAQQBAwEDAQQBAwEDAQIBAwEDAwECAQIBAgIBAgICAgEBAQEBAQEBAQEBAQEBAgICAgECAgECAQIBAwMBAwECAQMBAwEEAQMBAwEEAQQBAwIDAgMCAwIDAgQBBAEEAgQBBAEEAgQJAwMDAgMDAwIDAwIDAgMCAwICAgICAgICAgECAQECAQEBAQEBAQEBAQEBAgEBAgECAgICAgICAgIDAgMCAwIDAwIDAwMCAwMDAwIDAwMCAwMCAwIDAgMCAgICAgICAgIBAgEBAgEBAQEBAQEBAQEBAQIBAQIBAgICAgICAgICAwIDAgMCAwMCAwMDAgYBFQMVAxQDFQEVAhQCFAITAhMBFAESARMSAREBEREQDw4BDQ0MCwoJCAYBBQUDAgECAgIBAQICAgECAwUFAQYICQoLDA0NAQ4PEBERAREBEhMBEgEUARMCEwIUAhQCFQEVAxQDFQMVAg8CDwIPAg4CDwEOAg4CDQINAQ0CDAIMAQwBDAELAQoCCQIJAQkBCAEIAQcBBgEGAQUBBAEEBAMCAQEBAQIDBAQBBAEFAQYBBgEHAQgBCAEJAQkCCQIKAQsBDAEMAQwCDAINAQ0CDQIOAg4BDwIOAg8CDwIP/m0FBQgICgoLDA0ODg8QEBASERISExITExMSExMSDg0ODQ0MDQwLDAsLCgoKCQkICAgHBgYFBQQEAwICAQECAgMEBAUFBgYHCAgICQkKCgoLCwwLDA0MDQ0ODQ4SExMSExMTEhMSEhESEBAQDw4ODQwLCgoIAAAEAG4AgQN6A2cAlwD/Aj8C3wAAATsCHwo/AzMzHwoVFQ8FFR8FFRUPCiMjLwMPCisCLwoPAyMjLwo1NT8FNS8FNTU/CjMzHwM/CRcjDwojIy8DBx8FHQIPBRc/AzMzHwozPwozMx8DNy8FPQI/BScPAyMjLwkXHQMHHQIHFQcVDwIVBxUHFQcVDwIVBxUHFQ8WIwcjByMPAiMHIwcjByMPAiMHIwcrAgcrBCcrAicjJyMvAiMnIycjJyMvAiMnIycjLxY1JzUnNS8CNSc1JzUnNS8CNSc1Jz0CJz0ENz0CNzU3NT8CNTc1NzU3NT8CNTc1NzU/FjM3MzczPwIzNzM3MzczPwIzNzM3OwI3OwQXOwIXMxczHwIzFzMXMxczHwIzFzMXMx8WFRcVFxUfAhUXFRcVFxUfAhUXFRcdAhcHPQMnNS8dIycrBQcjDx0VBx0FFxUfHTMXOwU3Mz8dNTc1AaUElgQFBAQEAwMCAgIZLVYEBAQFBAUEBAQDAwJLAgIBAQIBAwNISAMDAQIBAQICSwIDAwQEBAUEBQQEBFYtGQICAgMDBAQEBQSWBAUEBAQDAwICAhktVgQEBAUEBQQEBAMDAksCAgEBAgEDA0hIAwMBAgEBAgJLAgMDBAQEBQQFBAQEVi0ZAgICAwMEBASFYhcCAgIDAwMESwQFBQQFBARILUADAgICAQECAgIDQC1IBAQFBAUFBEsEAwMDAgICF2IXAgICAwMDBEsEBQUEBQQESC1AAwICAgEBAgICA0AtSAQEBQQFBQRLBAMDAwICAlIBAQEBAQECAgICAQIDAwMBAgEDAQMBAwEDAQMBBAEDAQQBBAEEAQQBBQEEAQUBBAEFAQUBBAIEAgQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEAQUBBQEEAQUBBAEFAQQBBAEEAQQBAwEEAQMBAwEDAQMBAwECAQMDAwIBAgICAgEBAQEBAQEBAQEBAQICAgIBAgMDAwECAQMBAwEDAQMBAwEEAQMBBAEEAQQBBAEFAQQBBQEEAQUBBQEEAgQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEAgQBBQEFAQQBBQEEAQUBBAEEAQQBBAEDAQQBAwEDAQMBAwEDAQIBAwMDAgECAgICAQEBAQEBRAEBAQEBAQIBAgECAgICAwICAwMCAwMDAwMDAwMEAwMEAwMEAwMEAwMEAwMEAwMDAwMDAwMCAwMCAgMCAgICAQIBAgEBAQEBAQEBAQEBAQIBAgECAgICAwICAwMCAwMDAwMDAwMEAwMEAwMEAwMEAwMEAwMEAwMDAwMDAwMCAwMCAgMCAgICAQIBAgEBAQEBAQNnAQECAwMDBAQEYRQzAgIBAQECAwMDBH8EBAUEBQQEBAQDSTZJAwQEBAQFBAUEBH8EAwMDAgEBAQICMxRhBAQEAwMDAgEBAQECAwMDBAQEYRQzAgIBAQECAwMDBH8EBAUEBQQEBAQDSTZJAwQEBAQFBAUEBH8EAwMDAgEBAQICMxRhBAQEAwMDAgFCWAQEAwMDAwIiAQEBAQIrTEADBAQEBAVSBQQEBAQDQEwrAgEBAQEiAgMDAwMEBFhYBAQDAwMDAiIBAQEBAitMQAMEBAQEBVIFBAQEBANATCsCAQEBASICAwMDAwQE0wQCBAIEAgQCBAIEAgQCBAEFAQUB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BAUEBAQEAwMDAgEBAgECAgMCAwIDAwMDBAMEAwQDBAQDBAQEBAQEBQQFBQUFBQQFBAMEAwMCAwICAgIBAgEBAQEBAQICAgMDAQEBAgICAQQCBQIEAgUCBQIFAgUCBQIFAQYBBQIFAgUBBgEFAQYBBQEFAQUBBQEFAQUBBQEEAQUFAQQBBAEEBQQBAwEDAQMBAwEDAwEDAwIBAgMCAgIBAgEBAQEBAQECAgICAwIBAgEDAwEDAQMBBAEDAQQBBAEEAgQBBAIEAgQCBQIEAgUCBAIFAgUCBQIFAgUCBQEGAQUCBQIFAQYBBQEGAQUBBQEFAQUBBQEFAQUBBAEFBQEEAQQBBAUEAQMBAwEDAQMBAwMBAwM3AgICAgMCAwMDAwMDBAMEAwQEBAMEBAQEBAQEBAMEBAMEAwMEAwMDAgMDAwIDAwIDAgIDAgIDAgICAgIBAgEBAgEBAQEBAQEBAgECAgICAwIDAwMDAwMEAwQDBAQEAwQEBAQEBAQEAwQEAwQDAwQDAwMCAwMDAgMDAgMCAgMCAgMCAgICAgECAQECAQEBAQEBAQECAbUDAgECAwMBAwMBAwEDAQMBAwEEBQQBBAEEAQUFAQQBBQEFAQUBBQEFAQUBBQEGAQUBBgEFAgUCBQEGAQUCBQIFAgUCBQIFAgQCBQIEAgUCBAIEAgQBBAIEAQQBBAEDAQQBAwEDAQMDAQIBAgMCAgICAQEBAQEBAQIBAgICAwIBAgMDAQMDAQMBAwEDAQMBBAUEAQQBBAEFBQEEAQUBBQEFAQUBBQEFAQUBBgEFAQYBBQIFAgUBBgEFAgUCBQIFAgUCBQIEAgUCBAIFAgQCBAIEAQQCBAEEAQQBAwEEAQMBAwEDAwECAQIDAgICAgEBAQEBAQECAQICSQICAgIBAgEBAQEBAQEBAgEBAgECAgICAgMCAgMCAgMCAwMCAwMDAgMDAwQDAwQDBAQDBAQEBAQEBAQDBAQEAwQDBAMDAwMDAwIDAgICAgECAQEBAQEBAQECAQECAQICAgICAwICAwICAwIDAwIDAwMCAwMDBAMDBAMEBAMEBAQEBAQEBAMEBAQDBAMEAwMDAwMDAgMNBwgIBAQEBAMDAwIBAQEBAgMDAwQEBAQFBAkBCQEJAQgCBwIHAgcBBwIHAQYCBgEGAQYBBQIFAQQCBAEEAQMBAwEDAQIBAgEBAQEBAQEBAQEBAgECAQIBAwEDAgMCAwIEAgQCBAIFAQUCBQIGAgUCBgEGAgYCBgIGAQcBBwEHAQcCBgIHAQcBBwEHAQcBBwIHAwQDAwICAQEBAQICAgMEBAQEBAUEBAUGBgYGBQYFBgUFBQQFBAQEBAQDAwMDAgMCAgICAgECAQEBAQEBAQECAgICAwIEAwQEBAUFBgUGBgcsBwEHAQcBBwEHAQcBBwEHAQcBBwEHAQcBBwEHAQcBBwEGAQcBBgEHAQYBBgEGAQYBBgEFAQUCBAIEAgQBBQEEAQQBBAEDAQMBAQEDAgMDBAQJAQkBCAEJAQgBCAIHAgcCBwIHAgcCBwEHAgYCBwEHAQYCBgIFAgUCBQIEAgUBBAIEAQQBAwEDAQMBAgECAQIBAQEBAQECAgECAQMBAwEDAgQBBAEFAQUCBQIFAgYBBwEHAQgBCAEIAQgCCAEJAQoBCgEKAQoEBQQEBAQDAwMCAQEBAQICAgMDBAQEBAoJCQgIBwcHBwYFBQUEBAQDAwMCAgIBAgEBAQEBAQICAgICAgMDAgMEAwMEBAQFBAUFBgUGBwYHBwcHCAgEBAUEBAUDAwICAQEBAQEBAQEBAQEBAQIDAwMBAwEDAQMBBAQBBAEFBQEFAQUGBgEFAQYBBgEGBwEGAQYBBwEGAQcBBwcBBwEHAQcBBwEHAQcBBwEHAQcBBwEHAQcBBwEHAQcBBgEHAQYBBwEGAQYBBgEGAQYBBQEFAgQCBAIEAQUBBAEEAQQBAwEDAQMBAgECAQIBAgIBAQEBAQEBAQEBAQEBAgMDAwEDAQMBAwEEBAEEAQUFAQUBBQYGAQUBBgEGAQYHAQYBBgEHAQYBBwEwBgYGBwYFBgYGBQUGBQQFBQQEBAQDAwMDAwICAgIBAQEBAQEBAQECAQICAgICAwMDAwQEBAQEBQQFBQYFBgUGBgYGBgYHBgYGBwYGBgYHBgUGBgYFBQYFBAUFBAQEBAMDAwMDAgICAgEBAQEBAQEBAQIBAgICAgIDAwMDBAQEBAQFBAUFBgUGBQYGBgYGBgcGBgYH/u0BBwEHBwEHAQYBBwEGAQYBBwYBBgEGAQUBBgYFAQUBBQUBBAEEBAEDAQMBAwEDAwMCAQEBAQEBAQEBAQEBAQICAQIBAgECAQMBAwEDAQQBBAEEAQUBBAIEAgQCBQEFAQYBBgEGAQYBBgEHAQYBBwEGAQcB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BQUBBgYBBgEHAQcBCAEIAQkBCQEKAQoBCgELAQsBDAEMAQwBDAIMAQ0BDQINAQ4BDQINAg0CDgEOAQ4BDgIOAQ4BDgEOAg0CDQINAQ4BDQINAQ0BDAIMAQwBDAEMAQsBCwEKAQoBCgEJAQkBCAEIAQcBBwEGAQYGAQUFBAEDAwECAgIBAQICAgEDAwEEBQUBBgYBBgEHAQcBCAEIAQkBCQEKAQoBCgELAQsBDAEMAQwBDAIMAQ0BDQINAQ4BDQINAg0CDgEOAQ4BDgIOAQ4BDgEOAg0CDQINAQ4BDQINAQ0BDAIMAQwBDAEMAQsBCwEKAQoBCgEJAQkBCAEIAQcBBwEGAQYGAQUFBAEDAwECAgJEAQEBAQMCBAMEBQUGBgYHBwgICAkJCgkKCwoLDAsMCwwMDQwNDA0MDQ0MDQwNDA0MDAsMCwwLCgsKCQoJCQgICAcHBgYGBQUEAwQCAwEBAQEBAQMCBAMEBQUGBgYHBwgICAkJCgkKCwoLDAsMCwwMDQwNDA0MDQ0MDQwNDA0MDAsMCwwLCgsKCQoJCQgICAcHBgYGBQUEAwQCAwH+oQIBAQICAgMDBAQEBQQEBQQEBAMDAgICAQECAgIDAwQEBAUEBAUEBAQDAwICjwEBAQIDAwMEBAQEBQQEBAQEAwMDAgEBAQECAwMDBAQEBAQFBAQEBAMDAwKMAQ4CDgEOAQ4BDgINAg0CDQEOAQ0CDQENAQwCDAEMAQwBDAELAQsBCgEKAQoBCQEJAQgBCAEHAQcBBgEGBgEFBQQBAwMBAgICAQECAgIBAwMBBAUFAQYGAQYBBwEHAQgBCAEJAQkBCgEKAQoBCwELAQwBDAEMAQwCDAENAQ0CDQEOAQ0CDQINAg4BDgEOAQ4CDgEOAQ4BDgINAg0CDQEOAQ0CDQENAQwCDAEMAQwBDAELAQsBCgEKAQoBCQEJAQgBCAEHAQcBBgEGBgEFBQQBAwMBAgICAQECAgIBAwMBBAUFAQYGAQYBBwEHAQgBCAEJAQkBCgEKAQoBCwELAQwBDAEMAQwCDAENAQ0CDQEOAQ0CDQINAg4BDgE3DA0NDA0MDQwNDAwLDAsMCwoLCgkKCQkICAgHBwYGBgUFBAMEAgMBAQEBAQEDAgQDBAUFBgYGBwcICAgJCQoJCgsKCwwLDAsMDA0MDQwNDA0NDA0MDQwNDAwLDAsMCwoLCgkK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DwkjIy8JNTcvBDU1PwkzMx8KFRUPCSMjLwQCzwICAwUFBgYICAkKCwsLDA0NDg0ODg8ODg8ODg0ODQ0MCwsLCgkICAYGBQUDAgICAgMFBQYGCAgJCgsLCw0MDQ4NDg4PDg4PDg4NDg0NDAsLCwoJCAgGBgUFAwICRgECAgMDBAUFBgYHBwcICQgJCQkKCgkKCgkKCgkJCQgJCAcHBwYGBQUEAwMCAgEBAgIDAwQFBQYGBwcHCAgJCQkJCgoJCgoJCgoJCQkICQgHBwcGBgUFBAMDAgIBnAUEBAQEBAMCAgIBAQICAgMEBAQEBAVGBQQEBAQEAwICAgEBAgICAwQEBAQEBYcDBAQEBQQFBAUEBAMDAwIBAQEBAgMDMQQEBAQFBAUEBQQDBAMCAwEBAQEDAgP/AQICAgMEAwUEBAUFBAQFAwQDAgICAQECAgIDBAMFBAQFBQQEBQMEAwICAgHiAwMCAQEBAQIDAwMEBAUEBQQFBAQEAzIDAgMBAQEBAwIDBAMEBQQFBAUEBAQEQQUEBAQEBAMCAgIBAQICAgMEBAQEBAVGBQQEBAQEAwICAgEBAgICAwQEBAQEBYcDBAQEBQQFBAUEBAMDAwIBAQEBAgMDMQQEBAQFBAUEBQQDBAMCAwEBAQEDAgP/AQICAgMEAwUEBAUFBAQFAwQDAgICAQECAgIDBAQEBAQFBQQEBQMEAwICAgHiAwMCAQEBAQIDAwMEBAUEBQQFBAQEAzIDAgMBAQEBAwIDBAMEBQQFBAUEBAQEAeYPDg4NDg0NDAsLCwoJCAgGBgUFAwICAgIDBQUGBggICQoLCwsNDA0ODQ4ODw4ODw4ODQ4NDQwLCwsKCQgIBgYFBQMCAgICAwUFBgYICAkKCwsLDA0NDg0ODg8OCgkKCgkJCQgJCAcHBwYGBQUEAwMCAgEBAgIDAwQFBQYGBwcHCAkICQkJCgoJCgoJCgoJCQkICQgHBwcGBgUFBAMDAgIBAQICAwMEBQUGBgcHBwgICQkJCQoKCRkBAgICAwQDBQQEBQUEBAUDBAMCAgIBAQICAgMEAwUEBAUFBAQFAwQDAgICAeIDAwIBAQEBAgMDAwQEBQQFBAUEBAQDMgMCAwEBAQEDAgMEAwQFBAUEBQQEBARBBQQEBAQEAwICAgEBAgICAwQEBAQEBUYFBAQEBAQDAgICAQECAgIDBAQEBAQFhwMEBAQFBAUEBQQEAwMDAgEBAQECAwMxBAQEBAUEBQQFBAMEAwIDAQEBAQMCA/8BAgICAwQDBQQEBQUEBAQEBAMCAgIBAQICAgMEBAQEBAUFBAQFAwQDAgICAeIDAwIBAQEBAgMDAwQEBQQFBAUEBAQDMgMCAwEBAQEDAgMEAwQFBAUEBQQEBARBBQQEBAQEAwICAgEBAgICAwQEBAQEBUYFBAQEBAQDAgICAQECAgIDBAQEBAQFhwMEBAQFBAUEBQQEAwMDAgEBAQECAwMxBAQEBAUEBQQFBAMEAwIDAQEBAQMCAwAABQCLAEsDVAOOAT0CewKtAt8DEQAAJRcvJTU/CzMfFCcHPSg/Dh8OHRInBz8HMx8JJwc/BB8NJwc/Ah8NHQ0PETc1FRUPAysrLwM1NTMVFTUnJyM7KyMHBxU9Aj8SPQ0nNS8KIwcjBwcnJzUvCiMjDwQvCCMnIyMPByc9Ei8NIyMPDR0oBy8UKwIPCR0CHyUTFQ8JIyMvCT0CPwkzMx8JFQcfBBUVDwkjIy8KNTU/CTMzHwQFDwQjIy8JNTU/CjMzHwkVFQ8EAUESCgkJCQgIBwcGBwYFBgUGBAQEBAQEBQQEBAQEBAQEBAQEBQUFAwEBAwQGBwgJCwsLCwwMCwsLCgoJCAcFBAQFBAUEBQQEBQQFKRICAwMFBQcHCAkJCgoLCwwMCwsKCgkJCAcHBQUDAwIYJwcICQoLCw0MDQwMCwsJCAcGBAIPJQoLCwsMDAsMCgsJCQcFBQQCAgEKJAwMDQwNDAwKCggHBQQDAgEBAQIBAwMEBAQFBQYGBwcHCAgICwILExEKCAgICAgICAgICAgICAgICAgICAgHCAgICAgICAgICAgICAgICAgICAgIChETCwJGBQkDBggICAgICAgICAgICAgICAgICAgICAcICAgICAgICAgICAgICAgICAgICAYDCQUZBQUFBAQEBAMDAwMCAgIBAQEBAQEBAgECAwMCAgMCAwIDATEKAQIBAQICAgMDAwMDAwIDAgIBLxABAQEBAgICAwMFBAMDAwIDAgICLRgBAQECAgIDAwMDBAQEBAUFBAQEBAMDAwMCAgIBAQESMgQEBQQFBAUEBAUEBQQEAwQDBAMEAwMDAwMEAwMCAgEBAQECAwMEBAQEBAUEBAQEBAQEBAQEBAQEBAQFBAQFBAUEBQQFBQUhTQECAgIDBAQEBAQFBQQEBAQEAwICAgEBAgICAwQEBAQEBQUEBAQEBAMCAgIBiwMCAgIBAQICAgMEAwUEBAUFBAQFAwQqAwICAgEBAgICAwQDBQQEBQUEBAUDBAEsBAMFBAQFBQQEBQMEAwICAgEBAgICAyoEAwUEBAUFBAQFAwQDAgICAQECAgIDdQUDBAQFBgUGBwcGCAcIBwkHBwcHBwcHBgcHBwcHBwcHBgcICwwLDAwMDAsKCQkIBgYEAgECAwQGBwgICQYGBgYGBgYGBgYGBgYYKwgICAgIBwgICAgICAgICAgICAgHCAgICAgICAgICAgICAcICAgICAkKDAoLCgkJCAcHBgQEAwEBAQEDBAQGBwcICQkKCwoMCgkHCAgHCAcICAcICAcIBwgIBy0dCwkJBwUFAgECBAUGCAkKCwsMJRIHBQQDAQECAwUGCAgJCgoKCgoKJg0FBAIBAQQGBwgJCgoLCgoKCQkJCAcICAgHCAgIBwgKCgoKCgkJCQgICAgHBwYGBgUFBg4HCRETCwICCxMRCAYGBAMJBQUJAwUHHA0DAwQEAwQFBAUEBQUGBQYFBgcGCAcICAgHCAgIBwgIBwYFBQQDAwMDAwEBAQEBARY2BQUEBAMDAwICAgEBAQEBAQEcNQMDAgICAgECAQEBAQICAgMsPQcICAcIBwgIBwgIBwgHCAgHBwYEBQQDBAMDAwICAgEBAQEBAQICAgMDAwQDBAUEBgcICAgICAcICAgICAgICAgICAgIBwgICAgICAgICAgICAgHCAgICAg7JAYGBgYGBgYGBgYGBgYFBAMCAgIBAQEBAwICAwIDAwIEAwQFBQYHBwcHBwcGBwcHBwcHBwcGBwcGBgYFBgQFBAQDAwIDAgEJAo4FBAQEBAQDAgICAQECAgIDBAQEBAQFMgUEBAQEBAMCAgIBAQICAgMEBAQEBAVIBAMFBAQFBQQEBQMEAwICAgEBAgICAyoEAwUEBAUFBAQFAwQDAgICAQECAgIDXAMCAgIBAQICAgMEAwUEBAUFBAQFAwQqAwICAgEBAgICAwQDBQQEBQUEBAUDBAAAAAoAfgABAAAAAAABAA0AAAABAAAAAAACAAcADQABAAAAAAADABYAFAABAAAAAAAEABUAKgABAAAAAAAGABQAPwADAAEECQABABoAUwADAAEECQACAA4AbQADAAEECQADACwAewADAAEECQAEACoApwADAAEECQAGACgA0U1lc2hDb3JlIE1lbnVSZWd1bGFyTWVzaENvcmVNZW51LVJlZ3VsYXItMU1lc2hDb3JlIE1lbnUgUmVndWxhck1lc2hDb3JlTWVudS1SZWd1bGFyAE0AZQBzAGgAQwBvAHIAZQAgAE0AZQBuAHUAUgBlAGcAdQBsAGEAcgBNAGUAcwBoAEMAbwByAGUATQBlAG4AdQAtAFIAZQBnAHUAbABhAHIALQAxAE0AZQBzAGgAQwBvAHIAZQAgAE0AZQBuAHUAIABSAGUAZwB1AGwAYQByAE0AZQBzAGgAQwBvAHIAZQBNAGUAbgB1AC0AUgBlAGcAdQBsAGEAcgAAAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPAAABAgEDAQQBBQEGAQcBCAEJAQoBCwEMAQ0BDgEPCG1lc3NhZ2VzCGNvbnRhY3RzBG1lc2gDZ3BzCHNldHRpbmdzCnN0YXRpc3RpY3MIYWN0aXZpdHkHY29tcGFzcwtkZXZpY2VfaW5mbwlibHVldG9vdGgHYmF0dGVyeQhzaHV0ZG93bgdkaXNwbGF5BWlucHV0AAAA",
+      "embeddedFontFile": "AAEAAAAKAIAAAwAgT1MvMiTfNyIAAAEoAAAAYGNtYXAADOBhAAABrAAAADRnbHlm6WMtOgAAAgQAAFVyaGVhZDGvisYAAACsAAAANmhoZWEH9QQgAAAA5AAAACRobXR4B5oEOAAAAYgAAAAibG9jYc1ps+YAAAHgAAAAIm1heHAAGwWTAAABCAAAACBuYW1l0lrpZQAAV3gAAAF3cG9zdMI3OAgAAFjwAAAAuwABAAAAAQAAQk4zc18PPPUAAwPoAAAAAOdGovwAAAAA50ai/ABaAEsDsgOjAAAAAwACAAAAAAAAAAEAAAPoAAAAAAPoAFoANgOyAAEAAAAAAAAAAAAAAAAAAAABAAEAAAAQBZEACgAAAAAAAgAAAAAAAAAAAAAAAAAAAAAAAwPoAZAABQAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAPz8/PwAA4ADgDgPoAAAAAAPoAAAAAAAAAAAAAAAAAAAAAAAgAAAD6AAAAFsAWwB2AKYAbgDMAJQAbgBuAPEAWwCBAFoAiwC8AAAAAAACAAAAAwAAABQAAwABAAAAFAAEACAAAAAEAAQAAQAA4A7//wAA4AD//yABAAEAAAAAAAAAAAMEB84MLw/kExkT1Bn8HFMe2R94IW4jkSYhKQQquQAAAAMAWwBbA40DZwENAaECuwAANzUvCDUvBDUnNSc1JzUvAjUvAjUnNSc1JzUnPQInPQ83NTU3NTc1Nzc1NzU/AjU/AjU/FDM/CDM3MzczNzsEITsEFzMXMxczHwgzHxQVHwIVHwIVFxUXFxUXFRcVFRcdAhEVFQcVFQcVBxUHBxUHFQ8CFQ8CFQ8UIw8IIwcjByMHKwQhDwQjIy8JASEjIwcjByMHIw8QFQcVBx0EBx0FFxUVFxUXFRcVHwMVHwczHwgVFT8EMyEzMzczNzM3Mz8QNTc1Nz0CET0CJzUnNS8QIycjJyMnIxcvCDU1PwkzMx8VFR8EFRcVFxUXFR8CFR8CFRcVFxUXFRcdAhcdCxEVFQcVFQcVBxUHBxUHFQ8CFQ8CFQ8UIw8IIwcjByMHKwUVFQ8JIy8EIyMvCTU1Pwk7Ah8DNTU/CTsDNzM3MzczPxA1NzU3PQIRNTc9BSc1NSc1JzUnNS8DNS8HgQIBAgECAQIBAgIBAQECAgICAQEBAQEBAQEBAQEBAQEBAQIBAQICAQICAQIBAwECAQMBAgEDAQMCAwEDAQMCAwIDAQQBBAEEAgMCBAEEAgQBBAEBwgEEAQQCBAEEAgMCBAEEAQQBAwIDAgMBAwEDAgMBAwECAQMBAgEDAQIBAgIBAgIBAQIBAQEBAQEBAQEBAgEBAgIBAgIBAgEDAQIBAwECAQMBAwIDAQMBAwIDAgMBBAEEAQQCAwIEAQQCBAEEAf7gsgQEBAUEBAUEBAQDAwMCAQECCf4+AgICAgICAgICAgECAgECAQIBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQIBAQEBAgIDBAIDAgEBhQQEBAQFASwCAgICAgICAgICAQICAQIBAgEBAQEBAQEBAQEBAQEBAQEBAQEBAgECAQICAQICAgICAgICAqwCAgMEAgMCAQEBAQIDAwMEBAQEBQQFBAQCAQMBAgECAQIBAgECAQIBAgECAgEBAQICAgIBAQEBAQEBAQEBAQEBAQEBAgEBAgIBAgIBAgEDAQIBAwECAQMBAwIDAQMBAwIDAgMBBAEEAQQCAwIEAQQCBAEEAQQBAQIDAwMEBAQEBQQFBASzaAQEBAQEAwMDAgEBAQECAwMDBAQEBARxBQQEBIkBAQIDAwMEBAQEBCYCAgICAgICAgICAQICAQIBAgEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAgEBAe7PAgECAQIBAgECAQIBAgECAQMBAgEDAQIBAwEDAQIBAwEDAQMBAwEDAQMBAwEDAQMBAwEDAQHfAQQCBAEEAgQBBAEEAgMCAwIDAQQBAwIDAQMBAwEDAQMBAgICAQIBAgECAQICAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQICAQIBAgECAQICAgEDAQMBAwEDAQMCAwEEAQMCAwIDAgQBBAEEAgQBBAIEAf7UBAIEAQQCBAEEAQQCAwIDAgMBBAEDAgMBAwEDAQMBAwECAgIBAgECAQIBAgIBAQEBAQEBAQEBAY8CAgIBAQECAwIEAwQFBAI7AQEBAQEBAQECAQECAQIBAgICAQICAgICAgID4AQCAgIBAgECAQIBAgEBAgECAQECAQEBAQIBAQEBAQEBAwMDBAQEBAWaagIDAQEBAQEBAQEBAQIBAQIBAgECAgIBAgICAgICAgMBKwMCAgICAgICAQICAgECAQIBAQIBAQEBAQEBAZQBAQMDAwQEBAQFBAUEBAMEAgMCAQEBAQICAQEBAQECAQEBAgECAQIBAgECAQIBAgECAQMBAgEDAQIBAwEDAQIBAwEDAQMBAwEDAQMBAwEDAQMBAwEDAQH+1QQCBAEEAgQBBAEEAgMCAwIDAQQBAwIDAQMBAwEDAQMBAgICAQIBAgECAQICAQEBAQEBAQEBAQFPBAUEBAQDAwICAgEBAQECbAEBAgMDAwQEBAQFBAQEBAQDAwMCAQEBAQNRNQQEBAQEAwMDAgEBAQEBAQEBAQECAQECAQIBAgICAQICAgICAgIDASsEAgICAQIBAgECAQIBAQIBAgEBAgEBAQECAQEBAQEABQBbAIEDjQNUAT8B3wLOA8UEVgAAAR0GBxUVBwcVBxUHFQ8EFQ8KFQcVBxUPBiMHIwcjDwojDwQjByMHIwcHIyMHKwgnIyMnJyMnIycjLwQjLwojJyMnIy8GNSc1JzUvCjUvBDUnNSc1Jyc1NSc9CDc1NTc3NTc1NzU/BDU/CjU3NTc1PwYzNzM3Mz8KMz8EMzczNzM3NzMzNzsIFzMzFxczFzMXMx8EMx8KMxczFzMfBhUXFRcVHwoVHwQVFxUXFRcXFRUXFQc9Ayc1Lx8jJysDByMPHxUHHQMXFR8fMxc7AzczPx81Ny8KNSc3NT8IMzMfBjMXMx8QFR8EFR8GFR8CFRcVFxUfAhUXFRcVFxUXHQgHFQcVBxUHFQ8CFQcVBxUPAhUPBhUPBBUPDCMPCCMPAiMjLwg1Jzc1PyI1NTc1NSc1NS8WAQ8CFRUHFQ8IIyMvCDUnNTU3PQI3NTc1NzU3NT8ENTc1PxozNzM/AjM3MzczNzM3OwUXMxczFzMXMx8CMxczHxoVFxUfBBUXFRcVFxUXHQIXFRUHFQ8IIyMvCDUnNTUvHSsCDxklLw41PwozFxczFzMXMxczFzMXMx8IMx8KFR8QFRcVFxUXFRcVFx0CBxUPCCMjLwg1Jz0CLxcCKAEBAQECAQEBAQICAQIBAgECAQMBAwQEBAEDAQQBBAEEAQQBBAEFAQQBBQEFAQUBBQEFAQUBBQIFAQUBBQIFAQUCBQEFAgUBBQIFAQUBBQIFAQUBBQEFAQUBBQEFAQQBBQEEAQQBBAEEAQQBAwEEBAQDAQMBAgECAQIBAgIBAQEBAgEBAQEBAQEBAgEBAQECAgECAQIBAgEDAQMEBAQBAwEEAQQBBAEEAQQBBQEEAQUBBQEFAQUBBQEFAQUCBQEFAQUCBQEFAgUBBQIFAQUCBQEFAQUCBQEFAQUBBQEFAQUBBQEEAQUBBAEEAQQBBAEEAQMBBAQEAwEDAQIBAgECAQICAQEBAQIBAQEBQwEBAQEBAQECAgECAgMCAgMDAgMDAwMEAwMEAwQDBAQDBAQEBAMEBAQEBAMEBAMEAwQDAwQDAwMDAgMDAgIDAgIBAgIBAQEBAQEBAQEBAQEBAQICAQICAwICAwMCAwMDAwQDAwQDBAMEBAMEBAQEBAMEBAQEAwQEAwQDBAMDBAMDAwMCAwMCAgMCAgECAgEBAQEBAacDBAMEBAQDAwICAgEBAgICAwQDBAQFBAUEBAUBBAIEAQQCBAEEAQQBBAEDAQQBAwEDAQQDAQMBAwMBAgECAQICAQICAgEBAQEBAQEBAQEBAQEBAgICAQICAQIBAgEDAwEDAQMEAQMBAwEEAQMBBAEEAQQBBAIEAQQCBAEFBAQFBAUEBAMEAwICAgEBAgICAwMEBAQDBAMDAwMDAgMDAgMCAgICAgIBAgEBAQEBAQEBAQEBAQEBAQECAQICAgICAgMCAwMCAwMD/hQBAQEBAgICAwMEBAQFBAQFBAQEAwMCAgIBAQICAgMDAQMBBAUFAQUBBQEFAQYBBgIGAQcBBwIHAQgBCAIIAQkBCQEJAggCCQIJAgkCCQIKlgEKAgkCCQIJAgkCCAIJAQkBCQEIAggBCAEHAgcBBwEGAgYBBgEFAQUBBQEFBQQBAwEDAwICAgEBAgICAwMEBAQFBAQFBAQEAwMCAgIBAQEBAgICAwMDBAQEBQUFBQYGBgYGBwcHBwcHCAgICJUICAgIBwcHBwcHBgYGBgYFBQUFBAQEAwMDAgICSwYHBgcHBQQEAwMDAgEBAQEBAgIDAwQEBAQFBAQJAQgCCAEIAQgBBwIHAQcBBwEHAQcBBgEGAQUBBgEFAQUFAQQBBAEDAQMBAwECAQIBAgICAQEBAQICAgMDBAQEBQQEBQQEBAMDAgICAQEBAQECAgIDAwMDBAMEBQQFBAUGBQYFBgK3AgUBBQIFAQUCBQEFAQUCBQEFAQUBBQEFAQUBBQEEAQUBBAEEAQQBBAEEAQMBBAQEAwEDAQIBAgECAQICAQEBAQIBAQEBAQEBAQIBAQEBAgIBAgECAQIBAwEDBAQEAQMBBAEEAQQBBAEEAQUBBAEFAQUBBQEFAQUBBQEFAgUBBQEFAgUBBQIFAQUCBQEFAgUBBQEFAgUBBQEFAQUBBQEFAQUBBAEFAQQBBAEEAQQBBAEDAQQEBAMBAwECAQIBAgECAgEBAQECAQEBAQEBAQECAQEBAQICAQIBAgECAQMBAwQEBAEDAQQBBAEEAQQBBAEFAQQBBQEFAQUBBQEFAQUBBQIFAQUBBQIFARQEBAMEBAQEAwQEAwQDBAMDBAMDAwMCAwMCAgMCAgECAgEBAQEBAQEBAQEBAQEBAgIBAgIDAgIDAwIDAwMDBAMDBAMEAwQEAwQEBAQDBAQEBAQDBAQDBAMEAwMEAwMDAwIDAwICAwICAQICAQEBAQEBAQEBAQEBAQECAgECAgMCAgMDAgMDAwMEAwMEAwQDBAQDBAReAQICAQIDAwMEBAQEBQQEBQQDBAIDAgEBAQECAQIBAgMDAQIBAwEDAQMBAwEDAQMBBAEEAQMBBAEEAQUBBAEEAQUBBAIEAQUBBQEFAQUBBQEFAQUBBQIFAQUBBQIFAQUBBQEFAQUBBQEEAgQBBQEEAQUBBAEEAQQBBAEEAQQBAwEEAQMBAwEDAQMBAwMBAgECAQIBAgICAQEBAgMDAwQEBAQFBAQEBAQDAwMCAgECAgICAgICAwIDAgMDAwMDAwMEAwMEAwQDBAQDBAQDBAQDBAQDBAMDBAMDAwMDAwMDAwIDAgIDAgL+MggHCAhxBAQEBAQDAwMCAQEBAQIDAwMEBAQEBHEBCgEKAQoBCgEJAgkCCAIIAggCCAEIAQgBCAEHAQcBBwEGAQYBBgEFAQUBBAEEAQQEAwECAwIBAQEBAgMCAQMEBAEEAQQBBQEFAQYBBgEGAQcBBwEHAQgBCAEIAQgCCAIIAggCCQIJAQoBCgEKAQoBcQQEBAQEAwMDAgEBAQECAwMDBAQEBARxCAgHCAcIBwcHBgcGBgYFBgUFBAUEAwQDAgMCAgEBAQEBAQICAwIDBAMEBQQFBQYFBgYGBwYHBwcIRAMCAwECAQICAwMEBAQEBQQEBQQEAwMDAgEBAQECAwMDBAQEAQQBBAEFAQUGAQUBBgEGAQYBBgIGAQcBBwEIAQcBCAEIAQgBCAIIAQgCCAEJAQgCCEwEBAQEBAMDAwIBAQEBAgMDAwQEBAQESwgHBwcGBwYGBwYGBgUGBQUFBQUEBQQDBAMEAAcAdgBbA3IDQgFFAbcBugJJAtgDZwP2AAABHQYHHQIHFRUHFQcVBxUHBxUPAhUPEiMPAxcVHwQVHwIVFQ8IIwcnIy8HIw8HIwcnIy8INTU/AjU/BDU3LwMjLxI1LwI1Jyc1JzUnNSc1NSc9Aic9CDc9Ajc1NTc1NzU3NTc3NT8CNT8SMz8IMz8DMzc3MzczNzM3Mzc7Ajc7DBc7AhczFzMXMxczFxczHwMzHwgzHxIVHwIVFxcVFxUXFRcVFRcdAhcVBz0HIzU1JzUnNScnNSMnNSMnIzUjJyMnKwInKwcHKwIHIwcjFSMHIxUHIxUHBxUHFQcVFSMdDDMVFRcVPwUzMzczMxczMx8FNTc1NTM9AxMnBwE/CzMfCR0CDxMfEx0CDwkjLww1Lwg1JzUnNSc1JzUnNSc9BDc1NzU3NTc1NzU3NT8INRc3NT8KMzMfChUPEBUHFRUXFR8QFQ8KIyMvCjUvBDUnNSc1JzUnNSc1LwI1NSc9Bjc1NT8CNTc1NzU3NTc1NzU/AgUvCTU/CjMzHwoVHwQVFxUXFRcVFxUXFR8CFRUXHQYHFRUPAhUHFQcVBxUHFQcVDwQVDwojIy8KNT8QNTc1NSc1LwU3Lwo9Aj8JMx8MFR8IFRcVFxUXFRcVFxUXHQQHFQcVBxUHFQcVBxUPCBUPDCMvCT0CPxMvBwJOAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAgEBAQIBAgECAVQDAwIBAUkBAQEBAgMDAwQEBAQEBQQEBAQDAwMCRa5FAgMDAwQEBAQFBAQEBAQDAwMCAQEBAUkBAQIDA1QBAgECAQIBAQECAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAgEBAQIBAgECAQECAQIBAgIBAgECAQIBAwECAQICAgECAgIBAgICAQICAgECAgIBAgICAQICAgECAQMBAgECAQIBAgIBAgECAQECAQIBAgEBAQIBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQFEAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQECAgICAgIDAgICAgMCAgICAgIBAQElOzv++wEJAQkBCwMDBAQEBQQFBAQEAwQCAwECAQICAwoICQcHBgYFBQQDAwIBAQEBAQECAwMEBQUGBgcHCQgKAwICAQIBAwIEAwQEBAUEBQQEBAMDCwEJAQkBCQgBBwEGAQUBBQUEAwMCAQECAwMEBQUBBQEGAQcBCIUEBAEEAQUCBAMEBAUEBAUEBAQDAwMCAQEBAQECAwQDAwMDAwICAgECAQEBAQEBAgECAgIDAwMDAwQDAgEBAQEBAgMDAwQEBAUEBAUEBAMEAgUBBAEEBAEDAQMDAwMCAgEBAQEBAQEBAgIDAwMDAQMBUwMDAwMDBAMCAQEBAQECAwMDBAQEBQQEBQQEAwQCBQEEAQQEAQMBAwMDAwICAQEBAQEBAQECAgMDAwMBAwEEBAEEAQUCBAMEBAUEBAUEBAQDAwMCAQEBAQECAwQDAwMDAwICAgECAQEBAQEBAgECApIGBgcHCQgKAwICAQIBAwIEAwQEBAUEBQQEBAMDCwEJAQkBCQgBBwEGAQUBBQUEAwMCAQECAwMEBQUBBQEGAQcBCAkBCQEJAQsDAwQEBAUEBQQEBAMEAgMBAgECAgMKCAkHBwYGBQUEAwMCAQEBAQEBAgMDBAUCaQICAQICAgECAgIBAgICAQICAgECAQICAgECAQIBAgECAQIBAgEBAQIBAgEBAQICAQEBygEDBAQEBAWuBAUEBAUEBAMEAwICAgEBAgICAwMEBKenBAQDAwICAgEBAgICAwQDBAQFBAQFBK4FBAQEBAMBygEBAQICAQEBAgECAQEBAgECAQIBAgECAQIBAgICAQIBAgICAQICAgECAgIBAgICAQICAgECAgIBAgICAQICAgECAQICAgECAQIBAgECAQIBAgEBAQIBAgEBAQICAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQECAgEBAQIBAgEBAQIBAgECAQIBAgECAQICAgECAQICAgECAgIBAgICAQgBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEB/viNjQGyAg0BDAIMAwMCAgEBAQECAgIDBAQEBAQFBAQFAwQMCwsMDA0MDQ0NDg0NDg0ODg0ODQ0ODQ0NDA0MDAsLDAQDBQQEBQQEBAQEAwICAgEBAQECAgMDDAIMAQ0CDQEOAQ4BDgIOAQ8BDwEPAQ8CDwEPAg8BDwIPAQ8CDwEPAg8BDwEPAQ8BDgIOAQ4BDgFZBgIGAQcBBgQDAgICAQEBAgIDAwQEBAQEBQQEBAQGBQYFBgUGBgYGBgYGBgYGBgYGBgYGBgYGBgUGBQYFBgQEBAQFBAQEBAQDAwICAQEBAgICAwQGAQcBBgIGAgYCBwEHAQcCBwEHAgcBBwIHAQgBCAEHAgcBCAEIAQcCBwEHAgcBBwIHAQcBBwIGKQUGBQYFBgQEBAQFBAQEBAQDAwICAQEBAgICAwQGAQcBBgIGAgYCBwEHAQcCBwEHAgcBBwIHAQgBCAEHAgcBCAEIAQcCBwEHAgcBBwIHAQcBBwIGAgYCBgEHAQYEAwICAgEBAQICAwMEBAQEBAUEBAQEBgUGBQYFBgYGBgYGBgYGBgYGBgYGBgYGBkIMDQwMCwsMBAMFBAQFBAQEBAQDAgICAQEBAQICAwMMAgwBDQINAQ4BDgEOAg4BDwEPAQ8BDwIPAQ8CDwEPAg8BDwIPAQ8CDwEPAQ8BDwEOAg4BDgEOAQ0CDQEMAgwDAwICAQEBAQICAgMEBAQEBAUEBAUDBAwLCwwMDQwNDQ0ODQ0ODQ4ODQ4NDQ4NDQAEAKYAWwNCA40BPwHfAtMDSQAAAR0DBx0CBxUHFQcVDwIVBxUHFQcVDwIVDwYVDwojDwYjDwIjByMHIwcjDwIjByMHIwcrAgcrBCcrAicjJyMnIy8CIycjJyMnIy8CIy8GIy8KNS8GNS8CNSc1JzUnNS8CNSc1JzUnPQInPQQ3PQI3NTc1NzU/AjU3NTc1NzU/AjU/BjU/CjM/BjM/AjM3MzczNzM/AjM3MzczNzsCNzsEFzsCFzMXMxczHwIzFzMXMxczHwIzHwYzHwoVHwYVHwIVFxUXFRcVHwIVFxUXFRcdAhcHPQMnNSc1LxkjJyMnKwUHIwcjDxkVBxUHHQUXFRcVHxkzFzMXOwU3MzczPxk1NzU3NSUVBxUHFQ8EFQ8EFQ8CFQcVByMPAhUPAyMHFQcjBwcjByMPAxUPByMHJyMvBzUvAyMnIycnIyc1JyMvAzUvAiMnNSc1LwI1LwQ1LwQ1JzUnNTc1NzU3NTc1NzU/KjM3MzczNzM3MzczFzMXMxczFzMXMx8qFRcVFxUXFRcVFwEXPxo1Lx0jIw8dFR8YAn8BAQEBAQEBAgICAgECAgECAQIBAwMBAwECAQMBAwEEAQMBAwEEAQQBAwIDAgMCAwIDAgQBBAEEAgQBBAEEAgQBBAIEAQQCBAEEAQQCBAEEAQQCAwIDAgMCAwIDAQQBBAEDAQMBBAEDAQMBAgEDAQMDAQIBAgECAgECAgICAQEBAQEBAQEBAQEBAQECAgICAQICAQIBAgEDAwEDAQIBAwEDAQQBAwEDAQQBBAEDAgMCAwIDAgMCBAEEAQQCBAEEAQQCBAEEAgQBBAIEAQQBBAIEAQQBBAIDAgMCAwIDAgMBBAEEAQMBAwEEAQMBAwECAQMBAwMBAgECAQICAQICAgIBAQEBAQEBRAEBAQEBAQIBAQIBAgICAgICAgICAwIDAgMCAwMCAwMDAgMDAwMCAwMDAgMDAgMCAwIDAgICAgICAgICAQIBAQIBAQEBAQEBAQEBAQECAQECAQICAgICAgICAgMCAwIDAgMDAgMDAwIDAwMDAgMDAwIDAwIDAgMCAwICAgICAgICAgECAQECAQEBAQEBAQcBAwQBBQEHCAEJAQoLAQwNDQENAQ4ODw4OAQ4NAQ0MAQsBCwoKCAcGBAMBAwQEBQQEBQQEAwEDBAYHCAoKCwELAQwNAQ0OAQ4ODw4OAQ0BDQ0MAQsKAQkBCAcBBQEEAwEBAQIDBAQBBAEFAQYBBgEHAQgBCAEJAQkCCQIKAQsBDAEMAQwCDAINAQ0CDQIOAg4BDwIOAg8CDwIPAg8CDwIPAg4CDwEOAg4CDQINAQ0CDAIMAQwBDAELAQoCCQIJAQkBCAEIAQcBBgEGAQUBBAEEBAMCAQH+rAYGCQoKDAwMDQ4NDg0ODQ0MDAsKCggIBgUDAgEBAgIDBAQFBQYGBwgICAkJCgoKCwsMCwwNDA0NDg0ODg0ODQ0MDQwLDAsLCgoKCQkICAgHBgYFBQQEAwICAQECAwUGCAgKCgsMDA0NDg0ODQ4NDAwMCgoCRAQCBAEEAgQBBAEEAgQBBAEEAgMCAwIDAgMCAwEEAQQBAwEDAQQBAwEDAQIBAwEDAwECAQIBAgIBAgICAgEBAQEBAQEBAQEBAQEBAgICAgECAgECAQIBAwMBAwECAQMBAwEEAQMBAwEEAQQBAwIDAgMCAwIDAgQBBAEEAgQBBAEEAgQBBAIEAQQCBAEEAQQCBAEEAQQCAwIDAgMCAwIDAQQBBAEDAQMBBAEDAQMBAgEDAQMDAQIBAgECAgECAgICAQEBAQEBAQEBAQEBAQECAgICAQICAQIBAgEDAwEDAQIBAwEDAQQBAwEDAQQBBAEDAgMCAwIDAgMCBAEEAQQCBAEEAQQCBAkDAwMCAwMDAgMDAgMCAwIDAgICAgICAgICAQIBAQIBAQEBAQEBAQEBAQECAQECAQICAgICAgICAgMCAwIDAgMDAgMDAwIDAwMDAgMDAwIDAwIDAgMCAwICAgICAgICAgECAQECAQEBAQEBAQEBAQEBAgEBAgECAgICAgICAgIDAgMCAwIDAwIDAwMCBgEVAxUDFAMVARUCFAIUAhMCEwEUARIBExIBEQERERAPDgENDQwLCgkIBgEFBQMCAQICAgEBAgICAQIDBQUBBggJCgsMDQ0BDg8QEREBEQESEwESARQBEwITAhQCFAIVARUDFAMVAxUCDwIPAg8CDgIPAQ4CDgINAg0BDQIMAgwBDAEMAQsBCgIJAgkBCQEIAQgBBwEGAQYBBQEEAQQEAwIBAQEBAgMEBAEEAQUBBgEGAQcBCAEIAQkBCQIJAgoBCwEMAQwBDAIMAg0BDQINAg4CDgEPAg4CDwIPAg/+bQUFCAgKCgsMDQ4ODxAQEBIREhITEhMTExITExIODQ4NDQwNDAsMCwsKCgoJCQgICAcGBgUFBAQDAgIBAQICAwQEBQUGBgcICAgJCQoKCgsLDAsMDQwNDQ4NDhITExITExMSExISERIQEBAPDg4NDAsKCggAAAQAbgCBA3oDZwCXAP8CPwLfAAABOwIfCj8DMzMfChUVDwUVHwUVFQ8KIyMvAw8KKwIvCg8DIyMvCjU1PwU1LwU1NT8KMzMfAz8JFyMPCiMjLwMHHwUdAg8FFz8DMzMfCjM/CjMzHwM3LwU9Aj8FJw8DIyMvCRcdAwcdAgcVBxUPAhUHFQcVBxUPAhUHFQcVDxYjByMHIw8CIwcjByMHIw8CIwcjBysCBysEJysCJyMnIy8CIycjJyMnIy8CIycjJyMvFjUnNSc1LwI1JzUnNSc1LwI1JzUnPQInPQQ3PQI3NTc1PwI1NzU3NTc1PwI1NzU3NT8WMzczNzM/AjM3MzczNzM/AjM3Mzc7Ajc7BBc7AhczFzMfAjMXMxczFzMfAjMXMxczHxYVFxUXFR8CFRcVFxUXFR8CFRcVFx0CFwc9Ayc1Lx0jJysFByMPHRUHHQUXFR8dMxc7BTczPx01NzUBpQSWBAUEBAQDAwICAhktVgQEBAUEBQQEBAMDAksCAgEBAgEDA0hIAwMBAgEBAgJLAgMDBAQEBQQFBAQEVi0ZAgICAwMEBAQFBJYEBQQEBAMDAgICGS1WBAQEBQQFBAQEAwMCSwICAQECAQMDSEgDAwECAQECAksCAwMEBAQFBAUEBARWLRkCAgIDAwQEBIViFwICAgMDAwRLBAUFBAUEBEgtQAMCAgIBAQICAgNALUgEBAUEBQUESwQDAwMCAgIXYhcCAgIDAwMESwQFBQQFBARILUADAgICAQECAgIDQC1IBAQFBAUFBEsEAwMDAgICUgEBAQEBAQICAgIBAgMDAwECAQMBAwEDAQMBAwEEAQMBBAEEAQQBBAEFAQQBBQEEAQUBBQEEAgQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEAgQBBQEFAQQBBQEEAQUBBAEEAQQBBAEDAQQBAwEDAQMBAwEDAQIBAwMDAgECAgICAQEBAQEBAQEBAQEBAgICAgECAwMDAQIBAwEDAQMBAwEDAQQBAwEEAQQBBAEEAQUBBAEFAQQBBQEFAQQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEAgQCBAEFAQUBBAEFAQQBBQEEAQQBBAEEAQMBBAEDAQMBAwEDAQMBAgEDAwMCAQICAgIBAQEBAQFEAQEBAQEBAgECAQICAgIDAgIDAwIDAwMDAwMDAwQDAwQDAwQDAwQDAwQDAwQDAwMDAwMDAwIDAwICAwICAgIBAgECAQEBAQEBAQEBAQEBAgECAQICAgIDAgIDAwIDAwMDAwMDAwQDAwQDAwQDAwQDAwQDAwQDAwMDAwMDAwIDAwICAwICAgIBAgECAQEBAQEBA2cBAQIDAwMEBARhFDMCAgEBAQIDAwMEfwQEBQQFBAQEBANJNkkDBAQEBAUEBQQEfwQDAwMCAQEBAgIzFGEEBAQDAwMCAQEBAQIDAwMEBARhFDMCAgEBAQIDAwMEfwQEBQQFBAQEBANJNkkDBAQEBAUEBQQEfwQDAwMCAQEBAgIzFGEEBAQDAwMCAUJYBAQDAwMDAiIBAQEBAitMQAMEBAQEBVIFBAQEBANATCsCAQEBASICAwMDAwQEWFgEBAMDAwMCIgEBAQECK0xAAwQEBAQFUgUEBAQEA0BMKwIBAQEBIgIDAwMDBATTBAIEAgQCBAIEAgQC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AgIDAwQEBAQEBQQEBAQDAwMCAQECAQICAwIDAgMDAwMEAwQDBAMEBAMEBAQEBAQFBAUFBQUFBAUEAwQDAwIDAgICAgECAQEBAQEBAgICAwMBAQECAgIBBAIFAgQCBQIFAgUCBQIFAgUBBgEFAgUCBQEGAQUBBgEFAQUBBQEFAQUBBQEFAQQBBQUBBAEEAQQFBAEDAQMBAwEDAQMDAQMDAgECAwICAgECAQEBAQEBAQICAgIDAgECAQMDAQMBAwEEAQMBBAEEAQQCBAEEAgQCBAIFAgQCBQIEAgUCBQIFAgUCBQIFAQYBBQIFAgUBBgEFAQYBBQEFAQUBBQEFAQUBBQEEAQUFAQQBBAEEBQQBAwEDAQMBAwEDAwEDAzcCAgICAwIDAwMDAwMEAwQDBAQEAwQEBAQEBAQEAwQEAwQDAwQDAwMCAwMDAgMDAgMCAgMCAgMCAgICAgECAQECAQEBAQEBAQECAQICAgIDAgMDAwMDAwQDBAMEBAQDBAQEBAQEBAQDBAQDBAMDBAMDAwIDAwMCAwMCAwICAwICAwICAgICAQIBAQIBAQEBAQEBAQIBtQMCAQIDAwEDAwEDAQMBAwEDAQQFBAEEAQQBBQUBBAEFAQUBBQEFAQUBBQEFAQYBBQEGAQUCBQIFAQYBBQIFAgUCBQIFAgUCBAIFAgQCBQIEAgQCBAEEAgQBBAEEAQMBBAEDAQMBAwMBAgECAwICAgIBAQEBAQEBAgECAgIDAgECAwMBAwMBAwEDAQMBAwEEBQQBBAEEAQUFAQQBBQEFAQUBBQEFAQUBBQEGAQUBBgEFAgUCBQEGAQUCBQIFAgUCBQIFAgQCBQIEAgUCBAIEAgQBBAIEAQQBBAEDAQQBAwEDAQMDAQIBAgMCAgICAQEBAQEBAQIBAgJJAgICAgECAQEBAQEBAQECAQECAQICAgICAwICAwICAwIDAwIDAwMCAwMDBAMDBAMEBAMEBAQEBAQEBAMEBAQDBAMEAwMDAwMDAgMCAgICAQIBAQEBAQEBAQIBAQIBAgICAgIDAgIDAgIDAgMDAgMDAwIDAwMEAwMEAwQEAwQEBAQEBAQEAwQEBAMEAwQDAwMDAwMCAw0HCAgEBAQEAwMDAgEBAQECAwMDBAQEBAUECQEJAQkBCAIHAgcCBwEHAgcBBgIGAQYBBgEFAgUBBAIEAQQBAwEDAQMBAgECAQEBAQEBAQEBAQECAQIBAgEDAQMCAwIDAgQCBAIEAgUBBQIFAgYCBQIGAQYCBgIGAgYBBwEHAQcBBwIGAgcBBwEHAQcBBwEHAgcDBAMDAgIBAQEBAgICAwQEBAQEBQQEBQYGBgYFBgUGBQUFBAUEBAQEBAMDAwMCAwICAgICAQIBAQEBAQEBAQICAgIDAgQDBAQEBQUGBQYGBywHAQcBBwEHAQcBBwEHAQcBBwEHAQcBBwEHAQcBBwEHAQYBBwEGAQcBBgEGAQYBBgEGAQUBBQIEAgQCBAEFAQQBBAEEAQMBAwEBAQMCAwMEBAkBCQEIAQkBCAEIAgcCBwIHAgcCBwIHAQcCBgIHAQcBBgIGAgUCBQIFAgQCBQEEAgQBBAEDAQMBAwECAQIBAgEBAQEBAQICAQIBAwEDAQMCBAEEAQUBBQIFAgUCBgEHAQcBCAEIAQgBCAIIAQkBCgEKAQoBCgQFBAQEBAMDAwIBAQEBAgICAwMEBAQECgkJCAgHBwcHBgUFBQQEBAMDAwICAgECAQEBAQEBAgICAgICAwMCAwQDAwQEBAUEBQUGBQYHBgcHBwcICAQEBQQEBQMDAgIBAQEBAQEBAQEBAQEBAgMDAwEDAQMBAwEEBAEEAQUFAQUBBQYGAQUBBgEGAQYHAQYBBgEHAQYBBwEHBwEHAQcBBwEHAQcBBwEHAQcBBwEHAQcBBwEHAQcBBwEGAQcBBgEHAQYBBgEGAQYBBgEFAQUCBAIEAgQBBQEEAQQBBAEDAQMBAwECAQIBAgECAgEBAQEBAQEBAQEBAQECAwMDAQMBAwEDAQQEAQQBBQUBBQEFBgYBBQEGAQYBBgcBBgEGAQcBBgEHATAGBgYHBgUGBgYFBQYFBAUFBAQEBAMDAwMDAgICAgEBAQEBAQEBAQIBAgICAgIDAwMDBAQEBAQFBAUFBgUGBQYGBgYGBgcGBgYHBgYGBgcGBQYGBgUFBgUEBQUEBAQEAwMDAwMCAgICAQEBAQEBAQEBAgECAgICAgMDAwMEBAQEBAUEBQUGBQYFBgYGBgYGBwYGBgf+7QEHAQcHAQcBBgEHAQYBBgEHBgEGAQYBBQEGBgUBBQEFBQEEAQQEAQMBAwEDAQMDAwIBAQEBAQEBAQEBAQEBAgIBAgECAQIBAwEDAQMBBAEEAQQBBQEEAgQCBAIFAQUBBgEGAQYBBgEGAQcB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AgICAQMDAQQFBQEGBgEGAQcBBwEIAQgBCQEJAQoBCgEKAQsBCwEMAQwBDAEMAgwBDQENAg0BDgENAg0CDQIOAQ4BDgEOAg4BDgEOAQ4CDQINAg0BDgENAg0BDQEMAgwBDAEMAQwBCwELAQoBCgEKAQkBCQEIAQgBBwEHAQYBBgYBBQUEAQMDAQICAgEBAgICAQMDAQQFBQEGBgEGAQcBBwEIAQgBCQEJAQoBCgEKAQsBCwEMAQwBDAEMAgwBDQENAg0BDgENAg0CDQIOAQ4BDgEOAg4BDgEOAQ4CDQINAg0BDgENAg0BDQEMAgwBDAEMAQwBCwELAQoBCgEKAQkBCQEIAQgBBwEHAQYBBgYBBQUEAQMDAQICAkQBAQEBAwIEAwQFBQYGBgcHCAgICQkKCQoLCgsMCwwLDAwNDA0MDQwNDQwNDA0MDQwMCwwLDAsKCwoJCgkJCAgIBwcGBgYFBQQDBAIDAQEBAQEBAwIEAwQFBQYGBgcHCAgICQkKCQoLCgsMCwwLDAwNDA0MDQwNDQwNDA0MDQwMCwwLDAsKCwoJCgkJCAgIBwcGBgYFBQQDBAIDAf6hAgEBAgICAwMEBAQFBAQFBAQEAwMCAgIBAQICAgMDBAQEBQQEBQQEBAMDAgKPAQEBAgMDAwQEBAQFBAQEBAQDAwMCAQEBAQIDAwMEBAQEBAUEBAQEAwMDAowBDgIOAQ4BDgEOAg0CDQINAQ4BDQINAQ0BDAIMAQwBDAEMAQsBCwEKAQoBCgEJAQkBCAEIAQcBBwEGAQYGAQUFBAEDAwECAgIBAQICAgEDAwEEBQUBBgYBBgEHAQcBCAEIAQkBCQEKAQoBCgELAQsBDAEMAQwBDAIMAQ0BDQINAQ4BDQINAg0CDgEOAQ4BDgIOAQ4BDgEOAg0CDQINAQ4BDQINAQ0BDAIMAQwBDAEMAQsBCwEKAQoBCgEJAQkBCAEIAQcBBwEGAQYGAQUFBAEDAwECAgIBAQICAgEDAwEEBQUBBgYBBgEHAQcBCAEIAQkBCQEKAQoBCgELAQsBDAEMAQwBDAIMAQ0BDQINAQ4BDQINAg0CDgEOATcMDQ0MDQwNDA0MDAsMCwwLCgsKCQoJCQgICAcHBgYGBQUEAwQCAwEBAQEBAQMCBAMEBQUGBgYHBwgICAkJCgkKCwoLDAsMCwwMDQwNDA0MDQ0MDQwNDA0MDAsMCwwLCgsKCQoJCQgICAcHBgYGBQUEAwQCAwEBAQEBAQMCBAMEBQUGBgYHBwgICAkJCgkKCwoLDAsMCwwMDQwNDKIEBATiBAQEBAQDAwMCAQEBAQIDAwMEBAQEBOIEBAQEBAMDAwIBAQEBAgMDAwQAAwDxAFsC9wONAHgAfACAAAATNzUvBjU/CjMfBRE3NT8HMzcXMx8KFQ8GHwYVDwojBycjLwc1JxEPBSMvCjU/BCU3JxUXBxU3/dXVAwMCAgEBAQEBAgMDBAMEBQQEBQQEBASpAQICAgMDBAQEBQQEBQQEBAPhAwICAQEBAQECAwIDlZUDAgMCAQEBAQECAgPhAwQEBAUEBAUEBAQDAwICAgGpBAQEBAUEBAUEAwQDAwIBAQEBAQICAwEngo0LC40BLbEssQMEAwQFBAQFBAQEBAMDAgIBAQEBAQIDjQEJBAUEBAQDAwICAgEBAgICA+EDBAQEBAQFBAQEBAMDfHwDAwQEBAQFBAQEBAQD4QMCAgIBAQICAgMDBAQEBQQBCY0DAgEBAQEBAgIDAwQEBAQFBAQFBAME9myO8WEJ8Y4ABABbAPEDsgL3AMcBKwGDAbUAABMhMzMXMzMfAjMXMx8YFR8EFRcVFx0CER0CBxUHFQ8EFQ8YIwcjDwIjIwcjIyEjIycjIy8CIycjLxo1JzUvAjU1JzU1ETU1NzU1PwI1NzU/GjM3Mz8CMzM3MwUjISMjByMPDxUHFRURFRUXFR8PMxczMyEzMzczPw41NzU3NRE1JzUnNS8OIycFPwgzNzMfCBUXFQ8EMxczHwcVFwcVDwgjByMvCTU1PwQjJyMvCDU1BScnPQI/CDM3FzMfCB0CDwgjBycjLwXIAjICBQIFAgUCBQIEAgUCBQIEAgQCBAIDAgQBBAEDAQMCAgEDAQICAQEBAQEBAQEBAQEBAgIBAwECAgMBAwEEAQQCAwIEAgQCBAIFAgUCBAIFAgUCBQIFAv3OAQUCBQIFAgUCBQIFAgQCBAIEAgQCBAIDAgMBBAEDAQMBAgECAQICAQEBAQEBAQECAgECAQIBAwEDAQQBAwIDAgQCBAIEAgQCBAIFAgUCBQIFAgUCBQI2A/3PBAIDAwIDAgMCAgICAgIBAgEBAQEBAQEBAQECAQICAgICAgMCAwIDAwIEAjEDAwMCAwIDAgIDAgIBAgIBAQIBAQEBAQECAQECAgECAgMCAgMCAwID/mMBAgJxAwMEBAQEBQQEBQQDBAMCAgIBAQICAkh4BAUEBAMEAwICAgEBAgICcAMEAwQEBQQFBAQEBAMDAwIBAQEBAgNIeAUEBAQEAwMDAgEBAg8BAQEBAgMDAwQEBAQEBQQEBAQDAwMCAQEBAQIDAwMEBAQEBQQEBAQEAwMDAvcBAQEBAgIBAgECAQMBAwEEAQMCAwIEAgQCBAIEAgQCBQIFAgUCBQIFAgUB/tQBBQIFAgUCBQIFAgUCBAIEAgQCBAIEAgMCAwEEAQMBAwECAQIBAgIBAQEBAQEBAQICAQIBAgEDAQMBBAEDAgMCBAIEAgQCBAIEAgUCBQIFAgUCBQIFAQEsAQUCBQIFAgUCBQIFAgQCBAIEAgQCBAIDAgMBBAEDAQMBAgECAQICAQEBAUQBAQEBAQIBAgICAgICAwIDAgMDAgT+1gQCAwMCAwIDAgICAgICAQIBAQEBAQEBAQEBAgECAgICAgIDAgMCAwMCBAEqBAIDAwIDAgMCAgICAgIBAgEBAQEBtwUEA5YEAwICAgEBAgICAwMEBAQEBQQEBQQDYAECAgIDAwQEBAQFBAQFBAOWBAMCAgIBAQICAgMDBAQEBAUEBAUEA2ABAgICAwMEBAQEBQRcBAUElgQFBAQEAwMCAgIBAQICAgMDBAQEBQSWBAUEBAQDAwICAgEBAgICAwMEAAACAIEAbwNnA40AMQHgAAABNScRNzU/BzM3FzMfBxUXEQcVDwcjBycjLwYDPwY7Ah8JFQ8aFQcVHyYzMz8mNSc1Lxo1Pwk7Ah8GFR8CFR8IFRcVHwQVFxUfAhUXFRcVFxUXFRcVFx0EBxUHFQcVBxUHFQ8CFQ8IFQ8IFQ8MIw8EIw8IIwcjDwIjByMHIwcHIyMHIycjIycnIycjJyMvAiMnIy8IIy8EIy8MNS8INS8INS8CNSc1JzUnNSc1Jz0ENzU3NTc1NzU3NTc1PwI1NzU/BDU3NT8INT8CAdMBAQICAgMDBAQEBQQEBQQEBAMDAgICAQECAgIDAwQEBAUEBAUEBAQDAwIC4goBCgQEBAQFBAQFBAMEAwMCAQEBAQECAgMDCggJCAcIBgcGBgUFBQQDBAMCAgIBAQEBAgEDAwMEBAUFBQYGBwcHCAcJCAkJCQoJCgoLCgsLCwwLDAsMDAwMDAwLDAsMCwsLCgsKCgkKCQkJCAkHCAcHBwYGBQUFBAQDAwMBAgEBAQECAgIDBAMEBQUFBgYHBggHCAkICgMDAgIBAQEBAQIDAwQDBAUEBAUEBAQECgEKCgEJCQEIAQcBBwEHBwYBBQEFBQQBBAMDAwIBAQEBAgIDAwEEBAEEAQUBBQEGBwEGAQcBCAEICQEIAQkBCgEJAQoBCwEKAQsBCwEMAQsCCwIMAQwBDQEMAgwCDAINAQ0BDgENAg0BDgENAQ0CDAIMAgwBDQEMAQwCCwILAQwBCwELAQoBCwEKAQkBCgEJAQgBCQgBCAEHAQYBBwYBBQEFAQQBBAQBAwMCAgEBAQECAwMDBAEEBQUBBQEGBwcBBwEHAQgBCQkBCgHrBQQBdwQFBAQEAwMCAgIBAQICAgMDBAQEBQT+iQQFBAQEAwMCAgIBAQICAgMDBAQBCAkBCAMCAgEBAgIDAwQEBAQFBAQFBAMEAwgICQgJCQoJCgoKCwoLCwsLCwwLDAsMCwwMCwwLDAsMCwsKCwoKCgkJCQgICAgHBwYGBgUFBQQEAwMCAgIBAQEBAgICAwMEBAUFBQYGBgcHCAgICAkJCQoKCgsKCwsMCwwLDAsMDAsMCwwLDAsLCwsLCgsKCgoJCgkJCAkICAMEAwQFBAQFBAQEBAMDAgIBAQICAwgBCQEJAQoBCgEKAQoBCwELAQsCCwEMAQwBDAEMAQwCDAENAQ0BDAIMAg0BDQENAQ0BDQIMAg0BDQENAQ0BDQEMAgwBDAEMAQsBCwELAQsBCgEJAQoBCQEIAQgBCAEIBwEHAQYGAQUBBQEEAQQEAwEDAgIBAQEBAQECAgMBAwQEAQQBBQEFAQYGAQcBBwgBCAEIAQgBCQEKAQkBCgELAQsBCwELAQwBDAEMAgwBDQENAQ0BDQENAgwCDQENAQ0BDQENAgwCDAENAQ0BDAIMAQwBDAEMAQwBCwILAQsBCwEKAQoBCgEKAQkAAAoAWgBaA44DjgBfAL8A8QEjAVUBhwG5AesCHQJPAAABDxUjIy8VNTU/FTMzHxUVIzUvFSMjDxUVFR8VMzM/FRcjLwk1NT8JOwIfCRUVDwkjJw8EIyMvCTU1PwozMx8JFRUPBCcVDwkjIy8JPQI/CTMzHwkVBx8EFRUPCSMjLwo1NT8JMzMfBAczHwkVFQ8JKwIvCTU1PwkzFz8EMzMfCRUVDwojIy8JNTU/BBc1PwkzMx8JHQIPCSMjLwk1Ny8ENTU/CTMzHwoVFQ8JIyMvBALPAgIDBQUGBggICQoLCwsMDQ0ODQ4ODw4ODw4ODQ4NDQwLCwsKCQgIBgYFBQMCAgICAwUFBgYICAkKCwsLDQwNDg0ODg8ODg8ODg0ODQ0MCwsLCgkICAYGBQUDAgJGAQICAwMEBQUGBgcHBwgJCAkJCQoKCQoKCQoKCQkJCAkIBwcHBgYFBQQDAwICAQECAgMDBAUFBgYHBwcICAkJCQkKCgkKCgkKCgkJCQgJCAcHBwYGBQUEAwMCAgGcBQQEBAQEAwICAgEBAgICAwQEBAQEBUYFBAQEBAQDAgICAQECAgIDBAQEBAQFhwMEBAQFBAUEBQQEAwMDAgEBAQECAwMxBAQEBAUEBQQFBAMEAwIDAQEBAQMCA/8BAgICAwQDBQQEBQUEBAUDBAMCAgIBAQICAgMEAwUEBAUFBAQFAwQDAgICAeIDAwIBAQEBAgMDAwQEBQQFBAUEBAQDMgMCAwEBAQEDAgMEAwQFBAUEBQQEBARBBQQEBAQEAwICAgEBAgICAwQEBAQEBUYFBAQEBAQDAgICAQECAgIDBAQEBAQFhwMEBAQFBAUEBQQEAwMDAgEBAQECAwMxBAQEBAUEBQQFBAMEAwIDAQEBAQMCA/8BAgICAwQDBQQEBQUEBAUDBAMCAgIBAQICAgMEBAQEBAUFBAQFAwQDAgICAeIDAwIBAQEBAgMDAwQEBQQFBAUEBAQDMgMCAwEBAQEDAgMEAwQFBAUEBQQEBAQB5g8ODg0ODQ0MCwsLCgkICAYGBQUDAgICAgMFBQYGCAgJCgsLCw0MDQ4NDg4PDg4PDg4NDg0NDAsLCwoJCAgGBgUFAwICAgIDBQUGBggICQoLCwsMDQ0ODQ4ODw4KCQoKCQkJCAkIBwcHBgYFBQQDAwICAQECAgMDBAUFBgYHBwcICQgJCQkKCgkKCgkKCgkJCQgJCAcHBwYGBQUEAwMCAgEBAgIDAwQFBQYGBwcHCAgJCQkJCgoJGQECAgIDBAMFBAQFBQQEBQMEAwICAgEBAgICAwQDBQQEBQUEBAUDBAMCAgIB4gMDAgEBAQECAwMDBAQFBAUEBQQEBAMyAwIDAQEBAQMCAwQDBAUEBQQFBAQEBEEFBAQEBAQDAgICAQECAgIDBAQEBAQFRgUEBAQEBAMCAgIBAQICAgMEBAQEBAWHAwQEBAUEBQQFBAQDAwMCAQEBAQIDAzEEBAQEBQQFBAUEAwQDAgMBAQEBAwID/wECAgIDBAMFBAQFBQQEBAQEAwICAgEBAgICAwQEBAQEBQUEBAUDBAMCAgIB4gMDAgEBAQECAwMDBAQFBAUEBQQEBAMyAwIDAQEBAQMCAwQDBAUEBQQFBAQEBEEFBAQEBAQDAgICAQECAgIDBAQEBAQFRgUEBAQEBAMCAgIBAQICAgMEBAQEBAWHAwQEBAUEBQQFBAQDAwMCAQEBAQIDAzEEBAQEBQQFBAUEAwQDAgMBAQEBAwIDAAAFAIsASwNUA44BPQJ7Aq0C3wMRAAAlFy8lNT8LMx8UJwc9KD8OHw4dEicHPwczHwknBz8EHw0nBz8CHw0dDQ8RNzUVFQ8DKysvAzU1MxUVNScnIzsrIwcHFT0CPxI9DSc1LwojByMHBycnNS8KIyMPBC8IIycjIw8HJz0SLw0jIw8NHSgHLxQrAg8JHQIfJRMVDwkjIy8JPQI/CTMzHwkVBx8EFRUPCSMjLwo1NT8JMzMfBAUPBCMjLwk1NT8KMzMfCRUVDwQBQRIKCQkJCAgHBwYHBgUGBQYEBAQEBAQFBAQEBAQEBAQEBAQFBQUDAQEDBAYHCAkLCwsLDAwLCwsKCgkIBwUEBAUEBQQFBAQFBAUpEgIDAwUFBwcICQkKCgsLDAwLCwoKCQkIBwcFBQMDAhgnBwgJCgsLDQwNDAwLCwkIBwYEAg8lCgsLCwwMCwwKCwkJBwUFBAICAQokDAwNDA0MDAoKCAcFBAMCAQEBAgEDAwQEBAUFBgYHBwcICAgLAgsTEQoICAgICAgICAgICAgICAgICAgICAcICAgICAgICAgICAgICAgICAgICAgKERMLAkYFCQMGCAgICAgICAgICAgICAgICAgICAgIBwgICAgICAgICAgICAgICAgICAgIBgMJBRkFBQUEBAQEAwMDAwICAgEBAQEBAQECAQIDAwICAwIDAgMBMQoBAgEBAgICAwMDAwMDAgMCAgEvEAEBAQECAgIDAwUEAwMDAgMCAgItGAEBAQICAgMDAwMEBAQEBQUEBAQEAwMDAwICAgEBARIyBAQFBAUEBQQEBQQFBAQDBAMEAwQDAwMDAwQDAwICAQEBAQIDAwQEBAQEBQQEBAQEBAQEBAQEBAQEBAUEBAUEBQQFBAUFBSFNAQICAgMEBAQEBAUFBAQEBAQDAgICAQECAgIDBAQEBAQFBQQEBAQEAwICAgGLAwICAgEBAgICAwQDBQQEBQUEBAUDBCoDAgICAQECAgIDBAMFBAQFBQQEBQMEASwEAwUEBAUFBAQFAwQDAgICAQECAgIDKgQDBQQEBQUEBAUDBAMCAgIBAQICAgN1BQMEBAUGBQYHBwYIBwgHCQcHBwcHBwcGBwcHBwcHBwcGBwgLDAsMDAwMCwoJCQgGBgQCAQIDBAYHCAgJBgYGBgYGBgYGBgYGBhgrCAgICAgHCAgICAgICAgICAgICAcICAgICAgICAgICAgIBwgICAgICQoMCgsKCQkIBwcGBAQDAQEBAQMEBAYHBwgJCQoLCgwKCQcICAcIBwgIBwgIBwgHCAgHLR0LCQkHBQUCAQIEBQYICQoLCwwlEgcFBAMBAQIDBQYICAkKCgoKCgomDQUEAgEBBAYHCAkKCgsKCgoJCQkIBwgICAcICAgHCAoKCgoKCQkJCAgICAcHBgYGBQUGDgcJERMLAgILExEIBgYEAwkFBQkDBQccDQMDBAQDBAUEBQQFBQYFBgUGBwYIBwgICAcICAgHCAgHBgUFBAMDAwMDAQEBAQEBFjYFBQQEAwMDAgICAQEBAQEBARw1AwMCAgICAQIBAQEBAgICAyw9BwgIBwgHCAgHCAgHCAcICAcHBgQFBAMEAwMDAgICAQEBAQEBAgICAwMDBAMEBQQGBwgICAgIBwgICAgICAgICAgICAgHCAgICAgICAgICAgICAcICAgICDskBgYGBgYGBgYGBgYGBgUEAwICAgEBAQEDAgIDAgMDAgQDBAUFBgcHBwcHBwYHBwcHBwcHBwYHBwYGBgUGBAUEBAMDAgMCAQkCjgUEBAQEBAMCAgIBAQICAgMEBAQEBAUyBQQEBAQEAwICAgEBAgICAwQEBAQEBUgEAwUEBAUFBAQFAwQDAgICAQECAgIDKgQDBQQEBQUEBAUDBAMCAgIBAQICAgNcAwICAgEBAgICAwQDBQQEBQUEBAUDBCoDAgICAQECAgIDBAMFBAQFBQQEBQMEAAkAvABPAysDjQAxAGMAlQDHAPkBOQF5AX0BgAAAZRUPCSMjLwk1ETU/CTMzHwkVAx8FFRUPCSMjLwo1NT8JMzMfBBUPCSMjLwk9Aj8JMzMfCRUXDwMjIy8JNTU/CjMzHwkVFQ8FNxUPCSMjLwk9Aj8JMzMfCRUFDw0jIy8NNTU/DTMzHw0VEw8NIyMvDTU1Pw0zMx8NFRMzFSMnIzcCFwECAgIDBAMFBAQFBQQEBQMEAwICAgEBAgICAwQDBQQEBQUEBAUDBAMCAgIBDgQDAgICAQECAgIDBAQEBAUEBQQEBQPwBAMCAgIBAQICAgMEBAQEBQQFBAQFAw4BAgICAwQDBQQEBQUEBAUDBAMCAgIBAQICAgMEAwUEBAUFBAQFAwQDAgICAeIDBQQEBQQFBAQEBAMCAgIBAQICAgME8AMFBAQFBAUEBAQEAwICAgEBAgICAwQOAQICAgMEAwUEBAUFBAQFAwQDAgICAQECAgIDBAMFBAQFBQQEBQMEAwICAgH+RQECAgQDBAUFBgYGBwcHBwcHBwcGBgYFBQQDBAICAQECAgQDBAUFBgYGBwcHBwcHBwcGBgYFBQQDBAICAfABAgIEAwQFBQYGBgcHBwcHBwcHBgYGBQUEAwQCAgEBAgIEAwQFBQYGBgcHBwcHBwcHBgYGBQUEAwQCAgFhjo482m2ZBQQEBAQEAwICAgEBAgICAwQEBAQEBQJ9BQQEBQMEAwICAgEBAgICAwQDBQQEBf5fAwQEBAQFBAUEBAUDBAMCAgIBAQICArkDBAQEBAUEBQQEBQMEAwICAgEBAgICHAUEBAUDBAMCAgIBAQICAgMEAwUEBAWZBQQEBAQEAwICAgEBAgICAwQEBAQEBfYCAgIBAQICAgMEAwUEBAUEBQQEBAQDuQICAgEBAgICAwQDBQQEBQQFBAQEBAMcBQQEBQMEAwICAgEBAgICAwQDBQQEBUwFBAQFAwQDAgICAQECAgIDBAMFBAQFGgcHBwYGBgUFBAMEAgIBAQICBAMEBQUGBgYHBwcHBwcHBwYGBgUFBAMEAgIBAQICBAMEBQUGBgYHBwcH/c0HBwcGBgYFBQQDBAICAQECAgQDBAUFBgYGBwcHBwcHBwcGBgYFBQQDBAICAQECAgQDBAUFBgYGBwcHBwKtjkaRAAAAAAAACgB+AAEAAAAAAAEADQAAAAEAAAAAAAIABwANAAEAAAAAAAMAFgAUAAEAAAAAAAQAFQAqAAEAAAAAAAYAFAA/AAMAAQQJAAEAGgBTAAMAAQQJAAIADgBtAAMAAQQJAAMALAB7AAMAAQQJAAQAKgCnAAMAAQQJAAYAKADRTWVzaENvcmUgTWVudVJlZ3VsYXJNZXNoQ29yZU1lbnUtUmVndWxhci0xTWVzaENvcmUgTWVudSBSZWd1bGFyTWVzaENvcmVNZW51LVJlZ3VsYXIATQBlAHMAaABDAG8AcgBlACAATQBlAG4AdQBSAGUAZwB1AGwAYQByAE0AZQBzAGgAQwBvAHIAZQBNAGUAbgB1AC0AUgBlAGcAdQBsAGEAcgAtADEATQBlAHMAaABDAG8AcgBlACAATQBlAG4AdQAgAFIAZQBnAHUAbABhAHIATQBlAHMAaABDAG8AcgBlAE0AZQBuAHUALQBSAGUAZwB1AGwAYQByAAACAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAAAAECAQMBBAEFAQYBBwEIAQkBCgELAQwBDQEOAQ8BEAhtZXNzYWdlcwhjb250YWN0cwRtZXNoA2dwcwhzZXR0aW5ncwpzdGF0aXN0aWNzCGFjdGl2aXR5B2NvbXBhc3MLZGV2aWNlX2luZm8JYmx1ZXRvb3RoB2JhdHRlcnkIc2h1dGRvd24HZGlzcGxheQVpbnB1dAN1c2IA",
       "bpp": 4,
       "threshold": 128,
-      "height": 34,
-      "ascent": 37,
+      "height": 35,
+      "ascent": 38,
       "descent": -3,
       "glyphs": [],
-      "lvglRanges": "0xE000-0xE00D",
+      "lvglRanges": "0xE000-0xE00E",
       "lvglSymbols": "",
       "lvglAdditionalSources": [],
       "lvglGlyphs": {
         "encodings": [
           {
-            "from": 57347,
-            "to": 57347
-          },
-          {
-            "from": 57356,
-            "to": 57357
+            "from": 57344,
+            "to": 57358
           }
         ],
         "symbols": ""

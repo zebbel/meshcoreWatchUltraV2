@@ -121,7 +121,7 @@ E --> N[Wait for recovery notification]
 N --> C
 ```
 
-Owner-only EEZ/LVGL/panel, with application code under `watch_ui/application/`. A 32-slot application-configured timer pool shares the scheduler with LVGL deadlines and held-pointer reads. Generated refresh is work-triggered, with no compulsory application tick. Global and screen callbacks share the 16-callback per-pass budget; the input FIFO holds 16 reports, the UI event FIFO holds 64 records plus nine latest-value slots. Overflow cancels/resynchronizes gesture state and prompts snapshot reconciliation. The activity observer runs before timer dispatch and provides reconciled input, including long POWER confirmation hints; normal navigation and timeouts are application policy. Screen transitions and gesture deadlines participate in the owner's existing wait. PowerService's transaction-tagged shutdown hold overrides ordinary requests.
+Owner-only EEZ/LVGL/panel, with application code under `watch_ui/application/`. A 32-slot application-configured timer pool shares the scheduler with LVGL deadlines and held-pointer reads. Generated refresh is work-triggered, with no compulsory application tick. Global and screen callbacks share the 16-callback per-pass budget; the input FIFO holds 16 reports, the UI event FIFO holds 64 records plus ten latest-value slots. Overflow cancels/resynchronizes gesture state and prompts snapshot reconciliation. The activity observer runs before timer dispatch and provides reconciled input, including long POWER confirmation hints; normal navigation and timeouts are application policy. Screen transitions and gesture deadlines participate in the owner's existing wait. PowerService's transaction-tagged shutdown hold overrides ordinary requests.
 
 See [Input](watch_ui/Input.md), [Screens](watch_ui/Screens.md), [Timers](watch_ui/Timers.md) and [WatchUI](watch_ui/WatchUI.md).
 
@@ -155,7 +155,7 @@ GPS starts on first named request and stops on last successful release; CPU1 aff
 | NVS / flash | Identity, BLE bonds, PMU marker | Owner namespaces and SDK operations; no erase or unauthorized mutation |
 | MeshCore state | MeshCore, Main and UI getters | Bounded mutex-protected copies; no I/O/callbacks under lock |
 | EventBus | Task producers; Main registry/dispatch | 64 events, 32 subscriptions, 16 dispatches/pass; overflow is observable |
-| WatchUI events | Main observer and owner producers; WatchUI dispatch | 64 FIFO + 9 status slots, 16 callbacks/pass, overflow/reconciliation diagnostics |
+| WatchUI events | Main observer and owner producers; WatchUI dispatch | 64 FIFO + 10 status slots, 16 callbacks/pass, overflow/reconciliation diagnostics |
 | LVGL | WatchUI only | All access on owner task; no Main/ISR render |
 | Internal RAM / PSRAM | All tasks | Internal stacks/required DMA/critical allocations; PSRAM for eligible bulk data; check allocation results |
 | CPU / power locks | All tasks and SDK | Priorities, no arbitrary core pinning, bounded budgets, PM locks; light sleep only when permitted |

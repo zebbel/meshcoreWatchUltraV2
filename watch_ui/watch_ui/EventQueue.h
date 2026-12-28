@@ -18,6 +18,7 @@ class Queue {
         case EventType::MotionOrientationChanged: return 6;
         case EventType::PowerStatusChanged: return 7;
         case EventType::DisplayStatusChanged: return 8;
+        case EventType::UsbStorageStatusChanged: return 9;
         default: return -1;
         }
     }

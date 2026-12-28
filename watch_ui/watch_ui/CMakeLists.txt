@@ -15,6 +15,7 @@ idf_component_register(
     PRIV_REQUIRES
         log freertos esp_timer Scheduler Startup CO5300 CST9217 Buttons AXP2101 BHI260AP
         meshcore GPSService TimeService PowerService SleepDiagnosticsService Bluetooth SD
+        USBStorageService
 )
 
 # Preserve the generated file and its private currentScreen bookkeeping.

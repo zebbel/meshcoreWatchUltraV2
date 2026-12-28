@@ -1,8 +1,8 @@
-EEZ Studio ranges: 0xE000-0xE00D
-Decimal range: 57344-57357
+EEZ Studio ranges: 0xE000-0xE00E
+Decimal range: 57344-57358
 Reserved menu range: 0xE000-0xE00F (separate font)
 menu_110 export range: 0xE000-0xE00B
-settings_40 export range: 0xE003,0xE00C-0xE00D
+settings_40 export range: 0xE000-0xE00E
 
 messages: U+E000   #60a5fa
 contacts: U+E001   #4ade80
@@ -18,3 +18,4 @@ battery: U+E00A   #4ade80
 shutdown: U+E00B   #f87171
 display: U+E00C   #60a5fa
 input: U+E00D   #4ade80
+usb: U+E00E   #22d3ee

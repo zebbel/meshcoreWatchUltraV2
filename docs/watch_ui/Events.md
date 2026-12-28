@@ -84,9 +84,12 @@ For core payloads, use the existing global `::events` namespace. Additional UI-o
 | BluetoothLinkChanged | `connection_generation`, `connected`, `authenticated`, `pairing_available`; logical usable link, not raw RF edge | Core producer / F |
 | ShutdownConfirmation | `sequence`; confirmation hint only, does not initiate shutdown | Main snapshot / F |
 | PowerStatusChanged | `revision`; PowerService status | Main snapshot / S |
+| UsbStorageStatusChanged | `revision`; [USBStorageService](../services/USBStorageService.md) status | Main snapshot / S |
 | DisplayTransition | `display::Status status`; observed applied state change including fault, not necessarily current at delivery | Owner / F |
 | DisplayStatusChanged | `revision`; current requested/applied display/brightness/error/hold status | Owner / S |
 | Overflow | Empty; get diagnostics and reconcile authoritative snapshots | R |
+
+USB storage status is asynchronous. Subscribe to `UsbStorageStatusChanged` on the USB settings screen and refresh from the current service snapshot, not from the event payload. Screen subscriptions are inactive during transitions and sleep; reconcile when the screen becomes visible after entry or wake, and on `Overflow`. A one-time visibility check in the existing screen activity hook can cover the transition without creating a poll timer.
 
 Motion events depend on enabled/supported sensor features. The initial defaults request wrist and step count; subscribing does not start orientation/stationary/significant sensors. Wrist and step notifications reflect cached sensor observations, not guaranteed per-sample delivery.
 
@@ -98,7 +101,7 @@ flowchart TD
   S[Main cached snapshot comparisons] --> F
   D[Owner display status] --> F
   F --> Q[64 ordered FIFO records]
-  F --> L[9 independent latest-value slots]
+  F --> L[10 independent latest-value slots]
   Q --> O[WatchUI owner / at most 16 callbacks per pass]
   L --> O
   R[Coalesced overflow notice] --> O
@@ -109,7 +112,7 @@ flowchart TD
   I --> P[Owner policy, pointer reconciliation, shutdown]
 ```
 
-One existing core registry slot is used by `::events::subscribe_all`; other typed subscriptions retain their existing contract, core capacity 64 and dispatch limit 16 unchanged. UI FIFO drops newest on full, preserving accepted edge order. Nine independent status slots are latest-wins by type and do not consume FIFO capacity. FIFO and status delivery alternate when both pending; statuses use round-robin selection. No strict chronological order is promised across independent producers/status slots. The owner excludes duplicate core touch events from the UI queue and delivers raw/gesture observations synchronously before corresponding native pointer interaction. Other core subscribers retain the original touch hints. At most two reports per owner pass, sharing 16 callbacks with queued delivery; input priority may delay optional FIFO work. No extra task, heap allocation or periodic poll; enqueue only signals the owner on transition from no pending work to work. A backlog reschedules through the existing notification/deadline wait. At most one overflow notice per owner pass, within the same 16-callback budget. The main pointer buffer still cancels/resynchronizes on its own overflow independently of UI event loss. Hardware itself may coalesce/drop samples before either queue.
+One existing core registry slot is used by `::events::subscribe_all`; other typed subscriptions retain their existing contract, core capacity 64 and dispatch limit 16 unchanged. UI FIFO drops newest on full, preserving accepted edge order. Ten independent status slots are latest-wins by type and do not consume FIFO capacity. FIFO and status delivery alternate when both pending; statuses use round-robin selection. No strict chronological order is promised across independent producers/status slots. The owner excludes duplicate core touch events from the UI queue and delivers raw/gesture observations synchronously before corresponding native pointer interaction. Other core subscribers retain the original touch hints. At most two reports per owner pass, sharing 16 callbacks with queued delivery; input priority may delay optional FIFO work. No extra task, heap allocation or periodic poll; enqueue only signals the owner on transition from no pending work to work. A backlog reschedules through the existing notification/deadline wait. At most one overflow notice per owner pass, within the same 16-callback budget. The main pointer buffer still cancels/resynchronizes on its own overflow independently of UI event loss. Hardware itself may coalesce/drop samples before either queue.
 
 | Stats field | Meaning |
 |---|---|

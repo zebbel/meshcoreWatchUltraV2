@@ -12,5 +12,6 @@ namespace watch_ui::application {
             static void display_button_cb(lv_event_t *event);
             static void input_button_cb(lv_event_t *event);
             static void gps_button_cb(lv_event_t *event);
+            static void usb_button_cb(lv_event_t *event);
     };
 }

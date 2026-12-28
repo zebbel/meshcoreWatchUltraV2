@@ -11,6 +11,7 @@ set(WATCH_UI_APPLICATION_SOURCES
     "${CMAKE_CURRENT_LIST_DIR}/screens/settings/SettingsDisplayScreen.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/screens/settings/SettingsInputScreen.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/screens/settings/SettingsGpsScreen.cpp"
+    "${CMAKE_CURRENT_LIST_DIR}/screens/settings/SettingsUsbScreen.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/screens/GPSScreen.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/screens/SleepScreen.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/screens/SleepGuardScreen.cpp"
