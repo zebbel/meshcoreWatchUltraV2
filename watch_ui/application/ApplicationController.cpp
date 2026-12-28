@@ -10,6 +10,7 @@
 #include "watch_ui.h"
 #include "esp_log.h"
 #include "PowerService.h"
+#include "USBStorageService.h"
 #include "AXP2101.h"
 
 namespace watch_ui {
@@ -242,7 +243,8 @@ namespace watch_ui {
                 EventType::Overflow,
                 EventType::Tap,
                 EventType::DoubleTap,
-                EventType::PowerStatusChanged
+                EventType::PowerStatusChanged,
+                EventType::UsbStorageStatusChanged
             }){
                 events::subscribe(type);
             }
@@ -254,6 +256,8 @@ namespace watch_ui {
                 if (loaded == ESP_ERR_NOT_FOUND) ESP_LOGI("WatchApp", "No saved application settings; using defaults");
                 reset_settings();
             }
+
+            services::usb_storage_service::set_auto_enabled(loaded == ESP_OK && get_settings().usb_auto_storage);
 
             // Start dark unless charging or pairing requires the display to wake.
             if(!reconcile_watch_state(true)) navigation::show(SCREEN_ID_INFO);
@@ -275,6 +279,10 @@ namespace watch_ui {
 
         bool controller::on_event(const UIEvent &event){
             switch(event.type()){
+                case EventType::UsbStorageStatusChanged:
+                    settings_store::prepare_usb_storage();
+                    return false;
+
                 // Battery and charger events.
                 case EventType::BatteryStatusChanged:
                 case EventType::ChargerConnected:
@@ -287,6 +295,7 @@ namespace watch_ui {
                 case EventType::MeshCoreStateChanged:
                 case EventType::Overflow:
                 case EventType::PowerStatusChanged:
+                    if(event.type() == EventType::Overflow) settings_store::prepare_usb_storage();
                     automatic_navigation_changed |= reconcile_watch_state(true);
                     return false; // Allow the visible screen to update its widgets as well.
 

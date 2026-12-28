@@ -4,11 +4,12 @@
 #include <stdint.h>
 
 namespace services::usb_storage_service {
-    enum class Phase : uint8_t { serial, preparing, starting, storage, stopping, resuming, fault };
+    enum class Phase : uint8_t { serial, preparing, starting, storage, stopping, resuming, fault, saving_settings };
 
     struct Status {
         Phase phase = Phase::serial;
         uint32_t revision = 0;
+        uint32_t settings_request = 0; // Nonzero only while awaiting WatchUI preparation.
         bool auto_enabled = false;
         bool host_connected = false; // Latest selected controller's host observation.
         bool can_start = false;
@@ -31,5 +32,7 @@ namespace services::usb_storage_service {
     // Default false. Apply persisted preferences only after loading them.
     // Changing the policy does not stop an active storage session.
     void set_auto_enabled(bool enabled);
+    // WatchUI acknowledges the exact request after saving and releasing its SD access.
+    esp_err_t report_settings_saved(uint32_t request, esp_err_t result);
     Status get_status();
 }

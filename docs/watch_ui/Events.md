@@ -89,7 +89,7 @@ For core payloads, use the existing global `::events` namespace. Additional UI-o
 | DisplayStatusChanged | `revision`; current requested/applied display/brightness/error/hold status | Owner / S |
 | Overflow | Empty; get diagnostics and reconcile authoritative snapshots | R |
 
-USB storage status is asynchronous. Subscribe to `UsbStorageStatusChanged` on the USB settings screen and refresh from the current service snapshot, not from the event payload. Screen subscriptions are inactive during transitions and sleep; reconcile when the screen becomes visible after entry or wake, and on `Overflow`. A one-time visibility check in the existing screen activity hook can cover the transition without creating a poll timer.
+USB storage status is asynchronous. The application subscribes globally to `UsbStorageStatusChanged` (and `Overflow`) to acknowledge a pending settings preparation request after saving on the WatchUI owner. The event remains unconsumed so the USB settings screen can refresh from the current service snapshot, not from the event payload. Screen subscriptions are inactive during transitions and sleep; reconcile when the screen becomes visible after entry or wake, and on `Overflow`. A one-time visibility check in the existing screen activity hook can cover the transition without creating a poll timer.
 
 Motion events depend on enabled/supported sensor features. The initial defaults request wrist and step count; subscribing does not start orientation/stationary/significant sensors. Wrist and step notifications reflect cached sensor observations, not guaranteed per-sample delivery.
 

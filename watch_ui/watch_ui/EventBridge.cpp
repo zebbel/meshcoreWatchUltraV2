@@ -80,8 +80,9 @@ void sample(const hardware::axp2101::BatteryState &battery,
         if (motion.significant_sequence != significant) post(event::MotionSignificant{motion.significant_sequence});
         if (power.confirmation_sequence != confirmation) post(event::ShutdownConfirmation{power.confirmation_sequence});
         if (power.revision != power_revision) post(event::PowerStatusChanged{power.revision});
-        if (usb.revision != usb_revision) post(event::UsbStorageStatusChanged{usb.revision});
     }
+    // An outstanding settings request must also be delivered on the initial sample.
+    if (usb.revision != usb_revision && (seeded || usb.settings_request != 0)) post(event::UsbStorageStatusChanged{usb.revision});
     seeded = true;
     last_battery = battery;
     orientation_valid = motion.orientation_valid;

@@ -8,6 +8,7 @@
 #include "SD.h"
 #include "PowerService.h"
 #include "MeshCorePower.h"
+#include "USBStorageService.h"
 #include "esp_log.h"
 #include <cerrno>
 #include <cstdio>
@@ -21,6 +22,7 @@ namespace watch_ui {
 namespace {
     namespace sd = hardware::sd;
     namespace power = services::power_service;
+    namespace usb = services::usb_storage_service;
     constexpr char tag[] = "WatchSettings";
     constexpr char consumer[] = "watch-settings";
     constexpr char directory[] = "/sdcard/application";
@@ -302,6 +304,9 @@ bool settings_dirty() { return !primary_confirmed || !equal(live, persisted); }
 esp_err_t set_settings(const Settings &next) {
     if (!is_owner_task()) return ESP_ERR_INVALID_STATE;
     if (!valid(next)) return ESP_ERR_INVALID_ARG;
+    const auto phase = usb::get_status().phase;
+    // Do not admit edits between the settings save and the SD handoff.
+    if (phase == usb::Phase::saving_settings || phase == usb::Phase::preparing || phase == usb::Phase::starting) return ESP_ERR_INVALID_STATE;
     return apply_settings(next, live);
 }
 esp_err_t reset_settings() { return set_settings(Settings{}); }
@@ -341,6 +346,15 @@ esp_err_t save_settings() {
 
 namespace application::settings_store {
     const Settings &current() { return live; }
+    void prepare_usb_storage() {
+        static uint32_t handled_request = 0;
+        const auto status = usb::get_status();
+        if (status.phase != usb::Phase::saving_settings || status.settings_request == 0 || status.settings_request == handled_request) return;
+        handled_request = status.settings_request;
+        esp_err_t err = ESP_ERR_INVALID_STATE;
+        if (new_storage_allowed()) err = settings_dirty() ? save_settings() : release_sd();
+        (void)usb::report_settings_saved(status.settings_request, err);
+    }
     bool on_timer(TimerId id) {
         if (id != release_timer) return false;
         if (request_held) {

@@ -18,14 +18,18 @@ namespace services::usb_storage_service {
         namespace pmu = hardware::axp2101;
         namespace system = hardware::system;
         constexpr const char *tag = "USBStorage";
-        constexpr int64_t drain_us = 30000000, enumerate_us = 10000000, transition_us = 30000000;
+        constexpr int64_t settings_us = 30000000, drain_us = 30000000, enumerate_us = 10000000, transition_us = 30000000;
         constexpr uint32_t worker_stack = 8192;
         enum class Request : uint8_t { none, start, stop };
         enum class Retry : uint8_t { none, stop, resume };
+        struct SettingsResult { uint32_t request = 0; esp_err_t error = ESP_OK; };
 
         portMUX_TYPE lock = portMUX_INITIALIZER_UNLOCKED;
         Status state{}, published{}; // state: Main only; published: lock protected.
         Request pending = Request::none;
+        SettingsResult settings_result{}; // WatchUI result, lock protected.
+        uint32_t settings_sequence = 0; // Main only.
+        bool automatic_request = false;
         bool initialized = false, auto_enabled = false; // lock protected
         bool connection_used = false, stop_requested = false, mode_selected = false;
         bool allow_resume_after_io_error = false, resume_pending = false;
@@ -70,7 +74,7 @@ namespace services::usb_storage_service {
         }
 
         bool changed(const Status &a, const Status &b){
-            return a.phase != b.phase || a.auto_enabled != b.auto_enabled || a.host_connected != b.host_connected ||
+            return a.phase != b.phase || a.settings_request != b.settings_request || a.auto_enabled != b.auto_enabled || a.host_connected != b.host_connected ||
                 a.can_start != b.can_start || a.enumerated != b.enumerated || a.serial_mode != b.serial_mode ||
                 a.raw_owned != b.raw_owned || a.unexpected_disconnect != b.unexpected_disconnect ||
                 a.retry_available != b.retry_available || a.error != b.error || a.recovery_error != b.recovery_error || a.io_error != b.io_error;
@@ -108,6 +112,7 @@ namespace services::usb_storage_service {
             select_mode(false);
             system::set_usb_storage_guard(false);
             state.phase = Phase::serial;
+            state.settings_request = 0;
             state.serial_mode = true;
             state.raw_owned = state.enumerated = false;
             deadline = -1;
@@ -155,13 +160,22 @@ namespace services::usb_storage_service {
             if(state.serial_mode) select_mode(false);
         }
 
-        void begin_start(){
+        void begin_settings_preparation(bool automatic){
             system::set_usb_storage_guard(true);
             connection_used = true; // One automatic attempt per observed VBUS connection.
             stop_requested = allow_resume_after_io_error = resume_pending = false;
             retry = Retry::none;
             state.error = state.recovery_error = state.io_error = ESP_OK;
             state.unexpected_disconnect = false;
+            automatic_request = automatic;
+            if(++settings_sequence == 0) ++settings_sequence;
+            state.settings_request = settings_sequence;
+            state.phase = Phase::saving_settings;
+            deadline = scheduler::now_us() + settings_us;
+        }
+
+        void begin_start(){
+            state.settings_request = 0;
             state.phase = Phase::preparing;
             deadline = scheduler::now_us() + drain_us;
             const auto e = mesh::suspend_for_usb(deadline);
@@ -169,10 +183,10 @@ namespace services::usb_storage_service {
             else ESP_LOGI(tag, "Preparing USB storage");
         }
 
-        void step(bool pc_connected, bool absent, Request request){
+        void step(bool pc_connected, bool absent, Request request, const SettingsResult &settings){
             if(absent){
                 connection_used = false;
-                if(state.phase == Phase::preparing || state.phase == Phase::starting || state.phase == Phase::storage){
+                if(state.phase == Phase::saving_settings || state.phase == Phase::preparing || state.phase == Phase::starting || state.phase == Phase::storage){
                     stop_requested = true;
                     state.unexpected_disconnect = true;
                 }
@@ -189,8 +203,26 @@ namespace services::usb_storage_service {
                 case Phase::serial:
                     if(request == Request::stop){ stop_requested = false; break; }
                     if(request == Request::start || (state.auto_enabled && !connection_used && state.can_start)){
-                        if(state.can_start) begin_start();
+                        if(state.can_start) begin_settings_preparation(request != Request::start);
                         else set_error(ESP_ERR_INVALID_STATE);
+                    }
+                    break;
+
+                case Phase::saving_settings:
+                    // Keep the native USB and MeshCore running until the exact save completes.
+                    if(stop_requested || (automatic_request && !state.auto_enabled)) finish_serial();
+                    else if(scheduler::now_us() >= deadline){
+                        set_error(ESP_ERR_TIMEOUT);
+                        finish_serial();
+                    }else if(!start_ready(pc_connected)){
+                        set_error(ESP_ERR_INVALID_STATE);
+                        finish_serial();
+                    }else if(settings.request == state.settings_request){
+                        if(settings.error == ESP_OK) begin_start();
+                        else{
+                            set_error(settings.error);
+                            finish_serial();
+                        }
                     }
                     break;
 
@@ -351,7 +383,7 @@ namespace services::usb_storage_service {
     esp_err_t request_stop(){
         portENTER_CRITICAL(&lock);
         const auto phase = published.phase;
-        const bool accepted = initialized && (pending == Request::start || phase == Phase::preparing || phase == Phase::starting ||
+        const bool accepted = initialized && (pending == Request::start || phase == Phase::saving_settings || phase == Phase::preparing || phase == Phase::starting ||
             phase == Phase::storage || (phase == Phase::fault && published.retry_available));
         if(accepted) pending = Request::stop;
         portEXIT_CRITICAL(&lock);
@@ -368,10 +400,21 @@ namespace services::usb_storage_service {
         if(wake) scheduler::wake();
     }
 
+    esp_err_t report_settings_saved(uint32_t request, esp_err_t result){
+        portENTER_CRITICAL(&lock);
+        const bool accepted = initialized && request != 0 && published.phase == Phase::saving_settings && published.settings_request == request && settings_result.request != request;
+        if(accepted) settings_result = {request, result};
+        portEXIT_CRITICAL(&lock);
+        if(!accepted) return ESP_ERR_INVALID_STATE;
+        scheduler::wake();
+        return ESP_OK;
+    }
+
     void loop(){
         if(!startup::is_ready()) return;
         portENTER_CRITICAL(&lock);
         const auto request = pending;
+        const auto settings = settings_result;
         pending = Request::none;
         state.auto_enabled = auto_enabled;
         portEXIT_CRITICAL(&lock);
@@ -387,7 +430,7 @@ namespace services::usb_storage_service {
             // acquiring raw storage. Only consume its new result once finished.
             if(state.phase != Phase::starting || !job_running) state.io_error = transport::io_error();
         }
-        step(pc_connected, absent, request);
+        step(pc_connected, absent, request, settings);
 
         // A delayed SDK/SD operation is not permission to clear ownership.
         // Leave the in-flight job untouched, report timeout, then reconcile

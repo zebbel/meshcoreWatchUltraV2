@@ -12,17 +12,20 @@ The service exposes the SD card to a PC as a writable USB mass-storage device wh
 | --- | --- |
 | `init()`, `loop()` | Main owns the coordinator. `loop()` runs after PowerService. |
 | `request_start()` | Task-safe; accepts a manual start only when the latest status allows it. Main rechecks all prerequisites. |
-| `request_stop()` | Task-safe; safe-eject the PC drive first. Cancels preparation, stops storage or retries a recoverable fault after checking the card. |
+| `request_stop()` | Task-safe; safe-eject the PC drive first. Cancels settings or MeshCore preparation, stops storage or retries a recoverable fault after checking the card. |
+| `report_settings_saved(request, result)` | Task-safe; WatchUI acknowledges the matching settings preparation request after saving and releasing SD access. |
 | `set_auto_enabled(bool)` | Task-safe, defaults to false. An automatic policy may be applied after watch preferences are loaded. Setting it false does not interrupt an active storage session. |
 | `get_status()` | Task-safe, cached copy; `revision` changes on status changes. |
 
-The start and stop return values indicate request acceptance, not operation completion. The WatchUI event `EventType::UsbStorageStatusChanged` carries a revision hint in a coalesced latest-value slot; subscribe on the screen and read `get_status()` in the owner callback. Refresh also on screen entry, wake and overflow. No screen polling timer is needed. The service has no temporary button/input mapping. Its persistent setting and final settings screen are not wired; until application integration calls the API, normal firmware remains in Serial/JTAG mode.
+The start and stop return values indicate request acceptance, not operation completion. The WatchUI event `EventType::UsbStorageStatusChanged` carries a revision hint in a coalesced latest-value slot; subscribe on the screen and read `get_status()` in the owner callback. Refresh also on screen entry, wake and overflow. No screen polling timer is needed. The USB settings screen supports manual activation and a persisted automatic policy (off by default). WatchUI applies the policy only after a successful settings load; a charger without a PC connection does not activate storage.
 
 ## Lifecycle and status
 
 ```mermaid
 flowchart TD
-    A["serial: native USB"] -->|Ready PC / request| B["preparing: suspend MeshCore"]
+    A["serial: native USB"] -->|Ready PC / request| S["saving_settings: WatchUI saves/releases SD"]
+    S -->|Matching successful result| B["preparing: suspend MeshCore"]
+    S -->|Failure / cancellation / timeout| A
     B -->|Quiescent; card known| C["starting: exclusive raw SD, OTG, MSC"]
     C -->|Host configured| D["storage: PC owns SD"]
     C -->|Failure / stop / timeout| E["stopping: detach, drain and teardown"]
@@ -37,7 +40,7 @@ flowchart TD
     G -->|Explicit resume retry when allowed| F
 ```
 
-- `can_start`: Serial/JTAG phase, positive PMU VBUS evidence, native USB host connected, MeshCore ready with its original dataset/card, no shutdown/recovery or USB lifecycle transaction. An accepted start freezes MeshCore admission; a 30 s drain deadline applies.
+- `can_start`: Serial/JTAG phase, positive PMU VBUS evidence, native USB host connected, MeshCore ready with its original dataset/card, no shutdown/recovery or USB lifecycle transaction. An accepted start first requests WatchUI settings preparation, then freezes MeshCore admission only on success; separate 30 s settings and drain deadlines apply.
 - `host_connected`: selected-controller host observation; the native observation is retained during handoff until TinyUSB reports enumeration. `enumerated`: TinyUSB configured by the host, separate from VBUS. A 10 s enumeration timeout after USB startup rolls back.
 - `serial_mode`: transport has restored the internal PHY to native Serial/JTAG; does not prove that the PC has rediscovered its COM port. `raw_owned`: last completed transport job's SD ownership snapshot. During a transition these are not completion/authorization tokens.
 - `error`: first coordinator/operation error for the session; `recovery_error`: cleanup/resume error; `io_error`: first raw block I/O error, even if the host cached the write. `retry_available` identifies an explicit safe retry path. `unexpected_disconnect` records PMU-confirmed VBUS absence during preparation or storage.
@@ -53,7 +56,7 @@ No automatic retry of a failed start. A connection is eligible for at most one a
 5. Delete the OTG PHY, restore native Serial/JTAG routing using the ESP32-S3 SDK HAL, and release raw SD ownership. The native console remains the boot console; USB CDC is not enabled. The native route uses the same HAL selection as the SDK Serial/JTAG PHY path without retaining an OTG clock/BBPLL reference in normal battery operation.
 6. Only after transport cleanup and raw release, request MeshCore resume. Its store remounts without formatting and verifies the original card serial before recovering RF/BLE. Faults cannot trigger a forced reset, blind remount or arbitrary rail cutoff.
 
-The application should save dirty watch preferences before starting storage or enabling an automatic session. During suspension they cannot be read or saved through the local SD filesystem. The coordinator uses the existing Main loop and cached status, a temporary 8192-byte CPU1 transition task at priority 4 for potentially blocking SDK work, the SDK USB task and its 6144-byte asynchronous MSC worker. System's existing tracked VBUS sleep lock is held across preparation, active USB and teardown, independently of USB bus suspend. It is released once the transition finishes or there is a reported fault with no raw ownership or unresolved PHY/I/O work. No permanent application USB worker or periodic USB polling task is added.
+Both manual and automatic starts enter `saving_settings` with a nonzero request ID. WatchUI subscribes globally to USB status and overflow, saves dirty watch preferences on its existing owner task, releases any held settings SD request, and reports the result for that ID. A failed save, rejected prerequisite, cancellation or 30 s timeout returns to Serial/JTAG without suspending MeshCore. Stale results cannot authorize another start. Watch settings edits are rejected during settings preparation, MeshCore preparation and USB startup so they cannot invalidate a successful save before handoff. During suspension settings cannot be read or saved through the local SD filesystem. The coordinator uses the existing Main loop and cached status, a temporary 8192-byte CPU1 transition task at priority 4 for potentially blocking SDK work, the SDK USB task and its 6144-byte asynchronous MSC worker. System's existing tracked VBUS sleep lock is held across preparation, active USB and teardown, independently of USB bus suspend. It is released once the transition finishes or there is a reported fault with no raw ownership or unresolved PHY/I/O work. No permanent application USB worker or periodic USB polling task is added.
 
 ## Safe exit and recovery
 

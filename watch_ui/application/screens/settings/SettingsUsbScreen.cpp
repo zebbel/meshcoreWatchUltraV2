@@ -27,8 +27,16 @@ namespace watch_ui::application {
                         title = "Serial/JTAG";
                         detail = status.host_connected ? "PC connected" : "Connect a PC";
                         action = "Enable storage";
-                        hint = "MeshCore will be suspended";
+                        hint = status.error == ESP_OK ? "MeshCore will be suspended" : esp_err_to_name(status.error);
                         enabled = status.can_start;
+                        break;
+
+                    case usb::Phase::saving_settings:
+                        title = "Preparing";
+                        detail = "Saving settings";
+                        action = "Cancel";
+                        color = 0xFB923C;
+                        enabled = true;
                         break;
 
                     case usb::Phase::preparing:
@@ -156,10 +164,10 @@ namespace watch_ui::application {
         switch(status.phase){
             case usb::Phase::serial:
                 if(!status.can_start) return;
-                if(settings_dirty()) err = save_settings();
-                if(err == ESP_OK) err = usb::request_start();
+                err = usb::request_start();
                 break;
 
+            case usb::Phase::saving_settings:
             case usb::Phase::preparing:
             case usb::Phase::starting:
             case usb::Phase::storage:
