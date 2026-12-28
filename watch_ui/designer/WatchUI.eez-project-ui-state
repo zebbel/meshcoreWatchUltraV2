@@ -1,6 +1,6 @@
 {
   "navigation": {
-    "selectedUserPageObject": "[WatchUI.eez-project]:/userPages/4",
+    "selectedUserPageObject": "[WatchUI.eez-project]:/userPages/0",
     "selectedFontObject": "[WatchUI.eez-project]:/fonts/0",
     "subnavigationSelectedItems": {
       "variables-tab/sub-navigation/selected-item": "Global"
@@ -72,6 +72,7 @@
           },
           {
             "type": "border",
+            "selected": 1,
             "location": "bottom",
             "children": [
               {
@@ -166,7 +167,8 @@
                       "enableClose": false,
                       "icon": "svg:hierarchy"
                     }
-                  ]
+                  ],
+                  "active": true
                 },
                 {
                   "type": "tabset",
@@ -196,16 +198,15 @@
                 {
                   "type": "tab",
                   "id": "#205faf8d-9d6f-463e-8dc6-410ff2556a61",
-                  "name": "settings",
+                  "name": "Main",
                   "component": "editor",
                   "config": {
-                    "objectPath": "[WatchUI.eez-project]:/userPages/4",
+                    "objectPath": "[WatchUI.eez-project]:/userPages/0",
                     "permanent": false
                   },
                   "icon": "svg:page"
                 }
-              ],
-              "active": true
+              ]
             },
             {
               "type": "row",
@@ -1057,7 +1058,7 @@
       "selectionBack": {
         "0": {
           "0": {
-            "5": {
+            "0": {
               "$selected": true
             }
           }
@@ -1129,7 +1130,9 @@
       "selectionBack": {
         "0": {
           "0": {},
-          "2": {}
+          "3": {
+            "$selected": true
+          }
         }
       },
       "transform": {
@@ -1149,12 +1152,14 @@
     "[WatchUI.eez-project]:/userPages/5[flow-state]": {
       "selectionFront": {},
       "selectionBack": {
-        "0": {}
+        "0": {
+          "0": {}
+        }
       },
       "transform": {
         "translate": {
           "x": -205,
-          "y": -251
+          "y": -250.99999999999994
         },
         "scale": 1
       },
@@ -1215,13 +1220,7 @@
     "[WatchUI.eez-project]:/userPages/7[flow-state]": {
       "selectionFront": {},
       "selectionBack": {
-        "0": {
-          "10": {},
-          "12": {},
-          "14": {
-            "$selected": true
-          }
-        }
+        "0": {}
       },
       "transform": {
         "translate": {
@@ -1241,10 +1240,7 @@
       "selectionFront": {},
       "selectionBack": {
         "0": {
-          "2": {},
-          "11": {
-            "$selected": true
-          }
+          "2": {}
         }
       },
       "transform": {
@@ -1264,11 +1260,7 @@
     "[WatchUI.eez-project]:/userPages/9[flow-state]": {
       "selectionFront": {},
       "selectionBack": {
-        "0": {
-          "7": {
-            "$selected": true
-          }
-        }
+        "0": {}
       },
       "transform": {
         "translate": {
@@ -1302,6 +1294,57 @@
         "secondToPx": 200,
         "scrollLeft": 0
       }
+    },
+    "[WatchUI.eez-project]:/userPages/10[flow-state]": {
+      "selectionFront": {},
+      "selectionBack": {},
+      "transform": {
+        "translate": {
+          "x": -205,
+          "y": -251
+        },
+        "scale": 1
+      },
+      "timeline": {
+        "isEditorActive": false,
+        "position": 0,
+        "secondToPx": 200,
+        "scrollLeft": 0
+      }
+    },
+    "[WatchUI.eez-project]:/userPages/11[flow-state]": {
+      "selectionFront": {},
+      "selectionBack": {},
+      "transform": {
+        "translate": {
+          "x": -205,
+          "y": -251
+        },
+        "scale": 1
+      },
+      "timeline": {
+        "isEditorActive": false,
+        "position": 0,
+        "secondToPx": 200,
+        "scrollLeft": 0
+      }
+    },
+    "[WatchUI.eez-project]:/userPages/12[flow-state]": {
+      "selectionFront": {},
+      "selectionBack": {},
+      "transform": {
+        "translate": {
+          "x": -205,
+          "y": -251
+        },
+        "scale": 1
+      },
+      "timeline": {
+        "isEditorActive": false,
+        "position": 0,
+        "secondToPx": 200,
+        "scrollLeft": 0
+      }
     }
   },
   "activeOutputSection": 0,
@@ -1315,7 +1358,7 @@
   "showComponentDescriptions": true,
   "logsPanelFilter": "all",
   "selectedStylePropertyName": "",
-  "lvglPart": "INDICATOR",
+  "lvglPart": "MAIN",
   "lvglState": "DEFAULT",
   "lvglExpandedPropertiesGroup": [
     "BACKGROUND",
