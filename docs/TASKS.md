@@ -12,6 +12,9 @@
 | MeshCore | [worker_main](../meshcore/meshcore/MeshCoreTask.cpp) | 5 | 16,384 static internal | Unpinned | Permanent |
 | WatchUI | [task](../watch_ui/watch_ui/watch_ui.cpp) | 4 | 16,384 internal | Unpinned | Permanent |
 | GPS | [worker_main](../hardware/MIA_M10Q/MIA_M10Q.cpp) | 4 | 5,120 | CPU1 | On demand |
+| USBTransition | [USBStorageService](../services/USBStorageService/USBStorageService.cpp) | 4 | 8,192 | CPU1 | Temporary start/stop job |
+| TinyUSB | esp_tinyusb device task | 5 | 4,096 (SDK default) | CPU1 | USB storage mode |
+| msc_async_io | esp_tinyusb MSC worker | 5 | 6,144 | Unpinned | USB storage mode / drain |
 | nimble_host | [Bluetooth.cpp](../hardware/Bluetooth/Bluetooth.cpp) | `configMAX_PRIORITIES-4` | 6,144 (explicit creation) | Unpinned | While BLE active |
 
 The table is based on explicit task creation and [sdkconfig](../sdkconfig), not a live FreeRTOS task dump. ESP-IDF additionally runs idle tasks (one per core), timer/SDK and Bluetooth controller work; controller configured CPU0, esp_timer task CPU0 with configured 3584-byte stack. SDK internal task set/lifetime depends on enabled components. The project does not add a separate task for every driver, EventBus, Scheduler, TimeService, GPSService, PowerService or LvglPort. No complete runtime census or timing/worst-case execution measurement is claimed.
@@ -22,7 +25,7 @@ The table is based on explicit task creation and [sdkconfig](../sdkconfig), not 
 flowchart LR
     subgraph Main["Main task"]
         HW["Hardware IRQ processing and cached status"]
-        S["TimeService / GPSService / PowerService / SleepDiagnosticsService"]
+        S["TimeService / GPSService / PowerService / USBStorageService / SleepDiagnosticsService"]
         E["EventBus dispatch / Scheduler wait"]
     end
     subgraph MC["MeshCore task"]
@@ -62,7 +65,7 @@ The arrows show actual logical relationships, not permission for direct access t
 ```mermaid
 flowchart TD
 A["hardware loop"] --> B["meshcore loop: currently empty"]
-B --> C["services loop: bridge TimeService GPS policy GPSService PowerService SleepDiagnosticsService"]
+B --> C["services loop: bridge TimeService GPS policy GPSService PowerService USBStorageService SleepDiagnosticsService"]
 C --> D["watch_ui loop: snapshot bridge / BOOT hold deadline"]
 D --> E["core loop"]
 E --> F{"Startup released?"}
@@ -73,7 +76,7 @@ H --> I["Scheduler wait"]
 I -->|Wake or earliest deadline| A
 ```
 
-Hardware `loop()` runs PMU, buttons, touch and motion, then updates the USB sleep guard. Services performs time bridge before/after TimeService, forwards changed persisted GPS policy, processes GPSService then PowerService and SleepDiagnosticsService. WatchUI loop compares cached input and power state, derives BOOT classification from debounced observations and registers an on-demand Main deadline, no LVGL or panel I/O. Core dispatches events; Scheduler takes binary semaphore until work or earliest absolute deadline. Main must not block waiting on a task that needs its own loop to progress.
+Hardware `loop()` runs PMU, buttons, touch and motion, then updates the USB sleep guard. Services performs time bridge before/after TimeService, forwards changed persisted GPS policy, processes GPSService then PowerService, USBStorageService and SleepDiagnosticsService. WatchUI loop compares cached input and power state, derives BOOT classification from debounced observations and registers an on-demand Main deadline, no LVGL or panel I/O. Core dispatches events; Scheduler takes binary semaphore until work or earliest absolute deadline. Main must not block waiting on a task that needs its own loop to progress. USB transitions run on a temporary CPU1 worker; the USB task drains storage before teardown and reports completion asynchronously. See [USBStorageService](services/USBStorageService.md).
 
 ## MeshCore owner
 

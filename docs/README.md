@@ -14,6 +14,7 @@ This manual describes the firmware, user-visible behavior and public interfaces.
 | Smartphone administration | [Companion protocol](meshcore/Companion.md) |
 | GNSS modes and CLI | [GPSService](services/GPSService.md) |
 | Sleep diagnostics and guard measurements | [SleepDiagnosticsService](services/SleepDiagnosticsService.md) |
+| USB storage service and safe SD ownership | [USBStorageService](services/USBStorageService.md) |
 | Power-off and recovery | [Shutdown workflow](watch_ui/ShutdownWorkflow.md) |
 
 ## Firmware reference
@@ -25,7 +26,7 @@ This manual describes the firmware, user-visible behavior and public interfaces.
 | [Core](core/README.md) | Startup, Scheduler, EventBus and project PM-lock accounting |
 | [Hardware](hardware/README.md) | Board pin map and individual drivers |
 | [MeshCore](meshcore/README.md) | Native engine, application API, storage, messaging and BLE protocol |
-| [Services](services/README.md) | Time, GPS, power and sleep diagnostics |
+| [Services](services/README.md) | Time, GPS, power, USB storage and sleep diagnostics |
 | [WatchUI](watch_ui/README.md) | Application, EEZ, display, input, screen lifecycle, timers and events |
 
 ## Reading the API references

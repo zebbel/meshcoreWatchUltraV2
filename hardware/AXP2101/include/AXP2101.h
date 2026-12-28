@@ -9,6 +9,7 @@ namespace hardware::axp2101 {
     // UI explanation only; shutdown authorization still uses the separate
     // conservative veto and Main-owned fresh interlocks.
     enum class ShutdownPower : uint8_t { unavailable, checking, external, battery };
+    enum class VbusPresence : uint8_t { unknown, present, absent };
     struct BatteryState {
         uint8_t percentage = 0;
         uint16_t voltage_mv = 0;
@@ -31,6 +32,8 @@ namespace hardware::axp2101 {
         bool vbus_read_ok = false;
         uint8_t raw_vbus_high = 0, raw_vbus_low = 0;
         ShutdownPower shutdown_power = ShutdownPower::unavailable;
+        // Physical input evidence independent of USB enumeration. Unknown is not removal.
+        VbusPresence vbus = VbusPresence::unknown;
     };
 
     // Observed PMU flags, not a direct level register or exact edge history.

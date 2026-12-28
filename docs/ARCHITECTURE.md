@@ -19,7 +19,7 @@ A --> W["WatchUI"]
 C --> ST["Startup / Scheduler / EventBus"]
 H --> B["Board / buses / drivers"]
 M --> E["Native engine / storage / companion"]
-S --> G["GPSService / TimeService / PowerService / SleepDiagnosticsService"]
+S --> G["GPSService / TimeService / PowerService / USBStorageService / SleepDiagnosticsService"]
 W --> U["LvglPort / EEZ / user application"]
 ```
 
@@ -96,6 +96,8 @@ The screen-sized PSRAM draw buffer normally allows full page rendering before tr
 ## Power modes
 
 Display sleep, ESP32 automatic light sleep and PMU power-off are independent. A Main-owned core observer, snapshot comparisons, sanitized BLE link hints and an owner-dispatched [UI event queue](watch_ui/Events.md) carry cached observations. Optional subscriptions filter delivery even while the panel sleeps; pointer reconciliation and PowerService coordination remain independent. The user application owns normal inactivity and display wake/sleep decisions. The owner uses a [fixed owner timer pool and work-triggered refresh](watch_ui/Timers.md). A requested display sleep stops LVGL and display-eligible timers (Always timers may still run) and sleeps the CO5300 while MeshCore remains available. Touch wake-only continues normal scanning; step sensing may retain ALDO4. The application keeps the Charging page awake only during actual charging; the framework does not impose that policy. Separate conservative PMU evidence flags protect automatic light sleep and shutdown even when the display may sleep. CPU DFS is 80–240 MHz; LvglPort holds a scoped CPU maximum lock through rendering and final DMA drain. Actual residency depends on locks and runnable work. See [System](hardware/System.md).
+
+USB storage is mutually exclusive with graceful shutdown. Main coordinates a reversible MeshCore suspension and exclusive raw SD access. The USB PHY is routed between native Serial/JTAG and OTG without rebooting; the watch UI and independent hardware services remain active. See [USBStorageService](services/USBStorageService.md).
 
 Graceful shutdown is battery-only, confirmed by a user action, and coordinated by Main. MeshCore drains accepted work and saves dirty state, then releases RF/BLE; the coordinator suspends GPS, UI, touch and motion, checks rails/power and requests PMU off. A failure initiates recovery rather than forced sleep/reboot. Independent 10 s POWER cutoff does not require firmware cooperation and can lose unsaved state. See [PowerService](services/PowerService.md).
 

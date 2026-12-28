@@ -2,6 +2,7 @@
 #include "TimeService.h"
 #include "GPSService.h"
 #include "PowerService.h"
+#include "USBStorageService.h"
 #include "SleepDiagnosticsService.h"
 #include "MeshCoreApp.h"
 #include "CompanionPlatformBridge.h"
@@ -36,6 +37,7 @@ namespace services {
         time_service::init();
         gps_service::init();
         power_service::init();
+        usb_storage_service::init();
         sleep_diagnostics_service::init();
         const auto err=meshcore::configure_companion_platform(companion_platform::callbacks());
         if(err!=ESP_OK)ESP_LOGW("services","MeshCore platform binding unavailable: %s",esp_err_to_name(err));
@@ -48,6 +50,7 @@ namespace services {
         apply_gps_preferences();
         gps_service::loop();
         power_service::loop();
+        usb_storage_service::loop();
         sleep_diagnostics_service::loop();
     }
 }

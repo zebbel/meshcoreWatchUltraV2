@@ -31,6 +31,9 @@ namespace hardware::system {
         // or the PMU has not provided a valid power sample.
         esp_pm_lock_handle_t usb_sleep_lock = nullptr;
         bool usb_sleep_locked = false;
+        bool pmu_requires_guard = true, storage_requires_guard = false;
+        std::atomic<bool> storage_mode{false};
+        std::atomic<bool> storage_host{false};
         // Global DFS ceiling, not a UI-only clock.
         constexpr int max_cpu_mhz = 240;
         // CPU0 runs the SDK SOF tick monitor. Observe its cached status in
@@ -41,13 +44,24 @@ namespace hardware::system {
         bool main_usb_host = false; // Main only.
         std::atomic<bool> usb_change_pending{false};
         bool usb_idle_hook(){
+            if(storage_mode.load(std::memory_order_acquire)) return true;
             const bool connected = usb_serial_jtag_is_connected();
             if(connected != idle_usb_host){
                 idle_usb_host = connected;
-                usb_change_pending.store(true, std::memory_order_release);
-                scheduler::wake();
+                if(!storage_mode.load(std::memory_order_acquire)){
+                    usb_change_pending.store(true, std::memory_order_release);
+                    scheduler::wake();
+                }
             }
             return true;
+        }
+        void apply_usb_guard(){
+            const bool hold = pmu_requires_guard || storage_requires_guard || storage_mode.load(std::memory_order_acquire);
+            if(hold == usb_sleep_locked) return;
+            if(hold) ESP_ERROR_CHECK(power_lock_diagnostics::acquire(usb_sleep_lock, power_lock_diagnostics::Id::usb_vbus));
+            else ESP_ERROR_CHECK(power_lock_diagnostics::release(usb_sleep_lock, power_lock_diagnostics::Id::usb_vbus));
+            usb_sleep_locked = hold;
+            ESP_LOGI("System", "USB sleep guard %s", hold ? "acquired" : "released");
         }
     }
 
@@ -79,25 +93,36 @@ namespace hardware::system {
     bool consume_usb_host_change(bool &connected){
         // Consume before reading to retain a racing producer's next edge.
         const bool pending = usb_change_pending.exchange(false, std::memory_order_acq_rel);
-        connected = usb_serial_jtag_is_connected();
+        connected = storage_mode.load(std::memory_order_acquire) ? storage_host.load(std::memory_order_acquire) : usb_serial_jtag_is_connected();
         const bool changed = connected != main_usb_host;
         main_usb_host = connected;
         return pending || changed;
     }
 
     void update_usb_power(bool valid, bool connected){
-        // An unknown sample is not evidence that USB was removed. Fail closed
-        // until a valid battery-only sample arrives. Idempotent across passes.
-        const bool hold = !valid || connected;
-        if(hold == usb_sleep_locked) return;
-        if(hold){
-            ESP_ERROR_CHECK(power_lock_diagnostics::acquire(usb_sleep_lock, power_lock_diagnostics::Id::usb_vbus));
-            usb_sleep_locked = true;
-            ESP_LOGI("System", "VBUS sleep guard acquired (%s)", valid ? "external power possible" : "PMU state unknown");
-        }else{
-            ESP_ERROR_CHECK(power_lock_diagnostics::release(usb_sleep_lock, power_lock_diagnostics::Id::usb_vbus));
-            usb_sleep_locked = false;
-            ESP_LOGI("System", "VBUS sleep guard released (battery operation)");
+        pmu_requires_guard = !valid || connected;
+        apply_usb_guard();
+    }
+
+    void set_usb_storage_guard(bool enabled){
+        storage_requires_guard = enabled;
+        apply_usb_guard();
+    }
+
+    void set_usb_storage_mode(bool enabled){
+        if(enabled == storage_mode.load(std::memory_order_acquire)) return;
+        if(enabled) storage_host.store(main_usb_host, std::memory_order_release);
+        storage_mode.store(enabled, std::memory_order_release);
+        apply_usb_guard();
+        usb_change_pending.store(true, std::memory_order_release);
+        scheduler::wake();
+    }
+
+    void report_usb_storage_host(bool connected){
+        if(!storage_mode.load(std::memory_order_acquire)) return;
+        if(storage_host.exchange(connected, std::memory_order_acq_rel) != connected){
+            usb_change_pending.store(true, std::memory_order_release);
+            scheduler::wake();
         }
     }
 }

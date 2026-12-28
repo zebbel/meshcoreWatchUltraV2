@@ -127,3 +127,5 @@ if (hardware::sd::request_raw("RawStorage", info) == ESP_OK) {
     // Check cleanup before returning the card to filesystem consumers.
 }
 ```
+
+The [USB storage service](../services/USBStorageService.md) is the exclusive raw consumer for the PC-facing USB drive. It checks the original MeshCore card identity, drains TinyUSB I/O before release, and never enables a local TinyUSB FAT mount.

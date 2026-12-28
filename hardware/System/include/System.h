@@ -8,4 +8,11 @@ namespace hardware::system {
     // Consume a coalesced connection change, including the latest cached state.
     bool consume_usb_host_change(bool &connected);
     bool usb_host_connected(); // Main-only cached host state; no I/O.
+    // Main only: independent sleep guard across prepare, I/O and recovery.
+    void set_usb_storage_guard(bool enabled);
+    // Main-only route selection. Seed with the last host state; the route also
+    // independently vetoes light sleep while OTG may own the PHY.
+    void set_usb_storage_mode(bool enabled);
+    // TinyUSB task context, never ISR; reports enumeration, not cable presence.
+    void report_usb_storage_host(bool connected);
 }

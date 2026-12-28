@@ -197,6 +197,8 @@ namespace hardware::axp2101 {
                         state.vbus_valid = (vbus[0] & 0xc0) == 0 && state.vbus_mv <= 6500;
                         unavailable_code = detail::vbus_unavailable_code(vbus[0], vbus[1]);
                     }
+                    if(vbus_good || ((status[1] >> 5) & 3) == 1 || (state.vbus_valid && state.vbus_mv > detail::absent_vbus_max_mv)) state.vbus = VbusPresence::present;
+                    else if(detail::VbusSleepPolicy::absent_input(state.valid, status[0], status[1], state.vbus_read_ok, state.vbus_valid, state.vbus_mv, unavailable_code)) state.vbus = VbusPresence::absent;
                     const auto now = scheduler::now_us();
                     if(now >= boot_probe_until) vbus_policy.boot_candidate = false;
                     vbus_policy.observe_boot_sample(now, state.valid, status[0], status[1],

@@ -15,6 +15,7 @@ Use LilyGO T-Watch Ultra / ESP32-S3, ESP-IDF **6.1.1**, existing [sdkconfig](../
 | [Bosch BHI2xy SensorAPI](https://github.com/boschsensortec/BHI2xy_SensorAPI/tree/177681d120ac42760c9f19505697ccd5c7103e87) | `177681d120ac42760c9f19505697ccd5c7103e87` |
 | ESP-IDF Component Manager `espressif/esp_lcd_co5300` | 2.2.0 |
 | ESP-IDF Component Manager `lvgl/lvgl` | 9.5.0 |
+| ESP-IDF Component Manager `espressif/esp_tinyusb` | 3.0.1 |
 
 Do not change these dependency pins silently. Root [CMakeLists.txt](../CMakeLists.txt) invokes [EnsureSubmodules.cmake](../cmake/EnsureSubmodules.cmake) before component discovery. Gitlinks from the index define required versions; initialize missing and correct clean mismatched checkouts automatically. No force/reset/clean/staging/publishing. Dirty or untracked sources, conflicts or missing gitlinks abort. Ignored files also prevent automatic revision change. Existing ready checkouts need no network for Git dependencies; registry packages may need initial retrieval. Bosch separately verifies exact commit, original input files and immutable Klio binary (123696 bytes, Git blob `a52c74b660e476300a7068e101ca6b20592d9430`). See [motion driver](hardware/BHI260AP.md).
 
@@ -33,6 +34,8 @@ If CMake configuration must be rerun (dependency check, new export or CMake chan
 idf.py reconfigure
 idf.py build
 ```
+
+The component manager regenerates the dependency lock when a manifest changes; do not hand-edit hashes or upgrade existing pins. USB storage requires MSC enabled, async I/O enabled, the 4096-byte MSC buffer and TinyUSB CDC disabled in the active `sdkconfig`; the native Serial/JTAG console remains enabled. See [USBStorageService](services/USBStorageService.md).
 
 Use `idf.py fullclean` only when a clean build is needed, then build. Normal incremental builds do not need fullclean. Do not erase flash/NVS, format SD or change radio profile to fix a routine build error. Preserve `dependencies.lock`, managed component sources, existing partitions and SDK settings. No alternate test build/entry point.
 
