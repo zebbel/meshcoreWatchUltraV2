@@ -23,6 +23,9 @@ namespace meshcore::storage {
         esp_err_t load(int64_t now_us);
         void service(int64_t now_us);
         esp_err_t flush(int64_t now_us);
+        // Owner-only read-only mount/serial check after exclusive raw access.
+        // Never reload or write the live dataset. Cleanup is retryable.
+        esp_err_t verify_card(int64_t now_us);
         StorageStatus status() const { return status_; }
         int64_t deadline_us() const { return status_.next_write_us; }
         const NodeSettings &settings() const { return settings_; }

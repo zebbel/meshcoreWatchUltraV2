@@ -7,6 +7,7 @@
 #include "watch_ui.h"
 #include "SD.h"
 #include "PowerService.h"
+#include "MeshCorePower.h"
 #include "esp_log.h"
 #include <cerrno>
 #include <cstdio>
@@ -110,6 +111,7 @@ namespace {
         return !status.ui_suspend_requested &&
             (status.phase == power::Phase::idle || status.phase == power::Phase::failed);
     }
+    bool new_storage_allowed() { return storage_allowed() && !meshcore::power::usb_storage_active(); }
     void schedule_release() {
         const auto err = timer::start(release_timer, release_retry_ms, false, TimerMode::Always);
         if (err != ESP_OK) ESP_LOGE(tag, "SD release retry not scheduled: %s", esp_err_to_name(err));
@@ -125,9 +127,10 @@ namespace {
         return err;
     }
     template<class Operation> esp_err_t with_sd(Operation operation) {
-        if (!storage_allowed()) return ESP_ERR_INVALID_STATE;
+        if (!new_storage_allowed()) return ESP_ERR_INVALID_STATE;
         auto err = release_sd(); // Retry any retained ownership before a new request.
         if (err != ESP_OK) return err;
+        if (!new_storage_allowed()) return ESP_ERR_INVALID_STATE;
         err = sd::request(consumer);
         if (err != ESP_OK) return err;
         request_held = true;
@@ -304,7 +307,7 @@ esp_err_t set_settings(const Settings &next) {
 esp_err_t reset_settings() { return set_settings(Settings{}); }
 
 esp_err_t load_settings() {
-    if (!storage_allowed()) return ESP_ERR_INVALID_STATE;
+    if (!new_storage_allowed()) return ESP_ERR_INVALID_STATE;
     Settings decoded{};
     bool from_backup = false;
     const auto err = with_sd([&] {
@@ -324,7 +327,7 @@ esp_err_t load_settings() {
     return set_settings(decoded);
 }
 esp_err_t save_settings() {
-    if (!storage_allowed()) return ESP_ERR_INVALID_STATE;
+    if (!new_storage_allowed()) return ESP_ERR_INVALID_STATE;
     const Settings snapshot = live;
     if (!valid(snapshot)) return ESP_ERR_INVALID_ARG;
     const auto err = with_sd([&] { return replace_file(snapshot); });

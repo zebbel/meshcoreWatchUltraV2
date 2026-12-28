@@ -210,6 +210,16 @@ namespace meshcore {
             auto host=make_host();
 
             for(;;){
+                // Parked means no routine engine/companion/storage service,
+                // even when an unrelated notification wakes this task.
+                if(power::owner_parked()){
+                    power::owner_step();
+                    if(power::owner_parked()){
+                        publish_application_events();
+                        ulTaskNotifyTake(pdTRUE,portMAX_DELAY);
+                        continue;
+                    }
+                }
                 for(size_t i = 0; !runtime->lifecycle_pending && i < command_budget; ++i){
                     if(!process_next_command())break;
                 }

@@ -151,7 +151,7 @@ void init(){
 }
 Status get_status(){portENTER_CRITICAL(&lock);auto copy=published;portEXIT_CRITICAL(&lock);return copy;}
 esp_err_t request_shutdown(){
-    if(!startup::is_ready()||!battery_only(pmu::get_battery_state()))return ESP_ERR_INVALID_STATE;
+    if(!startup::is_ready()||mesh::usb_storage_active()||!battery_only(pmu::get_battery_state()))return ESP_ERR_INVALID_STATE;
     portENTER_CRITICAL(&lock);
     const bool accepted=ready&&!busy;
     if(accepted){busy=true;pending=true;}
@@ -189,13 +189,15 @@ void loop(){
     }
     if(state.phase==Phase::draining){
         const auto m=mesh::get_status();
+        if(m.purpose!=mesh::Purpose::shutdown){recover(ESP_ERR_INVALID_STATE);return;}
         if(m.phase==mesh::Phase::failed){record_recovery(m.recovery_error);recover(m.error);return;}
         if(now>=deadline){recover(ESP_ERR_TIMEOUT);return;}
         if(m.phase==mesh::Phase::quiescent){quiesce();return;}
         scheduler::request_deadline(deadline);return;
     }
     if(state.phase==Phase::quiescing){
-        if(mesh::get_status().phase!=mesh::Phase::quiescent){recover(ESP_ERR_INVALID_STATE);return;}
+        const auto m=mesh::get_status();
+        if(m.purpose!=mesh::Purpose::shutdown||m.phase!=mesh::Phase::quiescent){recover(ESP_ERR_INVALID_STATE);return;}
         const auto a=ack();
         if(a.received&&a.error!=ESP_OK){recover(a.error);return;}
         if(now>=deadline){recover(ESP_ERR_TIMEOUT);return;}
@@ -221,8 +223,8 @@ void loop(){
     }
     if(state.phase==Phase::recovering){
         const auto m=mesh::get_status();const auto a=ack();
-        const bool mesh_done=!mesh_started||m.phase==mesh::Phase::failed||m.phase==mesh::Phase::idle;
-        if(mesh_done&&mesh_started)record_recovery(m.recovery_error);
+        const bool mesh_done=!mesh_started||m.purpose!=mesh::Purpose::shutdown||m.phase==mesh::Phase::failed||m.phase==mesh::Phase::idle;
+        if(mesh_done&&mesh_started&&m.purpose==mesh::Purpose::shutdown)record_recovery(m.recovery_error);
         if(ui_requested&&a.received)record_recovery(a.error);
         const bool motion_done=motion_restored();
         if(mesh_done&&(!ui_requested||a.received)&&motion_done){finish_failed();return;}

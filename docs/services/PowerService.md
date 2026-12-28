@@ -20,7 +20,7 @@ stateDiagram-v2
     Failed --> Draining: new explicitly confirmed request if allowed
 ```
 
-This is the conceptual transaction flow. `Off` is a physical outcome, not a software Phase enumerator; a running CPU cannot certify its own power-off. Admission checks valid battery-present/battery-only state, Startup and duplicate transactions. A fresh PMU preflight occurs in Main before MeshCore drain, and rechecks during the transaction and at the final power-off write.
+This is the conceptual transaction flow. `Off` is a physical outcome, not a software Phase enumerator; a running CPU cannot certify its own power-off. Admission checks valid battery-present/battery-only state, Startup, duplicate transactions and the absence of an active MeshCore USB suspension. A fresh PMU preflight occurs in Main before MeshCore drain, and rechecks during the transaction and at the final power-off write.
 
 ## Shutdown flow
 
@@ -52,7 +52,7 @@ Wait up to 30 s for MeshCore safe preparation. Native reception can continue dur
 | --- | --- |
 | `void init()` | Main before Startup. |
 | `void loop()` | Main transaction state machine. |
-| `esp_err_t request_shutdown()` | Task-context explicit confirmed action; ESP_OK accepted only. Refuses unsafe/duplicate request with ESP_ERR_INVALID_STATE. |
+| `esp_err_t request_shutdown()` | Task-context explicit confirmed action; ESP_OK accepted only. Refuses unsafe/duplicate or USB-suspended request with ESP_ERR_INVALID_STATE. |
 | `Status get_status()` | Task-safe value copy; read confirmation_sequence and transaction/phase/errors. |
 | `void report_ui(uint32_t transaction, bool suspended, esp_err_t result)` | WatchUI owner acknowledgement for exact transaction; no synchronous Main/LVGL call. |
 
@@ -84,6 +84,8 @@ const auto error = services::power_service::request_shutdown();
 ```
 
 ## Eligibility and UI
+
+Normal shutdown cannot start during USB preparation, raw ownership under USB suspension, or USB recovery. PowerService cancels only its own shutdown-purpose MeshCore transaction. The independent physical hardware cutoff cannot be blocked by this firmware interlock.
 
 The cached shutdown policy requires a valid battery-present observation and battery-only evidence (including qualified cold-battery evidence). A fresh PMU preflight in Main is required before drain, and fresh checks continue through the final PMU write. Native USB host, external evidence and unknown or unsettled power can veto shutdown. The unavailable ADC code is accepted only under the driver's full cold-battery corroboration policy; ordinary charger status alone does not authorize power-off. See [AXP2101](../hardware/AXP2101.md).
 

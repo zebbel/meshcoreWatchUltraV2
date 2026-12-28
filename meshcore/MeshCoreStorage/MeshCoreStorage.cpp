@@ -64,6 +64,32 @@ namespace meshcore::storage {
         if(status_.dirty_files||request_held_)return status_.last_error!=ESP_OK?status_.last_error:status_.cleanup_error!=ESP_OK?status_.cleanup_error:ESP_ERR_INVALID_STATE;
         return status_.cleanup_error;
     }
+    esp_err_t Store::verify_card(int64_t now){
+        namespace sd=hardware::sd;
+        if(!status_.loaded || !status_.card_known || status_.dirty_files) return ESP_ERR_INVALID_STATE;
+        // A previous verification may have retained a filesystem request after
+        // a timeout. Release it first; do not mount over active raw ownership.
+        if(request_held_){
+            release_sd(now);
+            if(status_.cleanup_error!=ESP_OK) return status_.cleanup_error;
+        }
+        if(sd::get_state()!=sd::State::off || sd::get_consumer_count()!=0) return ESP_ERR_INVALID_STATE;
+        auto err=request_sd();
+        if(err!=ESP_OK) return err;
+        {
+            sd::Session session(consumer);
+            err=session.error();
+            if(session.ok()){
+                sd::CardInfo info{};
+                err=sd::get_card_info(info);
+                if(err==ESP_OK && info.serial!=status_.card_serial) err=ESP_ERR_INVALID_STATE;
+            }
+        }
+        release_sd(now);
+        if(status_.cleanup_error!=ESP_OK) return status_.cleanup_error;
+        if(err==ESP_OK && (sd::get_state()!=sd::State::off || sd::get_consumer_count()!=0)) err=ESP_ERR_INVALID_STATE;
+        return err;
+    }
     void Store::service(int64_t now){
         if(status_.next_write_us<0 || now<status_.next_write_us) return;
         status_.next_write_us=-1;
